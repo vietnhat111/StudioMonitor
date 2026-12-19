@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+- Giao diện làm lại toàn bộ:
+  - Thanh menu có màu (tắt được trong Cài đặt): cột lịch sử mờ dần cho CPU/GPU, vòng tròn cho RAM,
+    icon nhiệt độ đổi màu theo mức nóng, icon quạt và điện; số chuyển cam/đỏ khi quá tải.
+  - Bảng bấm ra: vòng đo gradient, biểu đồ vùng tô màu, CPU tách người dùng / hệ thống,
+    cột từng nhân P/E, thanh RAM chia màu (Ứng dụng, Wired, Nén, Cache) và mức áp lực bộ nhớ,
+    danh sách app nặng nhất kèm icon, danh sách cảm biến nóng nhất có tên dễ hiểu,
+    mạng hiển thị tổng đã tải trong phiên, giao diện mạng và địa chỉ IP.
+  - Dashboard: tên máy, chip, số nhân, RAM, phiên bản macOS, thời gian máy đã chạy;
+    các ô cùng phong cách; bảng tiến trình có thanh mức CPU/RAM.
+- Nút Cài đặt ngay trong bảng bấm ra.
+- Ảnh giao diện được chụp tự động mỗi lần build để soát lỗi hiển thị.
+
 ## 1.1.0
 - Thanh menu kiểu iStat: mỗi chỉ số một ô riêng (CPU, GPU, RAM, Nhiệt độ, Mạng, Ổ đĩa, Quạt, Điện năng),
   bật/tắt từng ô trong Cài đặt; ô CPU/GPU/RAM có biểu đồ cột nhỏ; mạng và ổ đĩa hiện 2 dòng lên/xuống.

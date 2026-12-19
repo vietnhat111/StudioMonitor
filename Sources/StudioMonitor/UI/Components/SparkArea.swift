@@ -13,7 +13,7 @@ struct SparkArea: View {
     var mirrored = false
     var height: CGFloat = Theme.chartHeight
     var topLabel: String? = nil
-    var bottomLabel: String? = "10 phút"
+    var bottomLabel: String? = "10 phút trước"
 
     private var scaleMax: Double {
         if let maxValue, maxValue > 0 { return maxValue }
@@ -22,6 +22,19 @@ struct SparkArea: View {
     }
 
     var body: some View {
+        VStack(spacing: 3) {
+            chart
+            if topLabel != nil || bottomLabel != nil {
+                HStack {
+                    if let bottomLabel { caption(bottomLabel) }
+                    Spacer()
+                    if let topLabel { caption(topLabel) }
+                }
+            }
+        }
+    }
+
+    private var chart: some View {
         GeometryReader { geo in
             let size = geo.size
             ZStack {
@@ -39,19 +52,10 @@ struct SparkArea: View {
             }
         }
         .frame(height: height)
-        .overlay(alignment: .topTrailing) { label(topLabel) }
-        .overlay(alignment: .bottomLeading) { label(bottomLabel) }
     }
 
-    @ViewBuilder
-    private func label(_ text: String?) -> some View {
-        if let text {
-            Text(text)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
-                .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
-        }
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
     }
 
     private func gridLines(_ size: CGSize) -> some View {

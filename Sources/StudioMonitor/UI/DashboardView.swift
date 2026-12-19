@@ -119,7 +119,7 @@ struct TileBackground<Content: View>: View {
     var body: some View {
         content
             .padding(16)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: Theme.tileCorner, style: .continuous)
                     .fill(Color(nsColor: .controlBackgroundColor))

@@ -17,7 +17,7 @@ struct ProcessMiniList: View {
             }
             ForEach(top) { p in
                 HStack(spacing: 8) {
-                    Image(nsImage: ProcessIcon.image(for: p.pid)).resizable().frame(width: 16, height: 16)
+                    ProcessIconView(pid: p.pid)
                     Text(p.name).font(Theme.labelFont).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
                     Text(sort == .cpu ? Format.percentValue(p.cpuPercent) : Format.bytes(p.memoryBytes))
@@ -87,13 +87,13 @@ struct ProcessTable: View {
     private func row(_ p: ProcessUsage, maxCPU: Double, maxMem: Double) -> some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
-                Image(nsImage: ProcessIcon.image(for: p.pid)).resizable().frame(width: 18, height: 18)
+                ProcessIconView(pid: p.pid, size: 18)
                 Text(p.name).lineLimit(1).truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             meter(p.cpuPercent / maxCPU, Format.percentValue(p.cpuPercent), Theme.accent(.cpu))
             meter(Double(p.memoryBytes) / maxMem, Format.bytes(p.memoryBytes), Theme.accent(.memory))
-            Text("\(p.pid)").foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
+            Text(verbatim: String(p.pid)).foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
             Button { pending = p } label: { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.borderless).foregroundStyle(.secondary)
                 .help("Tắt tiến trình").frame(width: 22)

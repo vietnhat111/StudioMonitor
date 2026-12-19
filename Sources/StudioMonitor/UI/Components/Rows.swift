@@ -79,14 +79,20 @@ struct ThinDivider: View {
     }
 }
 
-/// Icon của app theo pid (app có giao diện), còn lại dùng biểu tượng chung.
-enum ProcessIcon {
-    private static let fallback: NSImage = {
-        let img = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: nil) ?? NSImage()
-        return img
-    }()
+/// Icon của app theo pid (app có giao diện); tiến trình nền dùng biểu tượng chung.
+struct ProcessIconView: View {
+    let pid: Int32
+    var size: CGFloat = 16
 
-    static func image(for pid: Int32) -> NSImage {
-        NSRunningApplication(processIdentifier: pid)?.icon ?? fallback
+    var body: some View {
+        if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
+            Image(nsImage: icon).resizable().frame(width: size, height: size)
+        } else {
+            Image(systemName: "terminal.fill")
+                .font(.system(size: size * 0.55, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: size, height: size)
+                .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: size * 0.25))
+        }
     }
 }
