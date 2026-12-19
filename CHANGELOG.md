@@ -7,6 +7,7 @@
 - Mới: tốc độ quạt (rpm) và công suất toàn máy (W) đọc từ chip SMC, không cần quyền admin.
 - Mới: tự mở khi đăng nhập máy.
 - Dashboard: thêm thẻ Quạt & Điện năng, biểu đồ ổ đĩa và công suất.
+- Phát hành thêm file .dmg (build 3).
 - Cài đặt cũ từ 1.0 được giữ nguyên (ai đã tắt nhiệt độ trên thanh menu thì vẫn tắt).
 
 ## 1.0.0

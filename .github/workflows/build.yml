@@ -27,7 +27,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: StudioMonitor
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.dmg
 
       - name: Tạo Release
         env:
@@ -35,6 +37,6 @@ jobs:
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
           TAG="v${VERSION}-b${{ github.run_number }}"
-          gh release create "$TAG" dist/*.zip \
+          gh release create "$TAG" dist/*.zip dist/*.dmg \
             --title "Studio Monitor ${VERSION} (build ${{ github.run_number }})" \
             --notes-file CHANGELOG.md

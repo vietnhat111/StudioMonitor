@@ -25,3 +25,19 @@ codesign --verify --verbose "$APP"
 ZIP="dist/${APP_NAME}-${VERSION}-b${BUILD}.zip"
 ditto -c -k --keepParent "$APP" "$ZIP"
 echo "Đã tạo: $ZIP"
+
+# DMG: app + lối tắt Applications để kéo thả cài đặt.
+DMG="dist/${APP_NAME}-${VERSION}-b${BUILD}.dmg"
+STAGE="dist/dmg-stage"
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/${APP_NAME}.app"
+ln -s /Applications "$STAGE/Applications"
+# hdiutil trên máy CI đôi khi báo "Resource busy" → thử lại vài lần.
+for attempt in 1 2 3 4 5; do
+  if hdiutil create -volname "Studio Monitor" -srcfolder "$STAGE" -ov -format UDZO "$DMG"; then break; fi
+  [ "$attempt" = 5 ] && exit 1
+  sleep 5
+done
+rm -rf "$STAGE"
+hdiutil verify "$DMG"
+echo "Đã tạo: $DMG"
