@@ -1,3 +1,4 @@
+import StudioCore
 import SwiftUI
 
 /// Vòng đo có gradient, giữa vòng đặt nội dung tuỳ ý.

@@ -1,3 +1,4 @@
+import StudioCore
 import SwiftUI
 
 struct SparkSeries {
