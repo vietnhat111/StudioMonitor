@@ -1,0 +1,32 @@
+import Foundation
+
+/// Mọi hằng số của app nằm ở đây — một nguồn duy nhất.
+public enum MonitorDefaults {
+    // Lấy mẫu
+    public static let sampleInterval: TimeInterval = 2
+    public static let minSampleInterval: TimeInterval = 1
+    public static let maxSampleInterval: TimeInterval = 10
+    /// Số điểm lịch sử giữ trong bộ nhớ (≈ 10 phút với chu kỳ 2 giây).
+    public static let historyCapacity = 300
+
+    // Tiến trình
+    public static let topProcessCount = 15
+
+    // Cảnh báo
+    public static let cpuAlertPercent: Double = 90
+    public static let memoryAlertPercent: Double = 90
+    public static let temperatureAlertCelsius: Double = 95
+    public static let alertCooldown: TimeInterval = 300
+    /// Phải vượt ngưỡng liên tiếp bao nhiêu lần mới báo (lọc gai nhọn tức thời).
+    public static let alertConsecutiveSamples = 3
+
+    // Phân mức màu
+    public static let warningFraction: Double = 0.7
+    public static let criticalFraction: Double = 0.9
+    public static let warningCelsius: Double = 80
+    public static let criticalCelsius: Double = 95
+
+    // Giới hạn hợp lệ của cảm biến nhiệt
+    public static let minValidCelsius: Double = 1
+    public static let maxValidCelsius: Double = 150
+}

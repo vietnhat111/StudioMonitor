@@ -1,0 +1,78 @@
+import Foundation
+
+public struct GPUUsage: Equatable, Sendable {
+    public let device: Double      // 0…1
+    public let renderer: Double?   // 0…1
+    public let memoryBytes: UInt64?
+    public init(device: Double, renderer: Double?, memoryBytes: UInt64?) {
+        self.device = device; self.renderer = renderer; self.memoryBytes = memoryBytes
+    }
+}
+
+public struct IORates: Equatable, Sendable {
+    public let inPerSecond: Double
+    public let outPerSecond: Double
+    public init(inPerSecond: Double, outPerSecond: Double) {
+        self.inPerSecond = inPerSecond; self.outPerSecond = outPerSecond
+    }
+    public static let zero = IORates(inPerSecond: 0, outPerSecond: 0)
+}
+
+public struct DiskSpace: Equatable, Sendable {
+    public let free: UInt64
+    public let total: UInt64
+    public init(free: UInt64, total: UInt64) { self.free = free; self.total = total }
+    public var usedFraction: Double { total == 0 ? 0 : min(1, Double(total - min(free, total)) / Double(total)) }
+}
+
+/// Toàn bộ số liệu của một lần lấy mẫu.
+public struct MetricsSnapshot: Equatable, Sendable {
+    public var timestamp: Date
+    public var cpuTotal: Double
+    public var cores: [CoreUsage]
+    public var memory: MemoryUsage
+    public var swapUsed: UInt64
+    public var memoryFreePercent: Int?
+    public var gpu: GPUUsage?
+    public var network: IORates      // in = tải xuống, out = tải lên
+    public var disk: IORates         // in = đọc, out = ghi
+    public var diskSpace: DiskSpace?
+    public var temperatures: TemperatureSummary
+    public var processes: [ProcessUsage]
+
+    public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
+                swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
+                disk: IORates, diskSpace: DiskSpace?, temperatures: TemperatureSummary,
+                processes: [ProcessUsage]) {
+        self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
+        self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
+        self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
+        self.temperatures = temperatures; self.processes = processes
+    }
+
+    public var alertInputs: AlertInputs {
+        AlertInputs(cpuFraction: cpuTotal, memoryFraction: memory.fraction, temperature: temperatures.primary)
+    }
+}
+
+/// Một điểm trên biểu đồ lịch sử (gọn hơn snapshot).
+public struct HistoryPoint: Identifiable, Equatable, Sendable {
+    public var id: Date { timestamp }
+    public let timestamp: Date
+    public let cpu: Double
+    public let gpu: Double?
+    public let memory: Double
+    public let temperature: Double?
+    public let networkIn: Double
+    public let networkOut: Double
+
+    public init(_ s: MetricsSnapshot) {
+        timestamp = s.timestamp
+        cpu = s.cpuTotal
+        gpu = s.gpu?.device
+        memory = s.memory.fraction
+        temperature = s.temperatures.primary
+        networkIn = s.network.inPerSecond
+        networkOut = s.network.outPerSecond
+    }
+}

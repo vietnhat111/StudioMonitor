@@ -1,0 +1,65 @@
+/// Bộ đếm tick của một nhân CPU (đơn vị tick hệ thống, chỉ tăng).
+public struct CPUTicks: Equatable, Sendable {
+    public var user: UInt64
+    public var system: UInt64
+    public var idle: UInt64
+    public var nice: UInt64
+
+    public init(user: UInt64, system: UInt64, idle: UInt64, nice: UInt64) {
+        self.user = user; self.system = system; self.idle = idle; self.nice = nice
+    }
+
+    public static let zero = CPUTicks(user: 0, system: 0, idle: 0, nice: 0)
+
+    public var busy: UInt64 { user &+ system &+ nice }
+    public var total: UInt64 { busy &+ idle }
+
+    public static func + (a: CPUTicks, b: CPUTicks) -> CPUTicks {
+        CPUTicks(user: a.user &+ b.user, system: a.system &+ b.system,
+                 idle: a.idle &+ b.idle, nice: a.nice &+ b.nice)
+    }
+}
+
+public enum CPUUsage {
+    /// Tỉ lệ bận (0…1) giữa hai lần đọc. Bộ đếm bị reset / lùi → 0.
+    public static func fraction(previous: CPUTicks, current: CPUTicks) -> Double {
+        guard current.total > previous.total, current.busy >= previous.busy else { return 0 }
+        let total = Double(current.total - previous.total)
+        let busy = Double(current.busy - previous.busy)
+        return min(1, max(0, busy / total))
+    }
+
+    /// Tính cho cả danh sách nhân. Số nhân thay đổi → coi như lần đầu (trả 0).
+    public static func fractions(previous: [CPUTicks], current: [CPUTicks]) -> [Double] {
+        guard previous.count == current.count else { return current.map { _ in 0 } }
+        return zip(previous, current).map { fraction(previous: $0, current: $1) }
+    }
+}
+
+public enum CoreKind: String, Sendable {
+    case performance = "P"
+    case efficiency = "E"
+    case unknown = "?"
+}
+
+public struct CoreUsage: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let kind: CoreKind
+    public let fraction: Double
+    public init(id: Int, kind: CoreKind, fraction: Double) {
+        self.id = id; self.kind = kind; self.fraction = fraction
+    }
+}
+
+public enum CoreLayout {
+    /// Trên Apple Silicon, các nhân E được đánh số trước, sau đó tới nhân P.
+    /// Nếu số liệu không khớp tổng số nhân thì trả `.unknown` cho tất cả.
+    public static func kinds(total: Int, efficiency: Int, performance: Int) -> [CoreKind] {
+        guard total > 0 else { return [] }
+        guard efficiency >= 0, performance >= 0, efficiency + performance == total else {
+            return Array(repeating: .unknown, count: total)
+        }
+        return Array(repeating: .efficiency, count: efficiency)
+            + Array(repeating: .performance, count: performance)
+    }
+}

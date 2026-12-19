@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Unit test (lõi)
+        run: swift test
+
+      - name: Build .app
+        run: BUILD_NUMBER=${{ github.run_number }} bash scripts/build_app.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudioMonitor
+          path: dist/*.zip
+
+      - name: Tạo Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          TAG="v${VERSION}-b${{ github.run_number }}"
+          gh release create "$TAG" dist/*.zip \
+            --title "Studio Monitor ${VERSION} (build ${{ github.run_number }})" \
+            --notes-file CHANGELOG.md

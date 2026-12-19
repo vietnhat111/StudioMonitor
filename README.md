@@ -1,0 +1,29 @@
+# Studio Monitor
+
+App theo dõi máy cho Mac Apple Silicon (viết cho Mac Studio M5), chạy trên thanh menu + cửa sổ dashboard.
+
+## Cài đặt
+1. Vào tab **Releases**, tải file `StudioMonitor-x.y.z-bN.zip`, giải nén, kéo `StudioMonitor.app` vào **Applications**.
+2. App chỉ ký ad-hoc nên lần đầu macOS sẽ chặn. Mở Terminal chạy:
+   ```
+   xattr -dr com.apple.quarantine /Applications/StudioMonitor.app
+   ```
+   (hoặc mở app một lần, rồi vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Vẫn mở**).
+3. Mở app: biểu tượng xuất hiện trên thanh menu (không có icon ở Dock).
+
+## Cấu trúc
+- `Sources/StudioCore` — lõi logic thuần (tính toán, cảnh báo, định dạng, cài đặt), có unit test.
+- `Sources/StudioMonitor/Service` — đọc số liệu từ macOS (mach, sysctl, IOKit), chạy trên hàng đợi nền.
+- `Sources/StudioMonitor/Data` — lưu cài đặt.
+- `Sources/StudioMonitor/UI` — giao diện SwiftUI.
+- `Sources/StudioMonitor/App` — điểm khởi động và điều phối.
+
+## Build
+- Tự động: mỗi lần push lên `main`, GitHub Actions chạy test, build và tạo Release.
+- Trên máy: `swift test && bash scripts/build_app.sh` (cần Xcode / Command Line Tools).
+- Phiên bản khai báo duy nhất trong file `VERSION`; số build = số lần chạy CI.
+
+## Giới hạn
+- Nhiệt độ dùng API riêng của Apple (IOHIDEventSystem); nếu macOS đổi API, mục này hiện "—".
+- Tiến trình của hệ thống/người dùng khác có thể không đọc được khi không có quyền admin.
+- Chưa có: tốc độ quạt, công suất điện (W), Neural Engine.
