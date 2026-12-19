@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import StudioCore
 
@@ -14,7 +15,9 @@ final class AppModel: ObservableObject {
     private let service = SamplingService()
     private let store = SettingsStore()
     private let notifier = NotificationService()
-    private var dashboardCount = 0
+    private var dashboardVisible = false
+    /// Phát sau khi snapshot và lịch sử đã cập nhật xong (khác `$snapshot` phát trước khi gán).
+    let didUpdate = PassthroughSubject<Void, Never>()
 
     init() {
         settings = store.load()
@@ -26,13 +29,9 @@ final class AppModel: ObservableObject {
     deinit { service.stop() }
 
     /// Dashboard mở/đóng: chỉ quét tiến trình khi có người xem để tiết kiệm năng lượng.
-    func dashboardDidAppear() {
-        dashboardCount += 1
-        updateProcessTracking()
-    }
-
-    func dashboardDidDisappear() {
-        dashboardCount = max(0, dashboardCount - 1)
+    func setDashboardVisible(_ visible: Bool) {
+        guard visible != dashboardVisible else { return }
+        dashboardVisible = visible
         updateProcessTracking()
     }
 
@@ -42,16 +41,17 @@ final class AppModel: ObservableObject {
     }
 
     private func updateProcessTracking() {
-        service.setProcessTracking(enabled: dashboardCount > 0, sort: settings.sort)
+        service.setProcessTracking(enabled: dashboardVisible, sort: settings.sort)
     }
 
     private func handle(_ s: MetricsSnapshot) {
         // Dashboard đã đóng thì bỏ danh sách tiến trình đến muộn.
         var s = s
-        if dashboardCount == 0 { s.processes = [] }
+        if !dashboardVisible { s.processes = [] }
         snapshot = s
         buffer.append(HistoryPoint(s))
         history = buffer.elements
+        didUpdate.send()
 
         guard settings.alertsEnabled else { return }
         let fired = alerts.evaluate(s.alertInputs, thresholds: settings.thresholds, now: s.timestamp)

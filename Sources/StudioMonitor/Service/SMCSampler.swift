@@ -1,0 +1,74 @@
+import Foundation
+import IOKit
+import StudioCore
+
+/// Đọc quạt và công suất điện từ AppleSMC (không cần quyền admin).
+/// Chỉ dùng trên hàng đợi lấy mẫu. Không mở được SMC → trả rỗng, app vẫn chạy.
+final class SMCSampler {
+    private var connection: io_connect_t = 0
+    private var opened = false
+    private var keyInfoCache: [UInt32: SMCKeyInfo] = [:]
+    private var missingKeys: Set<UInt32> = []
+    private var fanCount: Int?
+
+    deinit {
+        if connection != 0 { IOServiceClose(connection) }
+    }
+
+    func sample() -> (fans: [FanReading], power: Double?) {
+        guard open() else { return ([], nil) }
+        if fanCount == nil {
+            fanCount = min(SMCKey.maxFans, max(0, Int(read(SMCKey.fanCount) ?? 0)))
+        }
+        let count = fanCount ?? 0
+        let fans: [FanReading] = (0..<count).compactMap { i in
+            guard let rpm = read(SMCKey.fanActual(i)) else { return nil }
+            return FanReading(id: i, rpm: max(0, rpm), minRPM: read(SMCKey.fanMin(i)), maxRPM: read(SMCKey.fanMax(i)))
+        }
+        return (fans, read(SMCKey.systemPower).map { max(0, $0) })
+    }
+
+    private func open() -> Bool {
+        if opened { return connection != 0 }
+        opened = true
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
+        guard service != 0 else { return false }
+        defer { IOObjectRelease(service) }
+        if IOServiceOpen(service, mach_task_self_, 0, &connection) != KERN_SUCCESS { connection = 0 }
+        return connection != 0
+    }
+
+    private func read(_ key: String) -> Double? {
+        let code = FourCC.code(key)
+        guard !missingKeys.contains(code) else { return nil }
+        guard let info = keyInfo(code) else { missingKeys.insert(code); return nil }
+
+        var input = SMCParamStruct()
+        input.key = code
+        input.keyInfo.dataSize = info.dataSize
+        input.data8 = SMCCommand.readKey
+        guard let output = call(&input) else { return nil }
+        let size = min(Int(info.dataSize), SMCParamStruct.byteCapacity)
+        return SMCDecoder.decode(type: info.dataType, bytes: Array(output.byteArray.prefix(size)))
+    }
+
+    private func keyInfo(_ code: UInt32) -> SMCKeyInfo? {
+        if let cached = keyInfoCache[code] { return cached }
+        var input = SMCParamStruct()
+        input.key = code
+        input.data8 = SMCCommand.getKeyInfo
+        guard let output = call(&input), output.keyInfo.dataSize > 0 else { return nil }
+        keyInfoCache[code] = output.keyInfo
+        return output.keyInfo
+    }
+
+    private func call(_ input: inout SMCParamStruct) -> SMCParamStruct? {
+        var output = SMCParamStruct()
+        var outputSize = MemoryLayout<SMCParamStruct>.stride
+        let result = IOConnectCallStructMethod(connection, SMCCommand.kernelIndex,
+                                               &input, MemoryLayout<SMCParamStruct>.stride,
+                                               &output, &outputSize)
+        guard result == KERN_SUCCESS, output.result == 0 else { return nil }
+        return output
+    }
+}

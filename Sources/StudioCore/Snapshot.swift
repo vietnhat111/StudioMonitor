@@ -39,15 +39,18 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var diskSpace: DiskSpace?
     public var temperatures: TemperatureSummary
     public var processes: [ProcessUsage]
+    public var fans: [FanReading]
+    public var systemPower: Double?   // W, nil khi không đọc được
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
                 disk: IORates, diskSpace: DiskSpace?, temperatures: TemperatureSummary,
-                processes: [ProcessUsage]) {
+                processes: [ProcessUsage], fans: [FanReading] = [], systemPower: Double? = nil) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
         self.temperatures = temperatures; self.processes = processes
+        self.fans = fans; self.systemPower = systemPower
     }
 
     public var alertInputs: AlertInputs {
@@ -65,6 +68,9 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
     public let temperature: Double?
     public let networkIn: Double
     public let networkOut: Double
+    public let diskRead: Double
+    public let diskWrite: Double
+    public let power: Double?
 
     public init(_ s: MetricsSnapshot) {
         timestamp = s.timestamp
@@ -74,5 +80,8 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
         temperature = s.temperatures.primary
         networkIn = s.network.inPerSecond
         networkOut = s.network.outPerSecond
+        diskRead = s.disk.inPerSecond
+        diskWrite = s.disk.outPerSecond
+        power = s.systemPower
     }
 }

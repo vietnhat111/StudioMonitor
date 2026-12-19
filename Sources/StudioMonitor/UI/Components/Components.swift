@@ -23,6 +23,7 @@ enum Theme {
     static let temperature = Color.orange
     static let download = Color.green
     static let upload = Color.pink
+    static let power = Color.yellow
 }
 
 /// Thanh phần trăm có màu theo mức.

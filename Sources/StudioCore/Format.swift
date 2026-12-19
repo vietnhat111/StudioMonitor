@@ -33,6 +33,26 @@ public enum Format {
         return (v < 10 && v > 0 ? String(format: "%.1f", v) : String(format: "%.0f", v)) + "%"
     }
 
+    /// Tốc độ gọn cho thanh menu: "1.2M", "340K", "0K" (byte/giây, bỏ "/s").
+    public static func compactRate(_ bytesPerSecond: Double) -> String {
+        guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return placeholder }
+        let compactUnits = ["K", "M", "G", "T"]
+        var x = bytesPerSecond / unitStep
+        var i = 0
+        while x >= unitStep && i < compactUnits.count - 1 { x /= unitStep; i += 1 }
+        return (x < 10 && x >= 0.05 ? String(format: "%.1f", x) : String(format: "%.0f", x)) + compactUnits[i]
+    }
+
+    public static func rpm(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return placeholder }
+        return String(format: "%.0f", value) + " rpm"
+    }
+
+    public static func watts(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return placeholder }
+        return String(format: value < 10 ? "%.1f" : "%.0f", value) + " W"
+    }
+
     public static func celsius(_ value: Double?) -> String {
         guard let value, value.isFinite else { return placeholder }
         return String(format: "%.0f", value) + "°C"

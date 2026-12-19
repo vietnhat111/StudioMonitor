@@ -6,19 +6,29 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var sampleInterval: TimeInterval
     public var alertsEnabled: Bool
     public var thresholds: AlertThresholds
+    /// Giữ lại từ 1.0 để chuyển đổi; từ 1.1 thay bằng `menuBarItems`.
     public var showTemperatureInMenuBar: Bool
     public var processSort: String
+    /// Các ô trên thanh menu (rawValue của MenuBarItemKind). Từ 1.1.
+    public var menuBarItems: [String]
+    /// Vẽ biểu đồ nhỏ trong ô CPU/GPU/RAM. Từ 1.1.
+    public var menuBarGraphs: Bool
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
                 thresholds: AlertThresholds = AlertThresholds(),
                 showTemperatureInMenuBar: Bool = true,
-                processSort: String = ProcessSort.cpu.rawValue) {
+                processSort: String = ProcessSort.cpu.rawValue,
+                menuBarItems: [String]? = nil,
+                menuBarGraphs: Bool = true) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
         self.showTemperatureInMenuBar = showTemperatureInMenuBar
         self.processSort = processSort
+        self.menuBarItems = menuBarItems
+            ?? Self.defaultMenuBarItems(showTemperature: showTemperatureInMenuBar).map(\.rawValue)
+        self.menuBarGraphs = menuBarGraphs
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -26,10 +36,30 @@ public struct AppSettings: Codable, Equatable, Sendable {
         return min(MonitorDefaults.maxSampleInterval, max(MonitorDefaults.minSampleInterval, v))
     }
 
+    /// Chuyển đổi từ 1.0: ai đã tắt nhiệt độ trên thanh menu thì giữ nguyên lựa chọn đó.
+    static func defaultMenuBarItems(showTemperature: Bool) -> [MenuBarItemKind] {
+        MenuBarItemKind.defaultItems.filter { showTemperature || $0 != .temperature }
+    }
+
     public var sort: ProcessSort { ProcessSort(rawValue: processSort) ?? .cpu }
+
+    /// Danh sách ô hợp lệ; rỗng (người dùng tắt hết) thì vẫn giữ ô CPU để còn chỗ bấm vào app.
+    public var menuBarKinds: [MenuBarItemKind] {
+        let kinds = MenuBarItemKind.parse(menuBarItems)
+        return kinds.isEmpty ? [.cpu] : kinds
+    }
+
+    public func showsMenuBarItem(_ kind: MenuBarItemKind) -> Bool { menuBarKinds.contains(kind) }
+
+    public mutating func setMenuBarItem(_ kind: MenuBarItemKind, visible: Bool) {
+        var set = Set(MenuBarItemKind.parse(menuBarItems))
+        if visible { set.insert(kind) } else { set.remove(kind) }
+        menuBarItems = MenuBarItemKind.allCases.filter(set.contains).map(\.rawValue)
+    }
 
     enum CodingKeys: String, CodingKey {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
+        case menuBarItems, menuBarGraphs
     }
 
     public init(from decoder: Decoder) throws {
@@ -41,7 +71,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
             thresholds: (try? c.decodeIfPresent(AlertThresholds.self, forKey: .thresholds)) ?? d.thresholds,
             showTemperatureInMenuBar: (try? c.decodeIfPresent(Bool.self, forKey: .showTemperatureInMenuBar))
                 ?? d.showTemperatureInMenuBar,
-            processSort: (try? c.decodeIfPresent(String.self, forKey: .processSort)) ?? d.processSort
+            processSort: (try? c.decodeIfPresent(String.self, forKey: .processSort)) ?? d.processSort,
+            menuBarItems: (try? c.decodeIfPresent([String].self, forKey: .menuBarItems)) ?? nil,
+            menuBarGraphs: (try? c.decodeIfPresent(Bool.self, forKey: .menuBarGraphs)) ?? d.menuBarGraphs
         )
     }
 

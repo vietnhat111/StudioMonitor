@@ -16,6 +16,7 @@ final class SamplingService {
     private let disk = DiskSampler()
     private let thermal = ThermalSampler()
     private let processes = ProcessSampler()
+    private let smc = SMCSampler()
     private var includeProcesses = false
     private var processSort: ProcessSort = .cpu
     // ---------------------------
@@ -63,6 +64,7 @@ final class SamplingService {
         let cpuResult = cpu.sample()
         let mem = memory.sample()
         let diskResult = disk.sample(time: time)
+        let smcResult = smc.sample()
         let snapshot = MetricsSnapshot(
             timestamp: Date(),
             cpuTotal: cpuResult.total,
@@ -77,7 +79,9 @@ final class SamplingService {
             temperatures: thermal.sample(),
             processes: includeProcesses
                 ? processes.sample(sort: processSort, limit: MonitorDefaults.topProcessCount)
-                : [])
+                : [],
+            fans: smcResult.fans,
+            systemPower: smcResult.power)
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }
 }

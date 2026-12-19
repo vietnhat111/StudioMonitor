@@ -9,7 +9,7 @@ App theo dõi máy cho Mac Apple Silicon (viết cho Mac Studio M5), chạy trê
    xattr -dr com.apple.quarantine /Applications/StudioMonitor.app
    ```
    (hoặc mở app một lần, rồi vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Vẫn mở**).
-3. Mở app: biểu tượng xuất hiện trên thanh menu (không có icon ở Dock).
+3. Mở app: các ô số liệu xuất hiện trên thanh menu (không có icon ở Dock). Chọn ô nào hiện trong Dashboard → Cài đặt.
 
 ## Cấu trúc
 - `Sources/StudioCore` — lõi logic thuần (tính toán, cảnh báo, định dạng, cài đặt), có unit test.
@@ -26,4 +26,5 @@ App theo dõi máy cho Mac Apple Silicon (viết cho Mac Studio M5), chạy trê
 ## Giới hạn
 - Nhiệt độ dùng API riêng của Apple (IOHIDEventSystem); nếu macOS đổi API, mục này hiện "—".
 - Tiến trình của hệ thống/người dùng khác có thể không đọc được khi không có quyền admin.
-- Chưa có: tốc độ quạt, công suất điện (W), Neural Engine.
+- Quạt và công suất đọc từ SMC; nếu macOS chặn, mục này hiện "—".
+- Chưa có: Neural Engine, pin thiết bị Bluetooth.
