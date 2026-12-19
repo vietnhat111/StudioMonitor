@@ -1,52 +1,87 @@
 import StudioCore
 import SwiftUI
 
+/// Trạng thái riêng của cửa sổ dashboard (mở bảng cài đặt từ nơi khác).
+final class DashboardState: ObservableObject {
+    @Published var showSettings = false
+}
+
 /// Cửa sổ dashboard đầy đủ.
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var showSettings = false
+    @ObservedObject var state: DashboardState
+    /// false khi chụp ảnh giao diện (ảnh cần toàn bộ nội dung, không cuộn).
+    var scrollable = true
 
-    private let columns = [GridItem(.adaptive(minimum: 280), spacing: Theme.spacing)]
+    static let columns = 3
+    static let tiles: [MenuBarItemKind] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .fan]
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
-            ScrollView {
-                if let s = model.snapshot {
-                    VStack(spacing: Theme.spacing) {
-                        LazyVGrid(columns: columns, spacing: Theme.spacing) {
-                            CPUCard(snapshot: s)
-                            MemoryCard(snapshot: s)
-                            GPUCard(snapshot: s)
-                            ThermalCard(snapshot: s)
-                            FanPowerCard(snapshot: s)
-                            NetworkCard(snapshot: s)
-                            DiskCard(snapshot: s)
-                        }
-                        ChartsCard(history: model.history)
-                        ProcessListView(processes: s.processes, sort: sortBinding) { model.terminate($0) }
-                    }
-                    .padding(Theme.spacing)
-                } else {
-                    ProgressView("Đang đọc số liệu…").padding(40)
-                }
+            ThinDivider()
+            if scrollable {
+                ScrollView { content }
+            } else {
+                content
             }
         }
-        .frame(minWidth: 640, minHeight: 480)
-        .sheet(isPresented: $showSettings) {
-            SettingsView(settings: $model.settings) { showSettings = false }
+        .frame(minWidth: 1080, minHeight: 640)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .sheet(isPresented: $state.showSettings) {
+            SettingsView(settings: $model.settings) { state.showSettings = false }
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: 16) {
+            Grid(horizontalSpacing: 16, verticalSpacing: 16) {
+                ForEach(rows, id: \.self) { row in
+                    GridRow(alignment: .top) {
+                        ForEach(row) { kind in DashboardTile(kind: kind) }
+                        if row.count < Self.columns {
+                            ForEach(0..<(Self.columns - row.count), id: \.self) { _ in Color.clear }
+                        }
+                    }
+                }
+            }
+            TileBackground {
+                ProcessTable(processes: model.snapshot?.processes ?? [], sort: sortBinding) { model.terminate($0) }
+            }
+        }
+        .padding(20)
+    }
+
+    private var rows: [[MenuBarItemKind]] {
+        stride(from: 0, to: Self.tiles.count, by: Self.columns).map {
+            Array(Self.tiles[$0..<min($0 + Self.columns, Self.tiles.count)])
         }
     }
 
     private var header: some View {
-        HStack {
-            Text("Mac Studio").font(.title3.bold())
+        let info = model.systemInfo
+        return HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "macstudio")
+                .font(.system(size: 30, weight: .regular))
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(info.computerName).font(.system(size: 18, weight: .bold))
+                Text([info.chip, info.coreSummary, Format.bytes(info.memoryBytes), info.osVersion]
+                    .filter { !$0.isEmpty }.joined(separator: "  ·  "))
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
+            }
             Spacer()
-            Button { showSettings = true } label: { Label("Cài đặt", systemImage: "gearshape") }
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("Thời gian chạy").font(Theme.captionFont).foregroundStyle(.secondary)
+                Text(Uptime.describe(ProcessInfo.processInfo.systemUptime)).font(Theme.valueFont)
+            }
+            Button { state.showSettings = true } label: {
+                Label("Cài đặt", systemImage: "gearshape")
+            }
+            .controlSize(.large)
         }
-        .padding(.horizontal, Theme.spacing)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
     }
 
     private var sortBinding: Binding<ProcessSort> {
@@ -54,26 +89,45 @@ struct DashboardView: View {
     }
 }
 
-private struct ChartsCard: View {
-    let history: [HistoryPoint]
-    private let columns = [GridItem(.adaptive(minimum: 380), spacing: Theme.spacing)]
+/// Một ô chỉ số trong dashboard.
+struct DashboardTile: View {
+    let kind: MenuBarItemKind
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        MetricCard(title: "Lịch sử (≈10 phút)", systemImage: "chart.xyaxis.line") {
-            LazyVGrid(columns: columns, spacing: Theme.spacing) {
-                chartBlock("CPU / GPU / RAM", MetricCharts.usage(history))
-                chartBlock("Nhiệt độ", MetricCharts.temperature(history))
-                chartBlock("Mạng", MetricCharts.network(history))
-                chartBlock("Ổ đĩa", MetricCharts.disk(history))
-                chartBlock("Công suất", MetricCharts.power(history))
+        TileBackground {
+            VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                HStack(spacing: 10) {
+                    IconTile(kind: kind, size: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(kind.title).font(.system(size: 13, weight: .semibold))
+                        Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
+                            .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                }
+                MetricDetailView(kind: kind, showProcesses: false)
             }
         }
     }
+}
 
-    private func chartBlock(_ title: String, _ chart: HistoryChart) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            chart
-        }
+/// Nền thẻ bo góc, viền mảnh, bóng nhẹ.
+struct TileBackground<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.tileCorner, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.tileCorner, style: .continuous)
+                    .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
+            )
     }
 }

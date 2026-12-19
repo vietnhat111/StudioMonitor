@@ -10,6 +10,7 @@ final class StatusBarController {
     private var items: [MenuBarItemKind: StatusItemController] = [:]
     private var currentKinds: [MenuBarItemKind] = []
     private var cancellables = Set<AnyCancellable>()
+    private var appearanceObserver: NSKeyValueObservation?
 
     init(model: AppModel, actions: AppActions) {
         self.model = model
@@ -29,6 +30,11 @@ final class StatusBarController {
                 self.refresh()
             }
             .store(in: &cancellables)
+
+        // Đổi sáng/tối → vẽ lại ảnh có màu.
+        appearanceObserver = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.refresh(force: true) }
+        }
     }
 
     private func reconcile(_ kinds: [MenuBarItemKind]) {
@@ -43,22 +49,29 @@ final class StatusBarController {
         refresh()
     }
 
-    private func refresh() {
-        let graphs = model.settings.menuBarGraphs
+    private func refresh(force: Bool = false) {
+        let s = model.settings
         for (kind, controller) in items {
             controller.update(MenuBarContentBuilder.content(
-                for: kind, snapshot: model.snapshot, history: model.history, showGraph: graphs))
+                for: kind, snapshot: model.snapshot, history: model.history, showGraph: s.menuBarGraphs),
+                colored: s.menuBarColored, force: force)
         }
     }
 }
 
 /// Một ô trên thanh menu + popover chi tiết của nó.
-final class StatusItemController: NSObject {
+final class StatusItemController: NSObject, NSPopoverDelegate {
+    private let kind: MenuBarItemKind
+    private let model: AppModel
     private let item: NSStatusItem
     private let popover = NSPopover()
-    private var lastContent: MenuBarContent?
+    private var last: (content: MenuBarContent, colored: Bool)?
+
+    private var viewerID: String { "popover.\(kind.rawValue)" }
 
     init(kind: MenuBarItemKind, model: AppModel, actions: AppActions) {
+        self.kind = kind
+        self.model = model
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         if let button = item.button {
@@ -71,17 +84,19 @@ final class StatusItemController: NSObject {
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
         popover.behavior = .transient
-        popover.animates = false
+        popover.animates = true
+        popover.delegate = self
     }
 
-    func update(_ content: MenuBarContent) {
-        guard content != lastContent else { return } // không vẽ lại nếu không đổi
-        lastContent = content
-        item.button?.image = MenuBarImageRenderer.image(for: content)
+    func update(_ content: MenuBarContent, colored: Bool, force: Bool = false) {
+        if !force, let last, last.content == content, last.colored == colored { return }
+        last = (content, colored)
+        item.button?.image = MenuBarImageRenderer.image(for: content, colored: colored)
     }
 
     func remove() {
         popover.close()
+        model.setProcessViewer(viewerID, active: false)
         NSStatusBar.system.removeStatusItem(item)
     }
 
@@ -93,5 +108,13 @@ final class StatusItemController: NSObject {
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
+    }
+
+    func popoverWillShow(_ notification: Notification) {
+        if ItemPopoverView.showsProcesses(kind) { model.setProcessViewer(viewerID, active: true) }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        model.setProcessViewer(viewerID, active: false)
     }
 }

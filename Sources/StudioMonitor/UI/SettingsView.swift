@@ -19,6 +19,7 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Biểu đồ nhỏ cho CPU / GPU / RAM", isOn: $settings.menuBarGraphs)
+                    Toggle("Hiển thị có màu", isOn: $settings.menuBarColored)
                 }
                 Section("Chung") {
                     Stepper(value: $settings.sampleInterval,

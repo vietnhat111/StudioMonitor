@@ -23,16 +23,22 @@ struct StudioMonitorApp: App {
 }
 
 /// Điểm khởi động: tạo model và nối các thành phần giao diện.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var statusBar: StatusBarController?
     private var dashboard: DashboardWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if PreviewRenderer.runIfRequested() {
+            NSApp.terminate(nil)
+            return
+        }
         let model = AppModel()
         let dashboard = DashboardWindowController(model: model)
         let actions = AppActions(
             openDashboard: { [weak dashboard] in dashboard?.show() },
+            openSettings: { [weak dashboard] in dashboard?.show(settings: true) },
             quit: { NSApp.terminate(nil) })
         self.model = model
         self.dashboard = dashboard
@@ -45,16 +51,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// Cửa sổ dashboard, tạo một lần và dùng lại.
 final class DashboardWindowController: NSObject, NSWindowDelegate {
     private let model: AppModel
+    private let state = DashboardState()
     private var window: NSWindow?
-    private static let defaultSize = NSSize(width: 980, height: 760)
+    private static let viewerID = "dashboard"
+    private static let defaultSize = NSSize(width: 1180, height: 860)
 
     init(model: AppModel) {
         self.model = model
     }
 
-    func show() {
+    func show(settings: Bool = false) {
         if window == nil {
-            let host = NSHostingController(rootView: DashboardView().environmentObject(model))
+            let host = NSHostingController(rootView: DashboardView(state: state).environmentObject(model))
             let w = NSWindow(contentViewController: host)
             w.title = "Studio Monitor"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -65,20 +73,21 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
             w.setFrameAutosaveName("StudioMonitorDashboard")
             window = w
         }
-        model.setDashboardVisible(true)
+        model.setProcessViewer(Self.viewerID, active: true)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        if settings { state.showSettings = true }
     }
 
     func windowWillClose(_ notification: Notification) {
-        model.setDashboardVisible(false)
+        model.setProcessViewer(Self.viewerID, active: false)
     }
 
     func windowDidMiniaturize(_ notification: Notification) {
-        model.setDashboardVisible(false)
+        model.setProcessViewer(Self.viewerID, active: false)
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
-        model.setDashboardVisible(true)
+        model.setProcessViewer(Self.viewerID, active: true)
     }
 }

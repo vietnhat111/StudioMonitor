@@ -13,6 +13,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var menuBarItems: [String]
     /// Vẽ biểu đồ nhỏ trong ô CPU/GPU/RAM. Từ 1.1.
     public var menuBarGraphs: Bool
+    /// Ô thanh menu có màu (true) hay đơn sắc theo hệ thống (false). Từ 1.2.
+    public var menuBarColored: Bool
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -20,7 +22,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 showTemperatureInMenuBar: Bool = true,
                 processSort: String = ProcessSort.cpu.rawValue,
                 menuBarItems: [String]? = nil,
-                menuBarGraphs: Bool = true) {
+                menuBarGraphs: Bool = true,
+                menuBarColored: Bool = true) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -29,6 +32,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.menuBarItems = menuBarItems
             ?? Self.defaultMenuBarItems(showTemperature: showTemperatureInMenuBar).map(\.rawValue)
         self.menuBarGraphs = menuBarGraphs
+        self.menuBarColored = menuBarColored
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -59,7 +63,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
-        case menuBarItems, menuBarGraphs
+        case menuBarItems, menuBarGraphs, menuBarColored
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,7 +77,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 ?? d.showTemperatureInMenuBar,
             processSort: (try? c.decodeIfPresent(String.self, forKey: .processSort)) ?? d.processSort,
             menuBarItems: (try? c.decodeIfPresent([String].self, forKey: .menuBarItems)) ?? nil,
-            menuBarGraphs: (try? c.decodeIfPresent(Bool.self, forKey: .menuBarGraphs)) ?? d.menuBarGraphs
+            menuBarGraphs: (try? c.decodeIfPresent(Bool.self, forKey: .menuBarGraphs)) ?? d.menuBarGraphs,
+            menuBarColored: (try? c.decodeIfPresent(Bool.self, forKey: .menuBarColored)) ?? d.menuBarColored
         )
     }
 

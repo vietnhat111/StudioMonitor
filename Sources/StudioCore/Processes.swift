@@ -41,3 +41,12 @@ public enum TopProcesses {
         return Array(sorted.prefix(limit))
     }
 }
+
+extension TopProcesses {
+    /// Gộp top theo CPU và top theo RAM (không trùng) để giao diện tự xếp lại theo cách nào cũng đủ.
+    public static func union(_ items: [ProcessUsage], limit: Int) -> [ProcessUsage] {
+        var seen = Set<Int32>()
+        return (rank(items, by: .cpu, limit: limit) + rank(items, by: .memory, limit: limit))
+            .filter { seen.insert($0.pid).inserted }
+    }
+}

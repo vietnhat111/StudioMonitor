@@ -1,0 +1,95 @@
+import SwiftUI
+
+struct SparkSeries {
+    let values: [Double]
+    let color: Color
+}
+
+/// Biểu đồ vùng tô gradient, gọn, không trục. `mirrored`: chuỗi thứ 2 vẽ ngược xuống dưới (vào/ra).
+struct SparkArea: View {
+    let series: [SparkSeries]
+    var maxValue: Double? = nil
+    var mirrored = false
+    var height: CGFloat = Theme.chartHeight
+    var topLabel: String? = nil
+    var bottomLabel: String? = "10 phút"
+
+    private var scaleMax: Double {
+        if let maxValue, maxValue > 0 { return maxValue }
+        let peak = series.flatMap(\.values).filter(\.isFinite).max() ?? 0
+        return max(peak * 1.15, 1e-9)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                gridLines(size)
+                ForEach(series.indices, id: \.self) { i in
+                    let s = series[i]
+                    let down = mirrored && i == 1
+                    SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: true)
+                        .fill(LinearGradient(colors: [s.color.opacity(0.42), s.color.opacity(0.02)],
+                                             startPoint: down ? .bottom : .top,
+                                             endPoint: down ? .top : .bottom))
+                    SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: false)
+                        .stroke(s.color, style: StrokeStyle(lineWidth: 1.4, lineJoin: .round))
+                }
+            }
+        }
+        .frame(height: height)
+        .overlay(alignment: .topTrailing) { label(topLabel) }
+        .overlay(alignment: .bottomLeading) { label(bottomLabel) }
+    }
+
+    @ViewBuilder
+    private func label(_ text: String?) -> some View {
+        if let text {
+            Text(text)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+                .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
+        }
+    }
+
+    private func gridLines(_ size: CGSize) -> some View {
+        Path { p in
+            let ys: [CGFloat] = mirrored ? [size.height / 2] : [size.height]
+            for y in ys {
+                p.move(to: CGPoint(x: 0, y: y - 0.5))
+                p.addLine(to: CGPoint(x: size.width, y: y - 0.5))
+            }
+        }
+        .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+    }
+}
+
+/// Đường/vùng của một chuỗi số.
+struct SparkShape: Shape {
+    let values: [Double]
+    let maxValue: Double
+    let mirrored: Bool
+    let down: Bool
+    let closed: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard values.count > 1, maxValue > 0 else { return path }
+        let baseline = mirrored ? rect.midY : rect.maxY
+        let amplitude = mirrored ? rect.height / 2 : rect.height
+        let step = rect.width / CGFloat(values.count - 1)
+        let points = values.enumerated().map { i, v -> CGPoint in
+            let n = CGFloat(min(1, max(0, (v.isFinite ? v : 0) / maxValue)))
+            return CGPoint(x: rect.minX + CGFloat(i) * step, y: down ? baseline + n * amplitude : baseline - n * amplitude)
+        }
+        path.move(to: points[0])
+        for p in points.dropFirst() { path.addLine(to: p) }
+        if closed {
+            path.addLine(to: CGPoint(x: points[points.count - 1].x, y: baseline))
+            path.addLine(to: CGPoint(x: points[0].x, y: baseline))
+            path.closeSubpath()
+        }
+        return path
+    }
+}

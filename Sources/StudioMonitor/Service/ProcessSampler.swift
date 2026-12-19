@@ -14,7 +14,7 @@ final class ProcessSampler {
     }()
     private static let nameBufferSize = 256
 
-    func sample(sort: ProcessSort, limit: Int) -> [ProcessUsage] {
+    func sample(limit: Int) -> [ProcessUsage] {
         let now = DispatchTime.now().uptimeNanoseconds
         let elapsed = previousTime == 0 ? 0 : now &- previousTime
         previousTime = now
@@ -33,7 +33,7 @@ final class ProcessSampler {
         previousCPU = current // bỏ tiến trình đã thoát
 
         // Chỉ tra tên cho các tiến trình hiển thị.
-        return TopProcesses.rank(items, by: sort, limit: limit).map {
+        return TopProcesses.union(items, limit: limit).map {
             var p = $0
             p.name = name(of: p.pid)
             return p

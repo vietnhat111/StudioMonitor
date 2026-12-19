@@ -1,84 +1,160 @@
 import AppKit
 import StudioCore
 
-/// Vẽ nội dung một ô thành ảnh "template" đơn sắc: macOS tự đổi màu theo thanh menu sáng/tối.
+/// Vẽ nội dung một ô thanh menu thành ảnh.
+/// - Có màu: chữ dùng màu động của hệ thống (tự đổi sáng/tối), biểu đồ theo màu chủ đề.
+/// - Đơn sắc: ảnh "template", macOS tự tô màu theo thanh menu.
 enum MenuBarImageRenderer {
     private enum Layout {
         static let height: CGFloat = 22
         static let padding: CGFloat = 3
         static let gap: CGFloat = 4
         static let barWidth: CGFloat = 2
-        static let graphHeight: CGFloat = 15
-        static let trackAlpha: CGFloat = 0.18
-        static let barAlpha: CGFloat = 0.9
-        static let labelAlpha: CGFloat = 0.7
+        static let barGap: CGFloat = 1
+        static let graphHeight: CGFloat = 14
+        static let ringSize: CGFloat = 14
+        static let ringLine: CGFloat = 2.6
+        static let symbolSize: CGFloat = 12.5
+        static let oldestBarAlpha: CGFloat = 0.4
     }
 
-    private static let labelFont = NSFont.systemFont(ofSize: 8.5, weight: .bold)
-    private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-    private static let twoLineFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium)
+    private static let labelFont = NSFont.systemFont(ofSize: 8, weight: .bold)
+    private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
+    private static let twoLineFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
 
-    static func image(for content: MenuBarContent) -> NSImage {
+    private struct Colors {
+        let text: NSColor
+        let label: NSColor
+        let accent: NSColor
+        let value: NSColor
+        let track: NSColor
+
+        init(_ c: MenuBarContent, colored: Bool) {
+            if colored {
+                text = .labelColor
+                label = .secondaryLabelColor
+                accent = c.kind == .temperature ? Palette.level(c.level) : Palette.accent(c.kind)
+                value = c.level == .normal ? .labelColor : Palette.level(c.level)
+                track = NSColor.labelColor.withAlphaComponent(0.15)
+            } else {
+                text = .black
+                label = NSColor.black.withAlphaComponent(0.65)
+                accent = .black
+                value = .black
+                track = NSColor.black.withAlphaComponent(0.25)
+            }
+        }
+    }
+
+    static func image(for content: MenuBarContent, colored: Bool) -> NSImage {
         let font = content.lines.count > 1 ? twoLineFont : valueFont
-        let lines = content.lines.map { attributed($0, font: font, alpha: 1) }
+        let measure = Colors(content, colored: colored)
+        let lines = content.lines.map { attributed($0, font: font, color: measure.value) }
         // Độ rộng theo chuỗi "0" cùng số ký tự để ô không nhảy qua lại khi số thay đổi.
-        let textWidth = zip(content.lines, lines).map { text, attr in
-            max(attr.size().width, attributed(String(repeating: "0", count: text.count), font: font, alpha: 1).size().width)
-        }.max() ?? 0
-        let label = content.label.map { attributed($0, font: labelFont, alpha: Layout.labelAlpha) }
-        let labelWidth = label?.size().width ?? 0
-        let graphWidth = CGFloat(content.graph?.count ?? 0) * Layout.barWidth
+        let textWidth = ceil(zip(content.lines, lines).map { text, attr in
+            max(attr.size().width,
+                attributed(String(repeating: "0", count: text.count), font: font, color: measure.text).size().width)
+        }.max() ?? 0)
+        let labelWidth = ceil(content.label.map { attributed($0, font: labelFont, color: measure.label).size().width } ?? 0)
+        let visualWidth = width(of: content.visual)
 
-        var width = Layout.padding * 2 + ceil(textWidth)
-        if label != nil { width += ceil(labelWidth) + Layout.gap }
-        if graphWidth > 0 { width += graphWidth + Layout.gap }
+        var width = Layout.padding * 2 + textWidth
+        if content.label != nil { width += labelWidth + Layout.gap }
+        if visualWidth > 0 { width += visualWidth + Layout.gap }
 
-        let size = NSSize(width: width, height: Layout.height)
-        let image = NSImage(size: size, flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: width, height: Layout.height), flipped: false) { _ in
+            // Dựng màu lúc vẽ để màu động đúng giao diện sáng/tối hiện tại.
+            let colors = Colors(content, colored: colored)
             var x = Layout.padding
-            if let label {
+            if let text = content.label {
+                let label = attributed(text, font: labelFont, color: colors.label)
                 label.draw(at: NSPoint(x: x, y: (Layout.height - label.size().height) / 2))
-                x += ceil(labelWidth) + Layout.gap
+                x += labelWidth + Layout.gap
             }
-            if let graph = content.graph, !graph.isEmpty {
-                drawGraph(graph, in: NSRect(x: x, y: (Layout.height - Layout.graphHeight) / 2,
-                                            width: graphWidth, height: Layout.graphHeight))
-                x += graphWidth + Layout.gap
+            if visualWidth > 0 {
+                drawVisual(content.visual, x: x, width: visualWidth, colors: colors)
+                x += visualWidth + Layout.gap
             }
-            drawLines(lines, x: x, width: textWidth)
+            drawLines(content.lines.map { attributed($0, font: font, color: colors.value) }, x: x, width: textWidth)
             return true
         }
-        image.isTemplate = true
-        image.accessibilityDescription = ([content.label].compactMap { $0 } + content.lines).joined(separator: " ")
+        image.isTemplate = !colored
+        image.accessibilityDescription = ([content.kind.title] + content.lines).joined(separator: " ")
         return image
     }
 
-    private static func attributed(_ s: String, font: NSFont, alpha: CGFloat) -> NSAttributedString {
-        NSAttributedString(string: s, attributes: [
-            .font: font,
-            .foregroundColor: NSColor.black.withAlphaComponent(alpha),
-        ])
+    private static func width(of visual: MenuBarVisual) -> CGFloat {
+        switch visual {
+        case .none: return 0
+        case .bars(let v): return max(0, CGFloat(v.count) * (Layout.barWidth + Layout.barGap) - Layout.barGap)
+        case .ring: return Layout.ringSize
+        case .symbol: return Layout.symbolSize + 1
+        }
     }
 
-    private static func drawGraph(_ values: [Double], in rect: NSRect) {
-        NSColor.black.withAlphaComponent(Layout.trackAlpha).setFill()
-        NSBezierPath(roundedRect: rect, xRadius: 2, yRadius: 2).fill()
-        NSColor.black.withAlphaComponent(Layout.barAlpha).setFill()
-        for (i, v) in values.enumerated() where v > 0 {
-            let h = max(1, rect.height * CGFloat(v))
-            NSBezierPath(rect: NSRect(x: rect.minX + CGFloat(i) * Layout.barWidth, y: rect.minY,
-                                      width: Layout.barWidth, height: h)).fill()
+    private static func attributed(_ s: String, font: NSFont, color: NSColor) -> NSAttributedString {
+        NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color])
+    }
+
+    private static func drawVisual(_ visual: MenuBarVisual, x: CGFloat, width: CGFloat, colors: Colors) {
+        switch visual {
+        case .none:
+            break
+        case .bars(let values):
+            let rect = NSRect(x: x, y: (Layout.height - Layout.graphHeight) / 2, width: width, height: Layout.graphHeight)
+            colors.track.setFill()
+            NSBezierPath(rect: NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 1)).fill()
+            let count = max(1, values.count - 1)
+            for (i, v) in values.enumerated() where v > 0 {
+                // Cột cũ mờ dần, cột mới đậm nhất.
+                let alpha = Layout.oldestBarAlpha + (1 - Layout.oldestBarAlpha) * CGFloat(i) / CGFloat(count)
+                colors.accent.withAlphaComponent(alpha).setFill()
+                let h = max(1.5, rect.height * CGFloat(v))
+                let bar = NSRect(x: rect.minX + CGFloat(i) * (Layout.barWidth + Layout.barGap), y: rect.minY,
+                                 width: Layout.barWidth, height: h)
+                NSBezierPath(roundedRect: bar, xRadius: 0.8, yRadius: 0.8).fill()
+            }
+        case .ring(let fraction):
+            let inset = Layout.ringLine / 2
+            let rect = NSRect(x: x + inset, y: (Layout.height - Layout.ringSize) / 2 + inset,
+                              width: Layout.ringSize - Layout.ringLine, height: Layout.ringSize - Layout.ringLine)
+            let track = NSBezierPath(ovalIn: rect)
+            track.lineWidth = Layout.ringLine
+            colors.track.setStroke()
+            track.stroke()
+            let f = CGFloat(min(1, max(0, fraction)))
+            if f > 0 {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: NSPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2,
+                              startAngle: 90, endAngle: 90 - 360 * f, clockwise: true)
+                arc.lineWidth = Layout.ringLine
+                arc.lineCapStyle = .round
+                colors.accent.setStroke()
+                arc.stroke()
+            }
+        case .symbol(let name):
+            let config = NSImage.SymbolConfiguration(pointSize: Layout.symbolSize, weight: .semibold)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [colors.accent]))
+            guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(config) else { return }
+            let s = symbol.size
+            let scale = min(1, Layout.symbolSize / max(s.width, s.height, 1))
+            let size = NSSize(width: s.width * scale, height: s.height * scale)
+            symbol.draw(in: NSRect(x: x + (width - size.width) / 2, y: (Layout.height - size.height) / 2,
+                                   width: size.width, height: size.height))
         }
     }
 
     private static func drawLines(_ lines: [NSAttributedString], x: CGFloat, width: CGFloat) {
         let heights = lines.map { $0.size().height }
-        let total = heights.reduce(0, +)
+        let overlap: CGFloat = lines.count > 1 ? 1.5 : 0 // kéo 2 dòng sát nhau hơn
+        let total = heights.reduce(0, +) - overlap * CGFloat(max(0, lines.count - 1))
         var y = (Layout.height + total) / 2
         for (line, h) in zip(lines, heights) {
             y -= h
             // Căn phải để chữ số thẳng hàng.
             line.draw(at: NSPoint(x: x + width - line.size().width, y: y))
+            y += overlap
         }
     }
 }

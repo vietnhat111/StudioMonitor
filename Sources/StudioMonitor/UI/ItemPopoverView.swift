@@ -5,7 +5,10 @@ import SwiftUI
 /// Hành động mà UI có thể yêu cầu lớp App thực hiện (mở cửa sổ, thoát…).
 struct AppActions {
     let openDashboard: () -> Void
+    let openSettings: () -> Void
     let quit: () -> Void
+
+    static let none = AppActions(openDashboard: {}, openSettings: {}, quit: {})
 }
 
 /// Bảng chi tiết hiện ra khi bấm vào một ô trên thanh menu.
@@ -14,50 +17,64 @@ struct ItemPopoverView: View {
     let actions: AppActions
     @EnvironmentObject private var model: AppModel
 
-    static let width: CGFloat = 340
+    /// Ô nào hiện danh sách tiến trình trong popover.
+    static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { kind == .cpu || kind == .memory }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let s = model.snapshot {
-                detail(s)
-            } else {
-                ProgressView().frame(maxWidth: .infinity)
-            }
-            HStack {
-                Button("Mở Dashboard", action: actions.openDashboard).keyboardShortcut("d")
-                Spacer()
-                Button("Thoát", action: actions.quit).keyboardShortcut("q")
-            }
+        VStack(spacing: 0) {
+            header
+            ThinDivider()
+            MetricDetailView(kind: kind, showProcesses: Self.showsProcesses(kind))
+                .padding(16)
+            ThinDivider()
+            footer
         }
-        .padding(12)
-        .frame(width: Self.width)
+        .frame(width: Theme.popoverWidth)
     }
 
-    @ViewBuilder
-    private func detail(_ s: MetricsSnapshot) -> some View {
-        let h = model.history
-        switch kind {
-        case .cpu:
-            CPUCard(snapshot: s)
-            MetricCharts.single(h, name: "CPU", color: Theme.cpu) { $0.cpu * 100 }
-        case .gpu:
-            GPUCard(snapshot: s)
-            MetricCharts.single(h, name: "GPU", color: Theme.gpu) { $0.gpu.map { $0 * 100 } }
-        case .memory:
-            MemoryCard(snapshot: s)
-            MetricCharts.single(h, name: "RAM", color: Theme.memory) { $0.memory * 100 }
-        case .temperature:
-            ThermalCard(snapshot: s)
-            MetricCharts.temperature(h)
-        case .network:
-            NetworkCard(snapshot: s)
-            MetricCharts.network(h)
-        case .disk:
-            DiskCard(snapshot: s)
-            MetricCharts.disk(h)
-        case .fan, .power:
-            FanPowerCard(snapshot: s)
-            MetricCharts.power(h)
+    private var header: some View {
+        HStack(spacing: 10) {
+            IconTile(kind: kind)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(kind.title).font(.system(size: 14, weight: .semibold))
+                Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
+                    .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 4) {
+            FooterButton(title: "Dashboard", symbol: "square.grid.2x2", action: actions.openDashboard)
+            FooterButton(title: "Cài đặt", symbol: "gearshape", action: actions.openSettings)
+            Spacer()
+            FooterButton(title: "Thoát", symbol: "power", action: actions.quit)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+    }
+}
+
+/// Nút chân popover: icon + chữ, nền nổi khi rê chuột.
+struct FooterButton: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Color.secondary.opacity(hovering ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }

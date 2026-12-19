@@ -41,16 +41,23 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var processes: [ProcessUsage]
     public var fans: [FanReading]
     public var systemPower: Double?   // W, nil khi không đọc được
+    public var cpuLoad: CPULoad
+    public var networkTotals: SessionTotals
+    public var networkInterface: NetworkInterface?
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
                 disk: IORates, diskSpace: DiskSpace?, temperatures: TemperatureSummary,
-                processes: [ProcessUsage], fans: [FanReading] = [], systemPower: Double? = nil) {
+                processes: [ProcessUsage], fans: [FanReading] = [], systemPower: Double? = nil,
+                cpuLoad: CPULoad? = nil, networkTotals: SessionTotals = SessionTotals(),
+                networkInterface: NetworkInterface? = nil) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
         self.temperatures = temperatures; self.processes = processes
         self.fans = fans; self.systemPower = systemPower
+        self.cpuLoad = cpuLoad ?? CPULoad(user: cpuTotal, system: 0)
+        self.networkTotals = networkTotals; self.networkInterface = networkInterface
     }
 
     public var alertInputs: AlertInputs {
@@ -63,6 +70,7 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
     public var id: Date { timestamp }
     public let timestamp: Date
     public let cpu: Double
+    public let cpuSystem: Double
     public let gpu: Double?
     public let memory: Double
     public let temperature: Double?
@@ -75,6 +83,7 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
     public init(_ s: MetricsSnapshot) {
         timestamp = s.timestamp
         cpu = s.cpuTotal
+        cpuSystem = s.cpuLoad.system
         gpu = s.gpu?.device
         memory = s.memory.fraction
         temperature = s.temperatures.primary

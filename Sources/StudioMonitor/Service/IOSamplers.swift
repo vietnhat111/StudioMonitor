@@ -6,11 +6,45 @@ import StudioCore
 /// Tốc độ mạng: cộng bộ đếm 64-bit của các giao diện vật lý (en*), bỏ loopback/VPN để không đếm trùng.
 final class NetworkSampler {
     private var rate = CounterPairRate()
+    private var totals = SessionTotals()
+    private var interface: NetworkInterface?
+    private var ticksSinceInterfaceRead = Int.max
+    /// Đọc lại tên giao diện/IP mỗi N lần lấy mẫu (ít khi đổi).
+    private static let interfaceRefreshTicks = 15
 
-    func sample(time: TimeInterval) -> IORates {
-        guard let (inBytes, outBytes) = readCounters() else { return .zero }
+    func sample(time: TimeInterval) -> (rates: IORates, totals: SessionTotals, interface: NetworkInterface?) {
+        if ticksSinceInterfaceRead >= Self.interfaceRefreshTicks {
+            interface = Self.primaryInterface()
+            ticksSinceInterfaceRead = 0
+        }
+        ticksSinceInterfaceRead += 1
+        guard let (inBytes, outBytes) = readCounters() else { return (.zero, totals, interface) }
+        totals.add(inCounter: inBytes, outCounter: outBytes)
         let r = rate.update(a: inBytes, b: outBytes, time: time)
-        return IORates(inPerSecond: r.a, outPerSecond: r.b)
+        return (IORates(inPerSecond: r.a, outPerSecond: r.b), totals, interface)
+    }
+
+    /// Giao diện en* đầu tiên có IPv4 (thường là Ethernet en0 trên Mac Studio, rồi Wi-Fi).
+    private static func primaryInterface() -> NetworkInterface? {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return nil }
+        defer { freeifaddrs(head) }
+        var candidates: [NetworkInterface] = []
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let ptr = cursor {
+            defer { cursor = ptr.pointee.ifa_next }
+            let ifa = ptr.pointee
+            guard let addr = ifa.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET) else { continue }
+            let flags = Int32(bitPattern: ifa.ifa_flags)
+            guard (flags & IFF_UP) != 0, (flags & IFF_LOOPBACK) == 0 else { continue }
+            let name = String(cString: ifa.ifa_name)
+            guard name.hasPrefix("en") else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count),
+                              nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            candidates.append(NetworkInterface(name: name, ipv4: String(cString: host)))
+        }
+        return candidates.sorted { $0.name < $1.name }.first
     }
 
     private func readCounters() -> (UInt64, UInt64)? {

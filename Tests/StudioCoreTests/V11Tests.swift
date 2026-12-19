@@ -55,11 +55,12 @@ final class MenuBarTests: XCTestCase {
             systemPower: 42.4)
         let cpu = MenuBarContentBuilder.content(for: .cpu, snapshot: snap, history: [HistoryPoint(snap)], showGraph: true)
         XCTAssertEqual(cpu.lines, ["25%"])
-        XCTAssertEqual(cpu.graph?.count, Sparkline.barCount)
-        XCTAssertEqual(cpu.graph?.last, 0.25)
+        guard case .bars(let bars) = cpu.visual else { return XCTFail("CPU phải có biểu đồ cột") }
+        XCTAssertEqual(bars.count, Sparkline.barCount)
+        XCTAssertEqual(bars.last, 0.25)
         let net = MenuBarContentBuilder.content(for: .network, snapshot: snap, history: [], showGraph: true)
         XCTAssertEqual(net.lines, ["↑ 0.3K", "↓ 2.5M"])
-        XCTAssertNil(net.graph)
+        XCTAssertEqual(net.visual, .none)
         XCTAssertEqual(MenuBarContentBuilder.content(for: .gpu, snapshot: snap, history: [], showGraph: false).lines,
                        [Format.placeholder])
         XCTAssertEqual(MenuBarContentBuilder.content(for: .fan, snapshot: snap, history: [], showGraph: false).lines,

@@ -29,11 +29,30 @@ public enum CPUUsage {
         return min(1, max(0, busy / total))
     }
 
+    /// Tách tải thành người dùng (gồm nice) và hệ thống, 0…1.
+    public static func load(previous: CPUTicks, current: CPUTicks) -> CPULoad {
+        guard current.total > previous.total, current.busy >= previous.busy,
+              current.user &+ current.nice >= previous.user &+ previous.nice,
+              current.system >= previous.system else { return .zero }
+        let total = Double(current.total - previous.total)
+        let user = Double((current.user &+ current.nice) - (previous.user &+ previous.nice)) / total
+        let system = Double(current.system - previous.system) / total
+        return CPULoad(user: min(1, max(0, user)), system: min(1, max(0, system)))
+    }
+
     /// Tính cho cả danh sách nhân. Số nhân thay đổi → coi như lần đầu (trả 0).
     public static func fractions(previous: [CPUTicks], current: [CPUTicks]) -> [Double] {
         guard previous.count == current.count else { return current.map { _ in 0 } }
         return zip(previous, current).map { fraction(previous: $0, current: $1) }
     }
+}
+
+public struct CPULoad: Equatable, Sendable {
+    public let user: Double
+    public let system: Double
+    public init(user: Double, system: Double) { self.user = user; self.system = system }
+    public static let zero = CPULoad(user: 0, system: 0)
+    public var total: Double { min(1, user + system) }
 }
 
 public enum CoreKind: String, Sendable {

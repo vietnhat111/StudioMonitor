@@ -26,6 +26,12 @@ public enum Format {
         percentValue(fraction * 100)
     }
 
+    /// 0…1 → "42%" luôn làm tròn số nguyên (cho vòng đo, ô nhỏ).
+    public static func percentRounded(_ fraction: Double) -> String {
+        guard fraction.isFinite else { return placeholder }
+        return String(format: "%.0f", max(0, fraction * 100)) + "%"
+    }
+
     /// 42.3 → "42%"; giá trị nhỏ (<10) giữ 1 chữ số thập phân.
     public static func percentValue(_ value: Double) -> String {
         guard value.isFinite else { return placeholder }

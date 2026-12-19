@@ -18,7 +18,6 @@ final class SamplingService {
     private let processes = ProcessSampler()
     private let smc = SMCSampler()
     private var includeProcesses = false
-    private var processSort: ProcessSort = .cpu
     // ---------------------------
 
     /// Gọi trên main thread. Đặt trước khi `start`.
@@ -41,12 +40,11 @@ final class SamplingService {
         queue.async { [weak self] in self?.schedule(interval: interval) }
     }
 
-    func setProcessTracking(enabled: Bool, sort: ProcessSort) {
+    func setProcessTracking(enabled: Bool) {
         queue.async { [weak self] in
             guard let self else { return }
             if enabled && !self.includeProcesses { self.processes.reset() }
             self.includeProcesses = enabled
-            self.processSort = sort
         }
     }
 
@@ -62,26 +60,30 @@ final class SamplingService {
     private func tick() {
         let time = SystemAPI.monotonicSeconds()
         let cpuResult = cpu.sample()
+        let net = network.sample(time: time)
         let mem = memory.sample()
         let diskResult = disk.sample(time: time)
         let smcResult = smc.sample()
         let snapshot = MetricsSnapshot(
             timestamp: Date(),
-            cpuTotal: cpuResult.total,
+            cpuTotal: cpuResult.load.total,
             cores: cpuResult.cores,
             memory: mem.usage,
             swapUsed: mem.swapUsed,
             memoryFreePercent: mem.freePercent,
             gpu: gpu.sample(),
-            network: network.sample(time: time),
+            network: net.rates,
             disk: diskResult.rates,
             diskSpace: diskResult.space,
             temperatures: thermal.sample(),
             processes: includeProcesses
-                ? processes.sample(sort: processSort, limit: MonitorDefaults.topProcessCount)
+                ? processes.sample(limit: MonitorDefaults.topProcessCount)
                 : [],
             fans: smcResult.fans,
-            systemPower: smcResult.power)
+            systemPower: smcResult.power,
+            cpuLoad: cpuResult.load,
+            networkTotals: net.totals,
+            networkInterface: net.interface)
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }
 }

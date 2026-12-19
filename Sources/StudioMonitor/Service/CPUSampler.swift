@@ -7,8 +7,8 @@ final class CPUSampler {
     private var previous: [CPUTicks] = []
     private var kinds: [CoreKind] = []
 
-    func sample() -> (total: Double, cores: [CoreUsage]) {
-        guard let current = readTicks(), !current.isEmpty else { return (0, []) }
+    func sample() -> (load: CPULoad, cores: [CoreUsage]) {
+        guard let current = readTicks(), !current.isEmpty else { return (.zero, []) }
         defer { previous = current }
         if kinds.count != current.count {
             kinds = CoreLayout.kinds(
@@ -18,13 +18,10 @@ final class CPUSampler {
         }
         let fractions = CPUUsage.fractions(previous: previous, current: current)
         let cores = fractions.enumerated().map { CoreUsage(id: $0.offset, kind: kinds[$0.offset], fraction: $0.element) }
-        let total: Double
-        if previous.count == current.count {
-            total = CPUUsage.fraction(previous: previous.reduce(.zero, +), current: current.reduce(.zero, +))
-        } else {
-            total = 0
-        }
-        return (total, cores)
+        let load = previous.count == current.count
+            ? CPUUsage.load(previous: previous.reduce(.zero, +), current: current.reduce(.zero, +))
+            : .zero
+        return (load, cores)
     }
 
     private func readTicks() -> [CPUTicks]? {

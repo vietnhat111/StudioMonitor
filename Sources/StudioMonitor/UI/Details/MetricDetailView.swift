@@ -1,0 +1,321 @@
+import StudioCore
+import SwiftUI
+
+/// Nội dung chi tiết của một chỉ số — dùng chung cho popover và ô trong dashboard.
+struct MetricDetailView: View {
+    let kind: MenuBarItemKind
+    var showProcesses = false
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        if let s = model.snapshot {
+            let ctx = DetailContext(snapshot: s, history: model.history, info: model.systemInfo,
+                                    showProcesses: showProcesses)
+            VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                switch kind {
+                case .cpu: CPUDetail(ctx: ctx)
+                case .gpu: GPUDetail(ctx: ctx)
+                case .memory: MemoryDetail(ctx: ctx)
+                case .temperature: TemperatureDetail(ctx: ctx)
+                case .network: NetworkDetail(ctx: ctx)
+                case .disk: DiskDetail(ctx: ctx)
+                case .fan: FanDetail(ctx: ctx)
+                case .power: PowerDetail(ctx: ctx)
+                }
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+        }
+    }
+
+    /// Dòng phụ dưới tiêu đề (popover, ô dashboard).
+    static func subtitle(_ kind: MenuBarItemKind, _ s: MetricsSnapshot?, _ info: SystemInfo) -> String {
+        switch kind {
+        case .cpu: return [info.chip, info.coreSummary].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .gpu: return info.gpuCores.map { "\($0) nhân GPU" } ?? info.chip
+        case .memory: return "\(Format.bytes(info.memoryBytes)) bộ nhớ hợp nhất"
+        case .temperature: return s.map { "\($0.temperatures.sensorCount) cảm biến" } ?? ""
+        case .network:
+            guard let i = s?.networkInterface else { return "Không có kết nối" }
+            return [i.name, i.ipv4].compactMap { $0 }.joined(separator: " · ")
+        case .disk: return "Ổ khởi động"
+        case .fan: return s.map { $0.fans.isEmpty ? "Không đọc được" : "\($0.fans.count) quạt" } ?? ""
+        case .power: return "Toàn bộ máy"
+        }
+    }
+}
+
+struct DetailContext {
+    let snapshot: MetricsSnapshot
+    let history: [HistoryPoint]
+    let info: SystemInfo
+    let showProcesses: Bool
+
+    func values(_ f: (HistoryPoint) -> Double?) -> [Double] { history.map { f($0) ?? 0 } }
+}
+
+// MARK: - CPU
+
+private struct CPUDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let s = ctx.snapshot
+        let color = Theme.accent(.cpu)
+        HStack(spacing: 16) {
+            PercentRing(fraction: s.cpuTotal, color: color, caption: "đang dùng")
+            VStack(spacing: Theme.rowSpacing) {
+                InfoRow(label: "Người dùng", value: Format.percent(s.cpuLoad.user), dot: color)
+                InfoRow(label: "Hệ thống", value: Format.percent(s.cpuLoad.system), dot: Color(nsColor: Palette.cpuSystem))
+                InfoRow(label: "Nhàn rỗi", value: Format.percent(max(0, 1 - s.cpuTotal)), dot: Color.secondary.opacity(0.4))
+            }
+        }
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.cpu }, color: color),
+                           SparkSeries(values: ctx.values { $0.cpuSystem }, color: Color(nsColor: Palette.cpuSystem))],
+                  maxValue: 1, topLabel: "100%")
+        if !s.cores.isEmpty {
+            ThinDivider()
+            SectionTitle(title: "Từng nhân", trailing: "\(s.cores.count) nhân")
+            CoreHistogram(cores: s.cores)
+        }
+        if ctx.showProcesses {
+            ThinDivider()
+            SectionTitle(title: "Dùng CPU nhiều nhất")
+            ProcessMiniList(processes: s.processes, sort: .cpu)
+        }
+    }
+}
+
+// MARK: - GPU
+
+private struct GPUDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let color = Theme.accent(.gpu)
+        let gpu = ctx.snapshot.gpu
+        HStack(spacing: 16) {
+            PercentRing(fraction: gpu?.device ?? 0, color: color, caption: "đang dùng")
+            VStack(spacing: Theme.rowSpacing) {
+                InfoRow(label: "Render", value: gpu?.renderer.map(Format.percent) ?? Format.placeholder, dot: color)
+                InfoRow(label: "Bộ nhớ GPU", value: gpu?.memoryBytes.map { Format.bytes($0) } ?? Format.placeholder)
+                InfoRow(label: "Số nhân", value: ctx.info.gpuCores.map { "\($0)" } ?? Format.placeholder)
+            }
+        }
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%")
+    }
+}
+
+// MARK: - Bộ nhớ
+
+private struct MemoryDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let s = ctx.snapshot
+        let m = s.memory
+        let color = Theme.accent(.memory)
+        let total = Double(max(1, m.total))
+        let free = m.total > m.used ? m.total - m.used : 0
+        HStack(spacing: 16) {
+            PercentRing(fraction: m.fraction, color: color, caption: "đã dùng")
+            VStack(spacing: Theme.rowSpacing) {
+                InfoRow(label: "Đã dùng", value: Format.bytes(m.used))
+                InfoRow(label: "Còn trống", value: Format.bytes(free))
+                InfoRow(label: "Swap", value: Format.bytes(s.swapUsed),
+                        valueColor: s.swapUsed > 0 ? Theme.level(.warning) : nil)
+                if let p = s.memoryFreePercent {
+                    InfoRow(label: "Áp lực", value: MemoryPressureText.describe(freePercent: p),
+                            valueColor: Theme.level(MemoryPressureText.level(freePercent: p)))
+                }
+            }
+        }
+        SegmentBar(segments: [
+            Segment(label: "Ứng dụng", fraction: Double(m.app) / total, value: Format.bytes(m.app),
+                    color: Color(nsColor: Palette.memApp)),
+            Segment(label: "Wired", fraction: Double(m.wired) / total, value: Format.bytes(m.wired),
+                    color: Color(nsColor: Palette.memWired)),
+            Segment(label: "Nén", fraction: Double(m.compressed) / total, value: Format.bytes(m.compressed),
+                    color: Color(nsColor: Palette.memCompressed)),
+            Segment(label: "Cache", fraction: 0, value: Format.bytes(m.cached),
+                    color: Color(nsColor: Palette.memCache)),
+        ])
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%")
+        if ctx.showProcesses {
+            ThinDivider()
+            SectionTitle(title: "Dùng bộ nhớ nhiều nhất")
+            ProcessMiniList(processes: s.processes, sort: .memory)
+        }
+    }
+}
+
+/// Chữ mô tả áp lực bộ nhớ theo % trống của hệ thống.
+enum MemoryPressureText {
+    static func level(freePercent: Int) -> UsageLevel {
+        if freePercent < 15 { return .critical }
+        if freePercent < 35 { return .warning }
+        return .normal
+    }
+
+    static func describe(freePercent: Int) -> String {
+        switch level(freePercent: freePercent) {
+        case .normal: return "Thấp"
+        case .warning: return "Trung bình"
+        case .critical: return "Cao"
+        }
+    }
+}
+
+// MARK: - Nhiệt độ
+
+private struct TemperatureDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let t = ctx.snapshot.temperatures
+        let lvl = UsageLevel.forCelsius(t.primary)
+        HStack(alignment: .center, spacing: 16) {
+            RingGauge(fraction: (t.primary ?? 0) / Theme.temperatureScaleMax, color: Theme.level(lvl)) {
+                VStack(spacing: 0) {
+                    Text(Format.celsius(t.primary)).font(Theme.ringFont)
+                    Text("chip").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+                }
+            }
+            VStack(spacing: Theme.rowSpacing) {
+                InfoRow(label: "Nóng nhất", value: Format.celsius(t.primary), valueColor: Theme.level(lvl))
+                InfoRow(label: "Trung bình nhân", value: Format.celsius(t.cpuAverage))
+                InfoRow(label: "Đỉnh 10 phút",
+                        value: Format.celsius(ctx.history.isEmpty ? nil : HistoryStats.peak(ctx.history) { $0.temperature }))
+            }
+        }
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.temperature }, color: Theme.accent(.temperature))],
+                  maxValue: Theme.temperatureScaleMax, topLabel: "\(Int(Theme.temperatureScaleMax))°C")
+        if !t.top.isEmpty {
+            ThinDivider()
+            SectionTitle(title: "Cảm biến nóng nhất")
+            VStack(spacing: 6) {
+                ForEach(t.top, id: \.name) { r in
+                    HStack(spacing: 8) {
+                        Text(r.name).font(Theme.labelFont).foregroundStyle(.secondary)
+                            .frame(width: 100, alignment: .leading).lineLimit(1)
+                        LevelBar(fraction: r.celsius / Theme.temperatureScaleMax,
+                                 color: Theme.level(.forCelsius(r.celsius)))
+                        Text(Format.celsius(r.celsius)).font(Theme.valueFont).frame(width: 44, alignment: .trailing)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Mạng
+
+private struct NetworkDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let s = ctx.snapshot
+        HStack(spacing: 12) {
+            HeroStat(caption: "Tải xuống", value: Format.rate(s.network.inPerSecond),
+                     color: Theme.inbound, symbol: "arrow.down")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HeroStat(caption: "Tải lên", value: Format.rate(s.network.outPerSecond),
+                     color: Theme.outbound, symbol: "arrow.up")
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.networkIn }, color: Theme.inbound),
+                           SparkSeries(values: ctx.values { $0.networkOut }, color: Theme.outbound)],
+                  mirrored: true,
+                  topLabel: "Đỉnh \(Format.compactRate(HistoryStats.peak(ctx.history) { max($0.networkIn, $0.networkOut) }))/s")
+        VStack(spacing: Theme.rowSpacing) {
+            InfoRow(label: "Đã tải xuống (phiên)", value: Format.bytes(s.networkTotals.inBytes), dot: Theme.inbound)
+            InfoRow(label: "Đã tải lên (phiên)", value: Format.bytes(s.networkTotals.outBytes), dot: Theme.outbound)
+            if let i = s.networkInterface {
+                InfoRow(label: "Giao diện", value: i.name)
+                InfoRow(label: "Địa chỉ IP", value: i.ipv4 ?? Format.placeholder)
+            }
+        }
+    }
+}
+
+// MARK: - Ổ đĩa
+
+private struct DiskDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let s = ctx.snapshot
+        let color = Theme.accent(.disk)
+        HStack(spacing: 16) {
+            PercentRing(fraction: s.diskSpace?.usedFraction ?? 0, color: color, caption: "đã dùng")
+            VStack(spacing: Theme.rowSpacing) {
+                InfoRow(label: "Còn trống", value: s.diskSpace.map { Format.bytes($0.free) } ?? Format.placeholder)
+                InfoRow(label: "Dung lượng", value: s.diskSpace.map { Format.bytes($0.total) } ?? Format.placeholder)
+                InfoRow(label: "Đọc", value: Format.rate(s.disk.inPerSecond), dot: Theme.inbound)
+                InfoRow(label: "Ghi", value: Format.rate(s.disk.outPerSecond), dot: Theme.outbound)
+            }
+        }
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.diskRead }, color: Theme.inbound),
+                           SparkSeries(values: ctx.values { $0.diskWrite }, color: Theme.outbound)],
+                  mirrored: true,
+                  topLabel: "Đỉnh \(Format.compactRate(HistoryStats.peak(ctx.history) { max($0.diskRead, $0.diskWrite) }))/s")
+    }
+}
+
+// MARK: - Quạt
+
+private struct FanDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let fans = ctx.snapshot.fans
+        if fans.isEmpty {
+            Text("Không đọc được quạt trên máy này.").font(Theme.labelFont).foregroundStyle(.secondary)
+        } else {
+            HStack(spacing: 18) {
+                ForEach(fans) { fan in
+                    VStack(spacing: 6) {
+                        RingGauge(fraction: fan.fraction ?? 0, color: Theme.accent(.fan), size: 76) {
+                            VStack(spacing: 0) {
+                                Text(String(format: "%.0f", fan.rpm)).font(Theme.ringFont)
+                                Text("rpm").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+                            }
+                        }
+                        Text("Quạt \(fan.id + 1)").font(Theme.captionFont).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            VStack(spacing: Theme.rowSpacing) {
+                ForEach(fans) { fan in
+                    InfoRow(label: "Quạt \(fan.id + 1) tối thiểu / tối đa",
+                            value: "\(Format.rpm(fan.minRPM)) / \(Format.rpm(fan.maxRPM))")
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Điện năng
+
+private struct PowerDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let color = Theme.accent(.power)
+        let powers = ctx.history.compactMap(\.power)
+        let avg = powers.isEmpty ? nil : powers.reduce(0, +) / Double(powers.count)
+        HStack(alignment: .bottom, spacing: 12) {
+            HeroStat(caption: "Công suất hiện tại", value: Format.watts(ctx.snapshot.systemPower),
+                     color: color, symbol: "bolt.fill")
+            Spacer()
+            VStack(alignment: .trailing, spacing: Theme.rowSpacing) {
+                InfoRow(label: "Trung bình", value: Format.watts(avg))
+                InfoRow(label: "Đỉnh", value: Format.watts(powers.isEmpty ? nil : powers.max()))
+            }
+            .frame(width: 150)
+        }
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.power }, color: color)],
+                  topLabel: Format.watts(powers.max().map { $0 * 1.15 }))
+    }
+}
