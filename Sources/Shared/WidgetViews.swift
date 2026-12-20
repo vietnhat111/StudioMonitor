@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 /// Chỉ số người dùng chọn hiển thị trên widget.
-enum WidgetMetric: String, CaseIterable {
+enum WidgetMetric: String, CaseIterable, Sendable {
     case cpu, gpu, memory, temperature, power, network
 
     var title: String {
