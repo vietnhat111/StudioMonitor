@@ -32,6 +32,13 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(HistoryDownsampler.average(slots) { $0.cpu } ?? 0, 0.4, accuracy: 1e-9)
     }
 
+    func testSlotTimes() {
+        let times = HistoryDownsampler.slotTimes(range: .hour, now: 3_600)
+        XCTAssertEqual(times.count, 60)
+        XCTAssertEqual(times.first?.timeIntervalSince1970, 30)
+        XCTAssertEqual(times.last?.timeIntervalSince1970, 3_570)
+    }
+
     func testDownsampleAveragesWithinSlot() {
         let slots = HistoryDownsampler.slots([bucket(0, cpu: 0.2), bucket(60, cpu: 0.4)], range: .week, now: 604_800)
         XCTAssertEqual(slots.count, 336)

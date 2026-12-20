@@ -4,23 +4,42 @@ import SwiftUI
 struct SparkSeries {
     let values: [Double?]
     let color: Color
+    /// Tên hiện trong chú thích rê chuột.
+    var name: String = ""
+    /// Chỉ chuỗi đầu tiên nên tô vùng; các chuỗi phụ chỉ vẽ đường.
+    var fill = true
+    var dashed = false
+}
+
+/// Cấu hình chú thích khi rê chuột: thời điểm từng điểm + cách định dạng giá trị.
+struct ChartHover {
+    let times: [Date]
+    let format: (Double) -> String
+    var timeStyle: Date.FormatStyle = .dateTime.hour().minute()
 }
 
 /// Biểu đồ vùng tô gradient, gọn, không trục. `mirrored`: chuỗi thứ 2 vẽ ngược xuống dưới (vào/ra).
-/// Giá trị nil = không có số liệu → biểu đồ ngắt đoạn.
+/// Giá trị nil = không có số liệu → biểu đồ ngắt đoạn. Có `hover` thì rê chuột hiện đường dóng và giá trị.
 struct SparkArea: View {
     let series: [SparkSeries]
     var maxValue: Double? = nil
     var mirrored = false
-    var height: CGFloat = Theme.chartHeight
+    /// nil → theo môi trường `sparkHeight` (trang lớn đặt cao hơn popover).
+    var height: CGFloat? = nil
     var topLabel: String? = nil
     var bottomLabel: String? = nil
+    var hover: ChartHover? = nil
+
+    @State private var hoverIndex: Int?
+    @Environment(\.sparkHeight) private var envHeight
 
     private var scaleMax: Double {
         if let maxValue, maxValue > 0 { return maxValue }
         let peak = series.flatMap { $0.values.compactMap { $0 } }.filter(\.isFinite).max() ?? 0
         return max(peak * 1.15, 1e-9)
     }
+
+    private var count: Int { series.map(\.values.count).max() ?? 0 }
 
     var body: some View {
         VStack(spacing: 3) {
@@ -38,34 +57,122 @@ struct SparkArea: View {
     private var chart: some View {
         GeometryReader { geo in
             let size = geo.size
-            ZStack {
+            ZStack(alignment: .topLeading) {
                 gridLines(size)
                 ForEach(series.indices, id: \.self) { i in
                     let s = series[i]
                     let down = mirrored && i == 1
-                    SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: true)
-                        .fill(LinearGradient(colors: [s.color.opacity(0.42), s.color.opacity(0.02)],
-                                             startPoint: down ? .bottom : .top,
-                                             endPoint: down ? .top : .bottom))
+                    if s.fill || mirrored {
+                        SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: true)
+                            .fill(LinearGradient(colors: [s.color.opacity(0.32), s.color.opacity(0.0)],
+                                                 startPoint: down ? .bottom : .top,
+                                                 endPoint: down ? .top : .bottom))
+                    }
                     SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: false)
-                        .stroke(s.color, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                        .stroke(s.color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round,
+                                                            dash: s.dashed ? [4, 3] : []))
+                }
+                if let hover {
+                    hoverLayer(size, hover)
                 }
             }
         }
-        .frame(height: height)
+        .frame(height: height ?? envHeight)
     }
 
+    // MARK: Rê chuột
+
+    private func x(_ i: Int, _ width: CGFloat) -> CGFloat {
+        count > 1 ? CGFloat(i) * width / CGFloat(count - 1) : 0
+    }
+
+    private func y(_ v: Double, _ size: CGSize, down: Bool) -> CGFloat {
+        let baseline = mirrored ? size.height / 2 : size.height
+        let amp = mirrored ? size.height / 2 : size.height
+        let n = CGFloat(min(1, max(0, v / scaleMax)))
+        return down ? baseline + n * amp : baseline - n * amp
+    }
+
+    @ViewBuilder
+    private func hoverLayer(_ size: CGSize, _ hover: ChartHover) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let p):
+                    guard count > 1 else { return }
+                    let i = Int((p.x / max(1, size.width) * CGFloat(count - 1)).rounded())
+                    hoverIndex = min(count - 1, max(0, i))
+                case .ended:
+                    hoverIndex = nil
+                }
+            }
+        if let i = hoverIndex {
+            let px = x(i, size.width)
+            Path { p in
+                p.move(to: CGPoint(x: px, y: 0))
+                p.addLine(to: CGPoint(x: px, y: size.height))
+            }
+            .stroke(Color.primary.opacity(0.25), lineWidth: 1)
+            .allowsHitTesting(false)
+            ForEach(series.indices, id: \.self) { k in
+                if i < series[k].values.count, let v = series[k].values[i], v.isFinite {
+                    Circle()
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .overlay(Circle().stroke(series[k].color, lineWidth: 2))
+                        .frame(width: 8, height: 8)
+                        .position(x: px, y: y(v, size, down: mirrored && k == 1))
+                        .allowsHitTesting(false)
+                }
+            }
+            tooltip(i, hover)
+                .fixedSize()
+                .frame(width: Self.tooltipWidth, alignment: px > size.width / 2 ? .trailing : .leading)
+                .offset(x: px > size.width / 2 ? px - Self.tooltipWidth - 8 : px + 8, y: 0)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private static let tooltipWidth: CGFloat = 150
+
+    private func tooltip(_ i: Int, _ hover: ChartHover) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if i < hover.times.count {
+                Text(hover.times[i].formatted(hover.timeStyle))
+                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
+            }
+            ForEach(series.indices, id: \.self) { k in
+                let v = i < series[k].values.count ? series[k].values[i] : nil
+                HStack(spacing: 5) {
+                    Circle().fill(series[k].color).frame(width: 6, height: 6)
+                    if !series[k].name.isEmpty {
+                        Text(series[k].name).font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                    Text(v.map(hover.format) ?? "—").font(.system(size: 11, weight: .semibold).monospacedDigit())
+                }
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
+        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+    }
+
+    // MARK: Phụ
+
     private func caption(_ text: String) -> some View {
-        Text(text).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+        Text(text).font(.system(size: 9.5, weight: .medium)).foregroundStyle(.secondary)
     }
 
     private func gridLines(_ size: CGSize) -> some View {
         Path { p in
-            let y = mirrored ? size.height / 2 : size.height
-            p.move(to: CGPoint(x: 0, y: y - 0.5))
-            p.addLine(to: CGPoint(x: size.width, y: y - 0.5))
+            for f in mirrored ? [0.5] : [0.5, 1.0] {
+                let yy = size.height * f - 0.5
+                p.move(to: CGPoint(x: 0, y: yy))
+                p.addLine(to: CGPoint(x: size.width, y: yy))
+            }
         }
-        .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+        .stroke(Color.primary.opacity(0.07), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
     }
 }
 
@@ -108,5 +215,28 @@ struct SparkShape: Shape {
         }
         flush()
         return path
+    }
+}
+
+private struct SparkHeightKey: EnvironmentKey {
+    static let defaultValue = Theme.chartHeight
+}
+
+extension EnvironmentValues {
+    /// Chiều cao mặc định của biểu đồ lịch sử trong cây view này.
+    var sparkHeight: CGFloat {
+        get { self[SparkHeightKey.self] }
+        set { self[SparkHeightKey.self] = newValue }
+    }
+}
+
+extension HistoryRange {
+    /// Định dạng giờ trong chú thích rê chuột: khoảng tuần cần thêm ngày.
+    var hoverTimeStyle: Date.FormatStyle {
+        switch self {
+        case .tenMinutes: return .dateTime.hour().minute().second()
+        case .hour, .day: return .dateTime.hour().minute()
+        case .week: return .dateTime.weekday(.abbreviated).day().month(.defaultDigits).hour().minute()
+        }
     }
 }

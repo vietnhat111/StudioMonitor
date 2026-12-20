@@ -9,7 +9,7 @@ struct MetricDetailView: View {
 
     var body: some View {
         if let s = model.snapshot {
-            let ctx = DetailContext(snapshot: s, chart: model.chart, range: model.settings.range,
+            let ctx = DetailContext(snapshot: s, chart: model.chart, times: model.chartTimes, range: model.settings.range,
                                     info: model.systemInfo, showProcesses: showProcesses,
                                     batteryThreshold: model.settings.lowBatteryPercent,
                                     internet: model.internet, publicIP: model.publicIP,
@@ -55,6 +55,7 @@ struct MetricDetailView: View {
 struct DetailContext {
     let snapshot: MetricsSnapshot
     let chart: [HistoryBucket?]
+    let times: [Date]
     let range: HistoryRange
     let info: SystemInfo
     let showProcesses: Bool
@@ -67,6 +68,10 @@ struct DetailContext {
     func peak(_ f: (HistoryBucket) -> Double?) -> Double? { HistoryDownsampler.peak(chart, f) }
     func average(_ f: (HistoryBucket) -> Double?) -> Double? { HistoryDownsampler.average(chart, f) }
     var ago: String { range.agoCaption }
+    /// Chú thích rê chuột cho biểu đồ lịch sử.
+    func hover(_ format: @escaping (Double) -> String) -> ChartHover {
+        ChartHover(times: times, format: format, timeStyle: range.hoverTimeStyle)
+    }
     var peakCaption: String { "Đỉnh \(range.title)" }
 }
 
@@ -82,13 +87,13 @@ private struct CPUDetail: View {
             PercentRing(fraction: s.cpuTotal, color: color, caption: "đang dùng")
             VStack(spacing: Theme.rowSpacing) {
                 InfoRow(label: "Người dùng", value: Format.percent(s.cpuLoad.user), dot: color)
-                InfoRow(label: "Hệ thống", value: Format.percent(s.cpuLoad.system), dot: Color(nsColor: Palette.cpuSystem))
+                InfoRow(label: "Hệ thống", value: Format.percent(s.cpuLoad.system), dot: Theme.cpuSystem)
                 InfoRow(label: "Nhàn rỗi", value: Format.percent(max(0, 1 - s.cpuTotal)), dot: Color.secondary.opacity(0.4))
             }
         }
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.cpu }, color: color),
-                           SparkSeries(values: ctx.values { $0.cpuSystem }, color: Color(nsColor: Palette.cpuSystem))],
-                  maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago)
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.cpu }, color: color, name: "Tổng"),
+                           SparkSeries(values: ctx.values { $0.cpuSystem }, color: Theme.cpuSystem, name: "Hệ thống", fill: false)],
+                  maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago, hover: ctx.hover(Format.percent))
         if !s.cores.isEmpty {
             ThinDivider()
             SectionTitle(title: "Từng nhân", trailing: "\(s.cores.count) nhân")
@@ -118,7 +123,8 @@ private struct GPUDetail: View {
                 InfoRow(label: "Số nhân", value: ctx.info.gpuCores.map { "\($0)" } ?? Format.placeholder)
             }
         }
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago)
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago,
+                  hover: ctx.hover(Format.percent))
     }
 }
 
@@ -148,15 +154,16 @@ private struct MemoryDetail: View {
         }
         SegmentBar(segments: [
             Segment(label: "Ứng dụng", fraction: Double(m.app) / total, value: Format.bytes(m.app),
-                    color: Color(nsColor: Palette.memApp)),
+                    color: Theme.memApp),
             Segment(label: "Wired", fraction: Double(m.wired) / total, value: Format.bytes(m.wired),
-                    color: Color(nsColor: Palette.memWired)),
+                    color: Theme.memWired),
             Segment(label: "Nén", fraction: Double(m.compressed) / total, value: Format.bytes(m.compressed),
-                    color: Color(nsColor: Palette.memCompressed)),
+                    color: Theme.memCompressed),
             Segment(label: "Cache", fraction: 0, value: Format.bytes(m.cached),
-                    color: Color(nsColor: Palette.memCache)),
+                    color: Theme.memCache),
         ])
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago)
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago,
+                  hover: ctx.hover(Format.percent))
         if ctx.showProcesses {
             ThinDivider()
             SectionTitle(title: "Dùng bộ nhớ nhiều nhất")
@@ -204,7 +211,8 @@ private struct TemperatureDetail: View {
             }
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.temperature }, color: Theme.accent(.temperature))],
-                  maxValue: Theme.temperatureScaleMax, topLabel: "\(Int(Theme.temperatureScaleMax))°C", bottomLabel: ctx.ago)
+                  maxValue: Theme.temperatureScaleMax, topLabel: "\(Int(Theme.temperatureScaleMax))°C", bottomLabel: ctx.ago,
+                  hover: ctx.hover { Format.celsius($0) })
         if !t.top.isEmpty {
             ThinDivider()
             SectionTitle(title: "Cảm biến nóng nhất")
@@ -248,11 +256,11 @@ private struct NetworkDetail: View {
                      color: Theme.outbound, symbol: "arrow.up")
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.networkIn }, color: Theme.inbound),
-                           SparkSeries(values: ctx.values { $0.networkOut }, color: Theme.outbound)],
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.networkIn }, color: Theme.inbound, name: "Xuống"),
+                           SparkSeries(values: ctx.values { $0.networkOut }, color: Theme.outbound, name: "Lên")],
                   mirrored: true,
                   topLabel: "\(ctx.peakCaption) \(Format.compactRate(ctx.peak { max($0.networkIn, $0.networkOut) } ?? 0))/s",
-                  bottomLabel: ctx.ago)
+                  bottomLabel: ctx.ago, hover: ctx.hover { Format.rate($0) })
         VStack(spacing: Theme.rowSpacing) {
             InfoRow(label: "Đã tải xuống (phiên)", value: Format.bytes(s.networkTotals.inBytes), dot: Theme.inbound)
             InfoRow(label: "Đã tải lên (phiên)", value: Format.bytes(s.networkTotals.outBytes), dot: Theme.outbound)
@@ -292,11 +300,11 @@ private struct DiskDetail: View {
                 InfoRow(label: "Ghi", value: Format.rate(s.disk.outPerSecond), dot: Theme.outbound)
             }
         }
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.diskRead }, color: Theme.inbound),
-                           SparkSeries(values: ctx.values { $0.diskWrite }, color: Theme.outbound)],
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.diskRead }, color: Theme.inbound, name: "Đọc"),
+                           SparkSeries(values: ctx.values { $0.diskWrite }, color: Theme.outbound, name: "Ghi")],
                   mirrored: true,
                   topLabel: "\(ctx.peakCaption) \(Format.compactRate(ctx.peak { max($0.diskRead, $0.diskWrite) } ?? 0))/s",
-                  bottomLabel: ctx.ago)
+                  bottomLabel: ctx.ago, hover: ctx.hover { Format.rate($0) })
     }
 }
 
@@ -354,7 +362,8 @@ private struct PowerDetail: View {
             .frame(width: 150)
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.power }, color: color)],
-                  topLabel: Format.watts(peak.map { $0 * 1.15 }), bottomLabel: ctx.ago)
+                  topLabel: Format.watts(peak.map { $0 * 1.15 }), bottomLabel: ctx.ago,
+                  hover: ctx.hover { Format.watts($0) })
     }
 }
 

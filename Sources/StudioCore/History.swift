@@ -165,6 +165,14 @@ public enum HistoryDownsampler {
         return result
     }
 
+    /// Thời điểm giữa của từng ô (để hiện khi rê chuột lên biểu đồ).
+    public static func slotTimes(range: HistoryRange, now: TimeInterval) -> [Date] {
+        let count = range.slotCount
+        let width = range.span / Double(count)
+        let start = now - range.span
+        return (0..<count).map { Date(timeIntervalSince1970: start + (Double($0) + 0.5) * width) }
+    }
+
     /// Bỏ bucket quá cũ.
     public static func pruned(_ buckets: [HistoryBucket], now: TimeInterval,
                               keep: TimeInterval = HistoryRetention.keep) -> [HistoryBucket] {

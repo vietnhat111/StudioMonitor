@@ -95,7 +95,10 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
             let host = NSHostingController(rootView: DashboardView(state: state).environmentObject(model))
             let w = NSWindow(contentViewController: host)
             w.title = "Studio Monitor"
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.setContentSize(Self.defaultSize)

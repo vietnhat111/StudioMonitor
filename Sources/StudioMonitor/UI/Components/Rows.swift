@@ -2,19 +2,37 @@ import AppKit
 import StudioCore
 import SwiftUI
 
-/// Ô vuông bo góc có icon trên nền gradient màu chủ đề.
+/// Icon chỉ số trên nền màu nhấn nhạt (kiểu Cài đặt hệ thống mới, không gradient sặc sỡ).
 struct IconTile: View {
     let kind: MenuBarItemKind
     var size: CGFloat = Theme.iconTile
 
     var body: some View {
         let c = Theme.accent(kind)
-        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-            .fill(LinearGradient(colors: [c.opacity(0.85), c], startPoint: .top, endPoint: .bottom))
+        RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+            .fill(c.opacity(0.14))
             .frame(width: size, height: size)
             .overlay(Image(systemName: kind.systemImage)
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(.white))
+                .font(.system(size: size * 0.48, weight: .semibold))
+                .foregroundStyle(c))
+    }
+}
+
+/// Thẻ "kính": nền trong mờ nhẹ, viền sáng mảnh, bo góc lớn, bóng mềm.
+/// Dùng màu hệ thống (không dùng material) để ảnh xem trước và chế độ "Giảm trong suốt" đều rõ chữ.
+struct GlassCard<Content: View>: View {
+    var padding: CGFloat = 18
+    @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(shape.fill(Color(nsColor: .controlBackgroundColor).opacity(scheme == .dark ? 0.55 : 0.78)))
+            .overlay(shape.strokeBorder(Color.white.opacity(scheme == .dark ? 0.10 : 0.7), lineWidth: 1))
+            .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.06), radius: 10, y: 3)
     }
 }
 

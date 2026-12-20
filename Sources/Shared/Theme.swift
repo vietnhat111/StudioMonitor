@@ -2,7 +2,8 @@ import AppKit
 import StudioCore
 import SwiftUI
 
-/// Bảng màu — một nguồn duy nhất, dùng cho cả SwiftUI và ảnh vẽ trên thanh menu.
+/// Bảng màu cho ảnh vẽ trên thanh menu (chế độ "có màu": mỗi ô một màu để phân biệt nhanh).
+/// Giao diện trong app dùng `Theme`: một màu nhấn của hệ thống + màu mức độ.
 enum Palette {
     static func accent(_ kind: MenuBarItemKind) -> NSColor {
         switch kind {
@@ -26,31 +27,43 @@ enum Palette {
         }
     }
 
-    static let inbound = NSColor.systemCyan     // tải xuống / đọc
-    static let outbound = NSColor.systemPink    // tải lên / ghi
-    static let cpuSystem = NSColor.systemRed
-    static let performance = NSColor.systemBlue
-    static let efficiency = NSColor.systemTeal
-    static let memApp = NSColor.systemBlue
-    static let memWired = NSColor.systemOrange
-    static let memCompressed = NSColor.systemPurple
-    static let memCache = NSColor.systemGray
 }
 
-/// Kích thước, chữ, màu SwiftUI.
+/// Kích thước, chữ, màu SwiftUI — phong cách macOS: một màu nhấn (theo Cài đặt hệ thống),
+/// xanh/cam/đỏ chỉ để báo mức độ.
 enum Theme {
-    static func accent(_ kind: MenuBarItemKind) -> Color { Color(nsColor: Palette.accent(kind)) }
+    /// Màu nhấn của hệ thống (người dùng chọn trong Cài đặt → Giao diện).
+    static let tint = Color.accentColor
+    /// Mọi chỉ số dùng chung màu nhấn; giữ tham số để sau này đổi theo loại nếu cần.
+    static func accent(_ kind: MenuBarItemKind) -> Color { tint }
     static func level(_ level: UsageLevel) -> Color { Color(nsColor: Palette.level(level)) }
-    static let inbound = Color(nsColor: Palette.inbound)
-    static let outbound = Color(nsColor: Palette.outbound)
+
+    // Chuỗi phụ trong cùng biểu đồ: cùng màu nhấn, nhạt hơn; chuỗi trung tính màu xám.
+    static let secondaryTint = Color.accentColor.opacity(0.45)
+    static let neutral = Color(nsColor: .systemGray)
+    static let inbound = tint
+    static let outbound = secondaryTint
+    static let cpuSystem = secondaryTint
+    static let performance = tint
+    static let efficiency = Color.accentColor.opacity(0.5)
+    static let memApp = tint
+    static let memWired = Color.accentColor.opacity(0.6)
+    static let memCompressed = Color.accentColor.opacity(0.35)
+    static let memCache = Color(nsColor: .systemGray).opacity(0.5)
 
     static let popoverWidth: CGFloat = 340
     static let sectionSpacing: CGFloat = 14
     static let rowSpacing: CGFloat = 6
-    static let tileCorner: CGFloat = 14
+    static let tileCorner: CGFloat = 18
     static let iconTile: CGFloat = 28
 
-    static let heroFont = Font.system(size: 28, weight: .semibold, design: .rounded).monospacedDigit()
+    static let heroFont = Font.system(size: 28, weight: .semibold).monospacedDigit()
+    /// Số chính lớn trong popover / trang chi tiết.
+    static let bigNumberFont = Font.system(size: 42, weight: .semibold).monospacedDigit()
+    static let bigUnitFont = Font.system(size: 20, weight: .medium)
+    static let titleFont = Font.system(size: 15, weight: .semibold)
+    static let sectionFont = Font.system(size: 12, weight: .semibold)
+    static let cardCorner: CGFloat = 18
     static let ringFont = Font.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit()
     static let valueFont = Font.system(size: 12, weight: .medium).monospacedDigit()
     static let labelFont = Font.system(size: 12)

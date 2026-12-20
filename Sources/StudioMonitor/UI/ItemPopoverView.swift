@@ -64,7 +64,7 @@ struct ItemPopoverView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
-                    .background(k == kind ? Theme.accent(k).opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .background(k == kind ? Theme.accent(k).opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -76,19 +76,21 @@ struct ItemPopoverView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            IconTile(kind: kind)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(kind.title).font(.system(size: 14, weight: .semibold))
-                Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
-                    .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                IconTile(kind: kind, size: 24)
+                Text(kind.title).font(Theme.titleFont)
+                Spacer()
+                if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }
             }
-            Spacer()
-            if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }
+            HeroNumber(text: PopoverTabText.value(kind, model.snapshot))
+            Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
+                .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
     }
 
     private var footer: some View {
@@ -104,6 +106,23 @@ struct ItemPopoverView: View {
     }
 }
 
+/// Số chính cỡ lớn; phần đơn vị (%, °C, W…) nhỏ hơn và nhạt hơn.
+struct HeroNumber: View {
+    let text: String
+    var size: CGFloat = 42
+
+    var body: some View {
+        let (number, unit) = Format.splitUnit(text)
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(number).font(.system(size: size, weight: .semibold).monospacedDigit())
+            if !unit.isEmpty {
+                Text(unit).font(.system(size: size * 0.45, weight: .medium)).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
 /// Nút chân popover: icon + chữ, nền nổi khi rê chuột.
 struct FooterButton: View {
     let title: String
@@ -115,10 +134,10 @@ struct FooterButton: View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 12, weight: .medium))
-                .padding(.horizontal, 9)
+                .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(Color.secondary.opacity(hovering ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
+                .background(Color.secondary.opacity(hovering ? 0.2 : 0.1), in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

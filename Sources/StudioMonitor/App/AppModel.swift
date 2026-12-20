@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var history: [HistoryPoint] = []
     /// Dữ liệu biểu đồ theo khoảng đang chọn; nil = không có số liệu (máy ngủ / app tắt).
     @Published private(set) var chart: [HistoryBucket?] = []
+    /// Thời điểm tương ứng từng ô của `chart` (hiện khi rê chuột).
+    @Published private(set) var chartTimes: [Date] = []
     @Published private(set) var updateState: UpdateState = .idle
     /// Ghi chú của bản vừa được cập nhật (hiện cửa sổ "Có gì mới" một lần).
     @Published var whatsNew: WhatsNew?
@@ -215,10 +217,12 @@ final class AppModel: ObservableObject {
         let range = settings.range
         if range.usesLiveSamples {
             chart = history.map { HistoryBucket($0) }
+            chartTimes = history.map(\.timestamp)
         } else {
             var all = storedBuckets
             if let partial = aggregator.partial { all.append(partial) }
             chart = HistoryDownsampler.slots(all, range: range, now: now)
+            chartTimes = HistoryDownsampler.slotTimes(range: range, now: now)
         }
     }
 

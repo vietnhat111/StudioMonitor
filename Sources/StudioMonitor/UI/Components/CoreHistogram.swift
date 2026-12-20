@@ -13,15 +13,15 @@ struct CoreHistogram: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .bottom, spacing: 2.5) {
-                bars(performance, color: Color(nsColor: Palette.performance))
+                bars(performance, color: Theme.performance)
                 if !performance.isEmpty && !efficiency.isEmpty { Spacer().frame(width: 6) }
-                bars(efficiency, color: Color(nsColor: Palette.efficiency))
+                bars(efficiency, color: Theme.efficiency)
                 bars(unknown, color: Theme.accent(.cpu))
             }
             .frame(height: barHeight)
             HStack(spacing: 12) {
-                if !performance.isEmpty { legend("Hiệu năng", performance, Color(nsColor: Palette.performance)) }
-                if !efficiency.isEmpty { legend("Tiết kiệm", efficiency, Color(nsColor: Palette.efficiency)) }
+                if !performance.isEmpty { legend("Hiệu năng", performance, Theme.performance) }
+                if !efficiency.isEmpty { legend("Tiết kiệm", efficiency, Theme.efficiency) }
             }
         }
     }

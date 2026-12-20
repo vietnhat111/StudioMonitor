@@ -15,14 +15,19 @@ struct RangePicker: View {
                         .padding(.horizontal, compact ? 7 : 10)
                         .padding(.vertical, 3)
                         .foregroundStyle(r == range ? Color.primary : Color.secondary)
-                        .background(r == range ? Color.secondary.opacity(0.2) : .clear, in: Capsule())
+                        .background {
+                            if r == range {
+                                Capsule().fill(Color(nsColor: .controlBackgroundColor))
+                                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                            }
+                        }
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2)
-        .background(Color.secondary.opacity(0.08), in: Capsule())
+        .background(Color.secondary.opacity(0.12), in: Capsule())
     }
 
     static func short(_ r: HistoryRange) -> String {

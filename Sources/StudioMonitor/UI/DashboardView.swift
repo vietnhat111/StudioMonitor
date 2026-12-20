@@ -3,44 +3,490 @@ import StudioCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Trạng thái riêng của cửa sổ dashboard (mở bảng cài đặt từ nơi khác).
-final class DashboardState: ObservableObject {
-    @Published var showSettings = false
-    var settingsTab: SettingsTab = .menuBar
+/// Các trang trong thanh bên của dashboard.
+enum DashboardPage: String, CaseIterable, Identifiable {
+    case overview, cpu, memory, gpu, temperature, network, disk, power, battery, all
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .overview: return "Tổng quan"
+        case .power: return "Điện & Quạt"
+        case .battery: return "Pin Bluetooth"
+        case .all: return "Tất cả"
+        default: return kinds[0].title
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: return "square.grid.2x2"
+        case .all: return "rectangle.grid.3x2"
+        default: return kinds[0].systemImage
+        }
+    }
+
+    /// Các chỉ số hiện trên trang (trang chi tiết).
+    var kinds: [MenuBarItemKind] {
+        switch self {
+        case .overview, .all: return []
+        case .cpu: return [.cpu]
+        case .memory: return [.memory]
+        case .gpu: return [.gpu]
+        case .temperature: return [.temperature]
+        case .network: return [.network]
+        case .disk: return [.disk]
+        case .power: return [.power, .fan]
+        case .battery: return [.battery]
+        }
+    }
+
+    /// Trang nào kèm bảng tiến trình.
+    var showsProcessTable: Bool { self == .overview || self == .cpu || self == .memory || self == .all }
+
+    /// Nhóm trong thanh bên: trang chung / từng chỉ số.
+    static let primary: [DashboardPage] = [.overview, .all]
+    static let metrics: [DashboardPage] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .battery]
+
+    /// Trang chi tiết của một chỉ số (bấm thẻ ở Tổng quan).
+    static func page(for kind: MenuBarItemKind) -> DashboardPage {
+        metrics.first { $0.kinds.contains(kind) } ?? .overview
+    }
 }
 
-/// Cửa sổ dashboard đầy đủ.
+/// Trạng thái riêng của cửa sổ dashboard (trang đang xem, mở bảng cài đặt từ nơi khác).
+final class DashboardState: ObservableObject {
+    @Published var showSettings = false
+    @Published var page: DashboardPage
+    var settingsTab: SettingsTab = .menuBar
+
+    init(page: DashboardPage = .overview) {
+        self.page = page
+    }
+}
+
+private enum DashLayout {
+    static let sidebarWidth: CGFloat = 228
+    static let gap: CGFloat = 16
+    static let outer: CGFloat = 14
+    /// Chừa chỗ cho 3 nút cửa sổ (thanh tiêu đề trong suốt).
+    static let titlebarInset: CGFloat = 30
+    static let activityHeight: CGFloat = 210
+    static let detailChartHeight: CGFloat = 150
+    static let statSparkHeight: CGFloat = 34
+    static let minSize = CGSize(width: 1080, height: 680)
+}
+
+/// Cửa sổ dashboard: thanh bên nổi kiểu kính + nội dung từng trang.
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var state: DashboardState
     /// false khi chụp ảnh giao diện (ảnh cần toàn bộ nội dung, không cuộn).
     var scrollable = true
 
-    static let columns = 3
-    static let tiles: [MenuBarItemKind] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .fan, .battery]
-
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ThinDivider()
-            if scrollable {
-                ScrollView { content }
-            } else {
-                content
+        HStack(alignment: .top, spacing: DashLayout.gap) {
+            DashboardSidebar(page: $state.page) { state.showSettings = true }
+                .frame(width: DashLayout.sidebarWidth)
+                .frame(maxHeight: scrollable ? .infinity : nil, alignment: .top)
+            VStack(spacing: 0) {
+                toolbar
+                if scrollable {
+                    ScrollView { content.padding(.bottom, DashLayout.gap) }
+                } else {
+                    content
+                }
             }
         }
-        .frame(minWidth: 1080, minHeight: 640)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .padding(DashLayout.outer)
+        .padding(.top, scrollable ? DashLayout.titlebarInset - DashLayout.outer : 0)
+        .frame(minWidth: DashLayout.minSize.width, minHeight: scrollable ? DashLayout.minSize.height : nil, alignment: .top)
+        .background(DashboardBackdrop())
         .sheet(isPresented: $state.showSettings) {
             SettingsView(tab: state.settingsTab) { state.showSettings = false }
                 .environmentObject(model)
         }
     }
 
+    private var toolbar: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.page.title).font(.system(size: 22, weight: .bold))
+                Text(pageSubtitle).font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            RangePicker(range: model.rangeBinding, compact: false)
+            Button { CSVExporter.export(model.historyCSV()) } label: {
+                Label("Xuất CSV", systemImage: "square.and.arrow.up")
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.secondary.opacity(0.12), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Lưu lịch sử 7 ngày (theo phút) ra file CSV")
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, DashLayout.gap)
+    }
+
+    private var pageSubtitle: String {
+        let info = model.systemInfo
+        switch state.page {
+        case .overview, .all:
+            return [info.chip, info.coreSummary, Format.bytes(info.memoryBytes), info.osVersion]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+        default:
+            return state.page.kinds.map { MetricDetailView.subtitle($0, model.snapshot, info) }
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+    }
+
+    @ViewBuilder
     private var content: some View {
-        VStack(spacing: 16) {
-            InsightsCard(insights: model.insights)
-            Grid(horizontalSpacing: 16, verticalSpacing: 16) {
+        switch state.page {
+        case .overview: OverviewPage(open: { state.page = DashboardPage.page(for: $0) })
+        case .all: AllMetricsPage()
+        default: MetricPage(page: state.page)
+        }
+    }
+}
+
+/// Nền cửa sổ: màu nền hệ thống + quầng màu nhấn rất nhẹ để thẻ kính nổi lên.
+private struct DashboardBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            Color(nsColor: .windowBackgroundColor)
+            LinearGradient(colors: [Theme.tint.opacity(scheme == .dark ? 0.10 : 0.07), .clear,
+                                    Theme.tint.opacity(scheme == .dark ? 0.05 : 0.04)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - Thanh bên
+
+private struct DashboardSidebar: View {
+    @Binding var page: DashboardPage
+    let openSettings: () -> Void
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        GlassCard(padding: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                machine
+                    .padding(.horizontal, 8)
+                    .padding(.top, 6)
+                    .padding(.bottom, 12)
+                ForEach(DashboardPage.primary) { row($0) }
+                Text("CHỈ SỐ")
+                    .font(.system(size: 10, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
+                ForEach(DashboardPage.metrics) { row($0) }
+                Spacer(minLength: 16)
+                footer
+            }
+        }
+    }
+
+    private var machine: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "macstudio")
+                .font(.system(size: 22))
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.systemInfo.computerName).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(model.systemInfo.chip).font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
+    private func row(_ p: DashboardPage) -> some View {
+        SidebarRow(page: p, value: value(p), selected: p == page) { page = p }
+    }
+
+    /// Số nhỏ bên phải mỗi dòng chỉ số.
+    private func value(_ p: DashboardPage) -> String? {
+        guard let kind = p.kinds.first else { return nil }
+        return PopoverTabText.value(kind, model.snapshot)
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ThinDivider().padding(.horizontal, 6)
+            HStack(spacing: 6) {
+                Image(systemName: "clock").foregroundStyle(.secondary)
+                Text("Đã chạy \(Uptime.describe(ProcessInfo.processInfo.systemUptime))")
+                    .foregroundStyle(.secondary)
+            }
+            .font(Theme.captionFont)
+            .padding(.horizontal, 10).padding(.top, 4)
+            SidebarButton(title: "Cài đặt", symbol: "gearshape", action: openSettings)
+        }
+    }
+}
+
+private struct SidebarRow: View {
+    let page: DashboardPage
+    let value: String?
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: page.symbol)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 20)
+                    .foregroundStyle(selected ? Color.white : Theme.tint)
+                Text(page.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                Spacer(minLength: 4)
+                if let value {
+                    Text(value)
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(selected ? Theme.tint : Color.secondary.opacity(hovering ? 0.12 : 0))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+private struct SidebarButton: View {
+    let title: String
+    let symbol: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: symbol).frame(width: 20).foregroundStyle(.secondary)
+                Text(title).font(.system(size: 13))
+                Spacer()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Color.secondary.opacity(hovering ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+// MARK: - Tổng quan
+
+private struct OverviewPage: View {
+    let open: (MenuBarItemKind) -> Void
+    @EnvironmentObject private var model: AppModel
+
+    static let stats: [MenuBarItemKind] = [.cpu, .memory, .temperature, .power]
+
+    var body: some View {
+        VStack(spacing: DashLayout.gap) {
+            HStack(spacing: DashLayout.gap) {
+                ForEach(Self.stats) { kind in
+                    StatCard(kind: kind) { open(kind) }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            ActivityCard()
+            if !model.insights.isEmpty { InsightsCard(insights: model.insights) }
+            ProcessCard()
+        }
+    }
+}
+
+/// Thẻ số liệu nhỏ: số lớn + trung bình/đỉnh + biểu đồ mini. Bấm để mở trang chi tiết.
+private struct StatCard: View {
+    let kind: MenuBarItemKind
+    let action: () -> Void
+    @EnvironmentObject private var model: AppModel
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            GlassCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 7) {
+                        IconTile(kind: kind, size: 22)
+                        Text(kind.title).font(.system(size: 12.5, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                            .opacity(hovering ? 1 : 0)
+                    }
+                    HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 30)
+                    Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range))
+                        .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+                    SparkArea(series: [SparkSeries(values: OverviewStats.values(kind, model.chart), color: Theme.tint)],
+                              maxValue: OverviewStats.scale(kind), height: DashLayout.statSparkHeight)
+                }
+            }
+            .scaleEffect(hovering ? 1.01 : 1)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Xem chi tiết \(kind.title)")
+    }
+}
+
+/// Lấy chuỗi số liệu lịch sử cho thẻ Tổng quan — một chỗ.
+enum OverviewStats {
+    static func field(_ kind: MenuBarItemKind) -> (HistoryBucket) -> Double? {
+        switch kind {
+        case .cpu: return { $0.cpu }
+        case .memory: return { $0.memory }
+        case .gpu: return { $0.gpu }
+        case .temperature: return { $0.temperature }
+        case .power: return { $0.power }
+        case .network: return { $0.networkIn + $0.networkOut }
+        case .disk: return { $0.diskRead + $0.diskWrite }
+        case .fan, .battery: return { _ in nil }
+        }
+    }
+
+    static func values(_ kind: MenuBarItemKind, _ chart: [HistoryBucket?]) -> [Double?] {
+        let f = field(kind)
+        return chart.map { $0.flatMap(f) }
+    }
+
+    /// Thang cố định cho chỉ số phần trăm/nhiệt độ; còn lại tự co theo đỉnh.
+    static func scale(_ kind: MenuBarItemKind) -> Double? {
+        switch kind {
+        case .cpu, .memory, .gpu: return 1
+        case .temperature: return Theme.temperatureScaleMax
+        default: return nil
+        }
+    }
+
+    static func format(_ kind: MenuBarItemKind, _ v: Double) -> String {
+        switch kind {
+        case .cpu, .memory, .gpu: return Format.percentRounded(v)
+        case .temperature: return Format.celsius(v)
+        case .power: return Format.watts(v)
+        case .network, .disk: return Format.compactRate(v) + "/s"
+        case .fan, .battery: return Format.placeholder
+        }
+    }
+
+    /// "TB 24% · Đỉnh 81%" cho khoảng đang chọn.
+    static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange) -> String {
+        let f = field(kind)
+        guard let avg = HistoryDownsampler.average(chart, f), let peak = HistoryDownsampler.peak(chart, f) else {
+            return "Chưa có lịch sử \(range.title)"
+        }
+        return "TB \(format(kind, avg)) · Đỉnh \(format(kind, peak))"
+    }
+}
+
+/// Biểu đồ lớn gộp CPU / GPU / Bộ nhớ, rê chuột xem giá trị.
+private struct ActivityCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        let series = [
+            SparkSeries(values: OverviewStats.values(.cpu, model.chart), color: Theme.tint, name: "CPU"),
+            SparkSeries(values: OverviewStats.values(.gpu, model.chart), color: Theme.secondaryTint, name: "GPU", fill: false),
+            SparkSeries(values: OverviewStats.values(.memory, model.chart), color: Theme.neutral, name: "Bộ nhớ",
+                        fill: false, dashed: true),
+        ]
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    Text("Hoạt động").font(Theme.titleFont)
+                    Text(model.settings.range.title).font(Theme.captionFont).foregroundStyle(.secondary)
+                    Spacer()
+                    ForEach(series.indices, id: \.self) { i in
+                        HStack(spacing: 5) {
+                            Capsule().fill(series[i].color).frame(width: 12, height: 3)
+                            Text(series[i].name).font(Theme.captionFont).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                SparkArea(series: series, maxValue: 1, height: DashLayout.activityHeight,
+                          topLabel: "100%", bottomLabel: model.settings.range.agoCaption,
+                          hover: ChartHover(times: model.chartTimes, format: Format.percent,
+                                            timeStyle: model.settings.range.hoverTimeStyle))
+            }
+        }
+    }
+}
+
+private struct ProcessCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        GlassCard {
+            ProcessTable(processes: model.snapshot?.processes ?? [], sort: sortBinding) { model.terminate($0) }
+        }
+    }
+
+    private var sortBinding: Binding<ProcessSort> {
+        Binding(get: { model.settings.sort }, set: { model.settings.processSort = $0.rawValue })
+    }
+}
+
+// MARK: - Trang chi tiết từng chỉ số
+
+private struct MetricPage: View {
+    let page: DashboardPage
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(spacing: DashLayout.gap) {
+            HStack(alignment: .top, spacing: DashLayout.gap) {
+                ForEach(page.kinds) { kind in
+                    GlassCard(padding: 22) {
+                        VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                            HStack(alignment: .firstTextBaseline) {
+                                HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 48)
+                                Spacer()
+                                if page.kinds.count > 1 {
+                                    Label(kind.title, systemImage: kind.systemImage)
+                                        .font(Theme.sectionFont).foregroundStyle(.secondary)
+                                }
+                            }
+                            MetricDetailView(kind: kind, showProcesses: false)
+                        }
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.sparkHeight, DashLayout.detailChartHeight)
+            if page.showsProcessTable { ProcessCard() }
+        }
+    }
+}
+
+// MARK: - Tất cả (mọi chỉ số trên một trang, kiểu cũ)
+
+private struct AllMetricsPage: View {
+    @EnvironmentObject private var model: AppModel
+
+    static let columns = 3
+    static let tiles: [MenuBarItemKind] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .fan, .battery]
+
+    var body: some View {
+        VStack(spacing: DashLayout.gap) {
+            Grid(horizontalSpacing: DashLayout.gap, verticalSpacing: DashLayout.gap) {
                 ForEach(rows, id: \.self) { row in
                     GridRow(alignment: .top) {
                         ForEach(row) { kind in DashboardTile(kind: kind) }
@@ -50,11 +496,8 @@ struct DashboardView: View {
                     }
                 }
             }
-            TileBackground {
-                ProcessTable(processes: model.snapshot?.processes ?? [], sort: sortBinding) { model.terminate($0) }
-            }
+            ProcessCard()
         }
-        .padding(20)
     }
 
     private var rows: [[MenuBarItemKind]] {
@@ -62,50 +505,15 @@ struct DashboardView: View {
             Array(Self.tiles[$0..<min($0 + Self.columns, Self.tiles.count)])
         }
     }
-
-    private var header: some View {
-        let info = model.systemInfo
-        return HStack(alignment: .center, spacing: 14) {
-            Image(systemName: "macstudio")
-                .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(info.computerName).font(.system(size: 18, weight: .bold))
-                Text([info.chip, info.coreSummary, Format.bytes(info.memoryBytes), info.osVersion]
-                    .filter { !$0.isEmpty }.joined(separator: "  ·  "))
-                    .font(Theme.captionFont).foregroundStyle(.secondary)
-            }
-            Spacer()
-            RangePicker(range: model.rangeBinding, compact: false)
-            Button { CSVExporter.export(model.historyCSV()) } label: {
-                Label("Xuất CSV", systemImage: "square.and.arrow.up")
-            }
-            .help("Lưu lịch sử 7 ngày (theo phút) ra file CSV")
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("Thời gian chạy").font(Theme.captionFont).foregroundStyle(.secondary)
-                Text(Uptime.describe(ProcessInfo.processInfo.systemUptime)).font(Theme.valueFont)
-            }
-            Button { state.showSettings = true } label: {
-                Label("Cài đặt", systemImage: "gearshape")
-            }
-            .controlSize(.large)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-    }
-
-    private var sortBinding: Binding<ProcessSort> {
-        Binding(get: { model.settings.sort }, set: { model.settings.processSort = $0.rawValue })
-    }
 }
 
-/// Một ô chỉ số trong dashboard.
+/// Một ô chỉ số trong trang "Tất cả".
 struct DashboardTile: View {
     let kind: MenuBarItemKind
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        TileBackground {
+        GlassCard(padding: 16) {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 HStack(spacing: 10) {
                     IconTile(kind: kind, size: 26)
@@ -122,37 +530,19 @@ struct DashboardTile: View {
     }
 }
 
-/// Nền thẻ bo góc, viền mảnh, bóng nhẹ.
-struct TileBackground<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.tileCorner, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.tileCorner, style: .continuous)
-                    .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
-            )
-    }
-}
+// MARK: - Nhận xét
 
 /// Thẻ "Nhận xét": các nhận xét rút từ lịch sử, dạng thẻ nhỏ xếp ngang.
 struct InsightsCard: View {
     let insights: [Insight]
 
     var body: some View {
-        TileBackground {
+        GlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
-                    Text("Nhận xét").font(.system(size: 13, weight: .semibold))
-                    Text("· tự rút ra từ lịch sử 7 ngày").font(Theme.captionFont).foregroundStyle(.secondary)
+                    Image(systemName: "sparkles").foregroundStyle(Theme.tint)
+                    Text("Nhận xét").font(Theme.titleFont)
+                    Text("tự rút ra từ lịch sử 7 ngày").font(Theme.captionFont).foregroundStyle(.secondary)
                     Spacer()
                 }
                 let rows = stride(from: 0, to: insights.count, by: 3).map { Array(insights[$0..<min($0 + 3, insights.count)]) }
@@ -175,7 +565,7 @@ struct InsightChip: View {
     private var color: Color {
         switch insight.tone {
         case .good: return Theme.level(.normal)
-        case .info: return Color.accentColor
+        case .info: return Theme.tint
         case .warning: return Theme.level(.warning)
         }
     }
@@ -186,7 +576,7 @@ struct InsightChip: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 30, height: 30)
-                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(insight.title).font(.system(size: 12, weight: .semibold))
                 Text(insight.detail).font(Theme.captionFont).foregroundStyle(.secondary)
@@ -196,7 +586,7 @@ struct InsightChip: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

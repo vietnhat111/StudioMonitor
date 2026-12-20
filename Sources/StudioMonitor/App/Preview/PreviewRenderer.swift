@@ -99,10 +99,14 @@ enum PreviewRenderer {
                     .background(appearance.popoverBackground)
                 render(view, appearance: appearance, to: dir.appendingPathComponent("popover-\(kind.rawValue)-\(appearance.name).png"))
             }
-            let dash = DashboardView(state: DashboardState(), scrollable: false)
-                .environmentObject(model)
-                .frame(width: 1180)
-            render(dash, appearance: appearance, to: dir.appendingPathComponent("dashboard-\(appearance.name).png"))
+            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .power, .all] : [.overview, .temperature]
+            for page in pages {
+                let dash = DashboardView(state: DashboardState(page: page), scrollable: false)
+                    .environmentObject(model)
+                    .frame(width: 1180)
+                let name = page == .overview ? "dashboard" : "dashboard-\(page.rawValue)"
+                render(dash, appearance: appearance, to: dir.appendingPathComponent("\(name)-\(appearance.name).png"))
+            }
             renderMenuBar(model: model, appearance: appearance, to: dir.appendingPathComponent("menubar-\(appearance.name).png"))
         }
     }

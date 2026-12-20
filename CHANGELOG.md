@@ -5,6 +5,13 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 
 ## Chưa phát hành
 ### Mới
+- **Giao diện mới (Liquid Glass)**:
+  - Dashboard có **thanh bên**: Tổng quan, Tất cả, và trang riêng cho CPU, Bộ nhớ, GPU, Nhiệt độ, Mạng, Ổ đĩa, Điện & Quạt, Pin Bluetooth.
+  - **Tổng quan**: 4 thẻ số chính (bấm để mở trang chi tiết), biểu đồ "Hoạt động" gộp CPU/GPU/Bộ nhớ, nhận xét, tiến trình.
+  - **Tất cả**: mọi chỉ số trên một trang như giao diện cũ.
+  - **Rê chuột lên biểu đồ** để xem đúng giá trị và thời điểm.
+  - Một màu nhấn theo Cài đặt hệ thống; xanh/cam/đỏ chỉ để báo mức độ. Thẻ kính bo góc lớn, thanh tiêu đề trong suốt.
+  - Popover có số chính cỡ lớn, nút chân dạng viên thuốc.
 - **Kênh bản thử**: Cài đặt → Cập nhật → "Nhận bản thử (Pre-release)". Mặc định tắt — app chỉ tự cập nhật lên bản chính thức.
 
 ### Cải thiện

@@ -63,4 +63,14 @@ public enum Format {
         guard let value, value.isFinite else { return placeholder }
         return String(format: "%.0f", value) + "°C"
     }
+
+    /// Tách chuỗi đã định dạng thành số và đơn vị: "42%" → ("42", "%"), "1,2 MB/s" → ("1,2", "MB/s").
+    /// Không bắt đầu bằng số (vd "—") → (chuỗi, "").
+    public static func splitUnit(_ text: String) -> (number: String, unit: String) {
+        let numberChars = Set("0123456789.,−-")
+        let idx = text.firstIndex { !numberChars.contains($0) } ?? text.endIndex
+        let number = String(text[..<idx])
+        guard number.contains(where: \.isNumber) else { return (text, "") }
+        return (number, text[idx...].trimmingCharacters(in: .whitespaces))
+    }
 }
