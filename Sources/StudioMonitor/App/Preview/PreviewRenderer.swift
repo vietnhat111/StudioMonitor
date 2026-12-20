@@ -1,6 +1,7 @@
 import AppKit
 import StudioCore
 import SwiftUI
+import WidgetKit
 
 /// Chụp ảnh giao diện ra PNG để soát trên máy build: `StudioMonitor --render-previews <thư mục>`.
 @MainActor
@@ -48,6 +49,22 @@ enum PreviewRenderer {
         render(WhatsNewView(version: "1.3.0", notes: Self.sampleNotes, onClose: {}).background(Look.light.popoverBackground),
                appearance: .light, to: dir.appendingPathComponent("whatsnew.png"))
         for appearance in [Look.light, Look.dark] {
+            let sizes: [(WidgetFamily, CGFloat, CGFloat)] = [(.systemSmall, 170, 170), (.systemMedium, 364, 170),
+                                                             (.systemLarge, 364, 382)]
+            for (family, w, h) in sizes {
+                let view = StudioWidgetView(payload: .sample, family: family, now: Date())
+                    .padding(16)
+                    .frame(width: w, height: h)
+                    .background(WidgetBackground())
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .padding(12)
+                render(view, appearance: appearance,
+                       to: dir.appendingPathComponent("widget-\(family.previewName)-\(appearance.name).png"))
+            }
+            let stale = StudioWidgetView(payload: nil, family: .systemMedium, now: Date())
+                .padding(16).frame(width: 364, height: 170).background(WidgetBackground())
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)).padding(12)
+            render(stale, appearance: appearance, to: dir.appendingPathComponent("widget-stale-\(appearance.name).png"))
             for kind in MenuBarItemKind.allCases {
                 let view = ItemPopoverView(kind: kind, actions: .none)
                     .environmentObject(model)
@@ -151,5 +168,15 @@ enum PreviewRenderer {
         guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
               let png = rep.representation(using: .png, properties: [:]) else { return }
         try? png.write(to: url)
+    }
+}
+
+private extension WidgetFamily {
+    var previewName: String {
+        switch self {
+        case .systemSmall: return "small"
+        case .systemMedium: return "medium"
+        default: return "large"
+        }
     }
 }

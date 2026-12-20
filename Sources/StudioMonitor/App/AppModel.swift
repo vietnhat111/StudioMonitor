@@ -37,6 +37,8 @@ final class AppModel: ObservableObject {
     private let historyStore: HistoryStore?
     private let updater: UpdateService?
     private let notifier = NotificationService()
+    private let widget: WidgetBridge?
+    private var widgetPublished = false
     /// Những nơi đang hiển thị danh sách tiến trình (dashboard, popover CPU/RAM).
     private var processViewers = Set<String>()
 
@@ -51,6 +53,7 @@ final class AppModel: ObservableObject {
         self.service = service
         self.historyStore = historyStore
         self.updater = updater
+        self.widget = WidgetBridge()
         settings = store.load()
         systemInfo = SystemInfoReader.read()
 
@@ -74,6 +77,7 @@ final class AppModel: ObservableObject {
         store = nil
         historyStore = nil
         updater = nil
+        widget = nil
         self.settings = settings
         self.systemInfo = systemInfo
         self.snapshot = snapshot
@@ -145,6 +149,7 @@ final class AppModel: ObservableObject {
             }
         }
         if settings.range.usesLiveSamples || minuteDone != nil { refreshChart() }
+        if minuteDone != nil || !widgetPublished { publishWidget(s) }
         didUpdate.send()
 
         if settings.alertsEnabled {
@@ -156,6 +161,16 @@ final class AppModel: ObservableObject {
                 notifier.postLowBattery(low.device, percent: low.percent)
             }
         }
+    }
+
+    /// Mỗi phút ghi dữ liệu cho widget (kèm biểu đồ 1 giờ).
+    private func publishWidget(_ s: MetricsSnapshot) {
+        guard let widget else { return }
+        widgetPublished = true
+        var all = storedBuckets
+        if let partial = aggregator.partial { all.append(partial) }
+        let lastHour = HistoryDownsampler.slots(all, range: .hour, now: s.timestamp.timeIntervalSince1970)
+        widget.publish(WidgetPayload.make(snapshot: s, lastHour: lastHour, info: systemInfo))
     }
 
     private func refreshChart(now: TimeInterval = Date().timeIntervalSince1970) {

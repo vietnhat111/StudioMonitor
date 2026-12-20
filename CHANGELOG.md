@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+### Mới
+- **Widget** cho màn hình nền và Trung tâm thông báo, 3 cỡ:
+  - Nhỏ: vòng CPU, nhiệt độ chip, thanh RAM và GPU.
+  - Vừa: ba vòng CPU / GPU / RAM, biểu đồ CPU 1 giờ, nhiệt độ, điện năng, tốc độ mạng.
+  - Lớn: thêm biểu đồ CPU + RAM 1 giờ và pin chuột, bàn phím, AirPods.
+  - Thêm widget: chuột phải lên màn hình nền → **Sửa tiện ích** → tìm "Studio Monitor".
+- **Icon riêng** cho app: vòng đo gradient và biểu đồ cột trên nền xanh đậm.
+- **Cửa sổ cài đặt DMG** có nền, mũi tên hướng dẫn kéo app vào Applications.
+
+### Lưu ý khi nâng cấp
+- Widget lấy số liệu từ app mỗi phút; app cần đang chạy (thanh menu) thì widget mới cập nhật. macOS tự làm mới widget khoảng mỗi 5 phút.
+- Nếu đã bật repo Public, bản 1.3 sẽ tự cập nhật lên bản này.
+
 ## 1.3.0
 ### Mới
 - **Tự cập nhật**: app tự kiểm tra bản mới trên GitHub mỗi 6 giờ, tải về, kiểm tra chữ ký, gỡ bản cũ, cài bản mới và tự mở lại — chỉ vài giây. Có lỗi thì bản cũ được giữ nguyên.

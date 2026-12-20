@@ -1,29 +1,16 @@
 // swift-tools-version:5.9
+// Gói Swift chỉ dùng cho lõi (StudioCore) và unit test: `swift test`.
+// App và widget build bằng Xcode từ project.yml (XcodeGen) — xem scripts/build_app.sh.
 import PackageDescription
 
 let package = Package(
     name: "StudioMonitor",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "StudioMonitor", targets: ["StudioMonitor"]),
+        .library(name: "StudioCore", targets: ["StudioCore"]),
     ],
     targets: [
-        // Lõi: logic thuần, chỉ dùng Foundation, test độc lập được.
         .target(name: "StudioCore", path: "Sources/StudioCore"),
-        // App: data / service / ui / app.
-        .executableTarget(
-            name: "StudioMonitor",
-            dependencies: ["StudioCore"],
-            path: "Sources/StudioMonitor",
-            linkerSettings: [
-                .linkedFramework("IOKit"),
-                .linkedFramework("AppKit"),
-            ]
-        ),
-        .testTarget(
-            name: "StudioCoreTests",
-            dependencies: ["StudioCore"],
-            path: "Tests/StudioCoreTests"
-        ),
+        .testTarget(name: "StudioCoreTests", dependencies: ["StudioCore"], path: "Tests/StudioCoreTests"),
     ]
 )

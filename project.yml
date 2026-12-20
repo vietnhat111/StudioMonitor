@@ -1,0 +1,67 @@
+# Dự án Xcode được tạo tự động: `xcodegen generate` (không lưu .xcodeproj vào git).
+name: StudioMonitor
+options:
+  bundleIdPrefix: com.vietnhat
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_IDENTITY: "-"          # ký ad-hoc, không cần tài khoản Apple Developer
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    MARKETING_VERSION: "0.0.0"       # script build ghi đè bằng nội dung file VERSION
+    CURRENT_PROJECT_VERSION: "0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: NO
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  StudioCore:
+    type: library.static
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources: [Sources/StudioCore]
+    settings:
+      base:
+        PRODUCT_NAME: StudioCore
+        SKIP_INSTALL: YES
+
+  StudioMonitor:
+    type: application
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - Sources/StudioMonitor
+      - Sources/Shared
+      - Resources/Assets.xcassets
+    settings:
+      base:
+        INFOPLIST_FILE: packaging/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.vietnhat.StudioMonitor
+        PRODUCT_NAME: StudioMonitor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: StudioCore
+      - target: StudioMonitorWidget
+        embed: true
+      - sdk: WidgetKit.framework
+    scheme: {}
+
+  StudioMonitorWidget:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - Sources/Widget
+      - Sources/Shared
+    settings:
+      base:
+        INFOPLIST_FILE: packaging/Widget-Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.vietnhat.StudioMonitor.Widget
+        PRODUCT_NAME: StudioMonitorWidget
+        CODE_SIGN_ENTITLEMENTS: packaging/Widget.entitlements
+        SKIP_INSTALL: YES
+    dependencies:
+      - target: StudioCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework

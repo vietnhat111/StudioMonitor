@@ -14,8 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Swift version
-        run: swift --version
+      - name: Công cụ
+        run: |
+          brew install xcodegen create-dmg
+          xcodebuild -version
 
       - name: Unit test (lõi)
         run: swift test
