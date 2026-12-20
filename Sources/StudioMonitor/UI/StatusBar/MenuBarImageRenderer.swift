@@ -33,7 +33,12 @@ enum MenuBarImageRenderer {
             if colored {
                 text = .labelColor
                 label = .secondaryLabelColor
-                accent = c.kind == .temperature ? Palette.level(c.level) : Palette.accent(c.kind)
+                // Nhiệt độ luôn theo mức; pin chỉ đổi màu khi yếu; còn lại theo màu chủ đề.
+                switch c.kind {
+                case .temperature: accent = Palette.level(c.level)
+                case .battery where c.level != .normal: accent = Palette.level(c.level)
+                default: accent = Palette.accent(c.kind)
+                }
                 value = c.level == .normal ? .labelColor : Palette.level(c.level)
                 track = NSColor.labelColor.withAlphaComponent(0.15)
             } else {

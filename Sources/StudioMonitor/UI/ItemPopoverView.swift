@@ -40,7 +40,8 @@ struct ItemPopoverView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(kind.title).font(.system(size: 14, weight: .semibold))
                 Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
-                    .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+                    .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }

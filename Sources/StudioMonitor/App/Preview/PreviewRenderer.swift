@@ -42,6 +42,9 @@ enum PreviewRenderer {
             render(SettingsView(tab: tab, onClose: {}).environmentObject(weekModel).background(Look.light.popoverBackground),
                    appearance: .light, to: dir.appendingPathComponent("settings-\(tab.rawValue).png"))
         }
+        render(ReleaseNotesView(markdown: Self.sampleNotes).padding(20).frame(width: 480)
+                .background(Look.light.popoverBackground),
+               appearance: .light, to: dir.appendingPathComponent("release-notes.png"))
         render(WhatsNewView(version: "1.3.0", notes: Self.sampleNotes, onClose: {}).background(Look.light.popoverBackground),
                appearance: .light, to: dir.appendingPathComponent("whatsnew.png"))
         for appearance in [Look.light, Look.dark] {
