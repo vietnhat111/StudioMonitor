@@ -48,16 +48,23 @@ jobs:
             dist/*.zip
             dist/*.dmg
 
+      # [release] trong commit → bản chính thức (ghi chú = mục của phiên bản trong CHANGELOG).
+      # [beta] → bản thử, đánh dấu Pre-release (ghi chú = mục "Chưa phát hành"). Không có → chỉ build.
       - name: Tạo Release
-        if: contains(github.event.head_commit.message, '[release]')
+        if: contains(github.event.head_commit.message, '[release]') || contains(github.event.head_commit.message, '[beta]')
         env:
           GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          TAG="v${VERSION}-b${{ github.run_number }}"
-          # Ghi chú phát hành = đúng phần của phiên bản này trong CHANGELOG.
-          awk -v v="$VERSION" '/^## /{ if (p) exit; p = ($2 == v); next } p' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "Studio Monitor ${VERSION}" > notes.md
+          BUILD="${{ github.run_number }}"
+          TAG="v${VERSION}-b${BUILD}"
+          if [[ "$MESSAGE" == *"[release]"* ]]; then
+            SECTION="$VERSION"; TITLE="Studio Monitor ${VERSION}"; FLAG=""
+          else
+            SECTION="Chưa phát hành"; TITLE="Studio Monitor ${VERSION} · bản thử build ${BUILD}"; FLAG="--prerelease"
+          fi
+          awk -v v="$SECTION" '/^## /{ if (p) exit; t = substr($0, 4); split(t, w, " "); p = (w[1] == v || t == v); next } p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "$TITLE" > notes.md
           gh release create "$TAG" dist/*.zip dist/*.dmg scripts/install_local.command \
-            --title "Studio Monitor ${VERSION}" \
-            --notes-file notes.md
+            --title "$TITLE" --notes-file notes.md $FLAG

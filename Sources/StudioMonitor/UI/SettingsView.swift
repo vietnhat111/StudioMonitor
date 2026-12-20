@@ -233,11 +233,14 @@ private struct UpdateSettings: View {
                 Toggle("Tự kiểm tra bản mới (mỗi 6 giờ)", isOn: $model.settings.autoCheckUpdates)
                 Toggle("Tự tải và cài bản mới", isOn: $model.settings.autoInstallUpdates)
                     .disabled(!model.settings.autoCheckUpdates)
+                Toggle("Nhận bản thử (Pre-release)", isOn: $model.settings.receiveBetaUpdates)
+                Text("Tắt: chỉ nhận bản chính thức (số phiên bản tăng khi chốt một đợt). Bật: nhận cả bản thử — cùng số phiên bản, số build cao hơn — để dùng sớm tính năng đang làm.")
+                    .font(Theme.captionFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text("Khi cài: app tải bản mới từ GitHub, kiểm tra chữ ký, gỡ bản cũ, cài bản mới vào đúng chỗ rồi tự mở lại — chỉ mất vài giây. Nếu có lỗi, bản cũ được giữ nguyên.")
                     .font(Theme.captionFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if case .available(let r) = model.updateState {
-                Section("Có gì mới trong bản \(r.version?.short ?? "")") {
+                Section("Có gì mới trong bản \(r.version?.description ?? "")\(r.prerelease ? " (bản thử)" : "")") {
                     ReleaseNotesView(markdown: r.notes)
                 }
             }
@@ -265,7 +268,7 @@ enum UpdateText {
         case .idle: return "Cập nhật"
         case .checking: return "Đang kiểm tra…"
         case .upToDate: return "Bạn đang dùng bản mới nhất"
-        case .available(let r): return "Có bản mới \(r.version?.short ?? "")"
+        case .available(let r): return "Có bản \(r.prerelease ? "thử" : "mới") \(r.version?.short ?? "")"
         case .downloading: return "Đang tải bản mới…"
         case .installing: return "Đang cài, app sẽ tự mở lại…"
         case .failed: return "Không cập nhật được"

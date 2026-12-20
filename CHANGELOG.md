@@ -1,5 +1,16 @@
 # Changelog
 
+Cách đánh số: bản thử giữ nguyên số phiên bản, chỉ tăng số build (đánh dấu Pre-release, ghi ở mục "Chưa phát hành").
+Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.5.x, có tính năng → 1.x, làm lại lớn → 2.0.
+
+## Chưa phát hành
+### Mới
+- **Kênh bản thử**: Cài đặt → Cập nhật → "Nhận bản thử (Pre-release)". Mặc định tắt — app chỉ tự cập nhật lên bản chính thức.
+
+### Cải thiện
+- Đánh số phiên bản chậm lại: các lần làm thử chỉ tăng số build; số phiên bản chỉ tăng khi chốt một đợt.
+- Kiểm tra cập nhật đọc danh sách bản phát hành, chọn đúng bản mới nhất theo kênh (chính thức / bản thử).
+
 ## 1.5.0
 ### Mới
 - **Widget tuỳ chọn chỉ số**: chuột phải widget → **Sửa tiện ích** để chọn chỉ số chính, chỉ số 2, chỉ số 3 và biểu đồ 1 giờ (CPU, GPU, RAM, nhiệt độ, điện năng, mạng); bật/tắt pin Bluetooth ở cỡ lớn.

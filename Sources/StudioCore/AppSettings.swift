@@ -27,6 +27,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var autoInstallUpdates: Bool
     /// Gộp tất cả ô thành một ô trên thanh menu (như Combined của iStat). Từ 1.5.
     public var menuBarCombined: Bool
+    /// Nhận cả bản thử (Pre-release) khi tự cập nhật. Từ 1.5.0 b14.
+    public var receiveBetaUpdates: Bool
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -42,7 +44,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 lowBatteryPercent: Int = MonitorDefaults.lowBatteryPercent,
                 autoCheckUpdates: Bool = true,
                 autoInstallUpdates: Bool = true,
-                menuBarCombined: Bool = false) {
+                menuBarCombined: Bool = false,
+                receiveBetaUpdates: Bool = false) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -59,6 +62,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.autoCheckUpdates = autoCheckUpdates
         self.autoInstallUpdates = autoInstallUpdates
         self.menuBarCombined = menuBarCombined
+        self.receiveBetaUpdates = receiveBetaUpdates
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -125,6 +129,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
         case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
+        case receiveBetaUpdates
     }
 
     public init(from decoder: Decoder) throws {
@@ -148,7 +153,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             lowBatteryPercent: value(Int.self, .lowBatteryPercent) ?? d.lowBatteryPercent,
             autoCheckUpdates: value(Bool.self, .autoCheckUpdates) ?? d.autoCheckUpdates,
             autoInstallUpdates: value(Bool.self, .autoInstallUpdates) ?? d.autoInstallUpdates,
-            menuBarCombined: value(Bool.self, .menuBarCombined) ?? d.menuBarCombined
+            menuBarCombined: value(Bool.self, .menuBarCombined) ?? d.menuBarCombined,
+            receiveBetaUpdates: value(Bool.self, .receiveBetaUpdates) ?? d.receiveBetaUpdates
         )
     }
 

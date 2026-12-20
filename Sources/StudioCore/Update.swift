@@ -78,10 +78,19 @@ public struct ReleaseInfo: Decodable, Equatable, Sendable {
     public var zipAsset: ReleaseAsset? { assets.first { $0.name.hasSuffix(".zip") } }
     public var dmgAsset: ReleaseAsset? { assets.first { $0.name.hasSuffix(".dmg") } }
 
-    /// Có nên cập nhật lên bản này không.
-    public func isUpdate(over current: AppVersion) -> Bool {
-        guard !draft, !prerelease, let v = version, zipAsset != nil else { return false }
+    /// Có nên cập nhật lên bản này không. Bản thử (prerelease) chỉ khi người dùng bật "Nhận bản thử".
+    public func isUpdate(over current: AppVersion, allowPrerelease: Bool = false) -> Bool {
+        guard !draft, allowPrerelease || !prerelease, let v = version, zipAsset != nil else { return false }
         return v > current
+    }
+}
+
+public enum ReleaseSelector {
+    /// Chọn bản mới nhất có thể cài từ danh sách (GitHub `/releases`), hoặc nil nếu đang dùng bản mới nhất.
+    public static func best(_ releases: [ReleaseInfo], over current: AppVersion, allowPrerelease: Bool) -> ReleaseInfo? {
+        releases
+            .filter { $0.isUpdate(over: current, allowPrerelease: allowPrerelease) }
+            .max { ($0.version ?? current) < ($1.version ?? current) }
     }
 }
 
@@ -108,15 +117,20 @@ public enum ReleaseNotes {
         }
     }
 
+    /// Tiêu đề mục gom thay đổi của các bản thử, chưa gắn số phiên bản.
+    public static let unreleasedHeading = "Chưa phát hành"
+
     /// Lấy riêng phần của một phiên bản trong CHANGELOG ("## 1.3.0 …" tới "## " kế tiếp).
+    /// Truyền `unreleasedHeading` để lấy mục "## Chưa phát hành".
     public static func section(of version: String, in changelog: String) -> String {
         var out: [String] = []
         var inside = false
         for line in changelog.components(separatedBy: .newlines) {
             if line.hasPrefix("## ") {
                 if inside { break }
-                let head = line.dropFirst(3).split(separator: " ").first.map(String.init) ?? ""
-                inside = head == version
+                let title = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
+                let head = title.split(separator: " ").first.map(String.init) ?? ""
+                inside = head == version || title == version
                 continue
             }
             if inside { out.append(line) }

@@ -138,7 +138,7 @@ final class AppModel: ObservableObject {
     // MARK: Cập nhật
 
     func checkForUpdates() {
-        updater?.check(userInitiated: true, autoInstall: false)
+        updater?.check(userInitiated: true, autoInstall: false, allowPrerelease: settings.receiveBetaUpdates)
     }
 
     func installUpdate() {
@@ -147,7 +147,7 @@ final class AppModel: ObservableObject {
 
     private func scheduleUpdates() {
         updater?.schedule(enabled: settings.autoCheckUpdates) { [weak self] in
-            self?.settings.autoInstallUpdates ?? false
+            (self?.settings.autoInstallUpdates ?? false, self?.settings.receiveBetaUpdates ?? false)
         }
     }
 

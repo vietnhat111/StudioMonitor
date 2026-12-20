@@ -17,7 +17,8 @@ enum UpdateState: Equatable {
 /// Cách thay: một script nhỏ chạy sau khi app thoát — đổi tên bản cũ thành bản sao lưu, chép bản mới vào
 /// đúng chỗ, lỗi thì khôi phục bản cũ, thành công thì xoá bản cũ và mở bản mới.
 final class UpdateService: NSObject, URLSessionDownloadDelegate {
-    static let latestReleaseURL = URL(string: "https://api.github.com/repos/vietnhat111/StudioMonitor/releases/latest")!
+    /// Danh sách bản phát hành gần nhất (gồm cả bản thử); chọn bản phù hợp bằng ReleaseSelector.
+    static let releasesURL = URL(string: "https://api.github.com/repos/vietnhat111/StudioMonitor/releases?per_page=20")!
     static let releasesPageURL = URL(string: "https://github.com/vietnhat111/StudioMonitor/releases")!
     private static let bundleID = "com.vietnhat.StudioMonitor"
 
@@ -48,44 +49,56 @@ final class UpdateService: NSObject, URLSessionDownloadDelegate {
     }
 
     /// Lên lịch tự kiểm tra (gọi trên main).
-    func schedule(enabled: Bool, autoInstall: @escaping () -> Bool) {
+    /// `options` đọc lại cài đặt mỗi lần kiểm tra: (tự cài, nhận bản thử).
+    func schedule(enabled: Bool, options: @escaping () -> (autoInstall: Bool, beta: Bool)) {
         timer?.invalidate()
         timer = nil
         guard enabled else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + MonitorDefaults.firstUpdateCheckDelay) { [weak self] in
-            self?.check(userInitiated: false, autoInstall: autoInstall())
+            let o = options()
+            self?.check(userInitiated: false, autoInstall: o.autoInstall, allowPrerelease: o.beta)
         }
         timer = Timer.scheduledTimer(withTimeInterval: MonitorDefaults.updateCheckInterval, repeats: true) { [weak self] _ in
-            self?.check(userInitiated: false, autoInstall: autoInstall())
+            let o = options()
+            self?.check(userInitiated: false, autoInstall: o.autoInstall, allowPrerelease: o.beta)
         }
     }
 
-    func check(userInitiated: Bool, autoInstall: Bool) {
+    func check(userInitiated: Bool, autoInstall: Bool, allowPrerelease: Bool) {
         switch state {
         case .checking, .downloading, .installing: return
         default: break
         }
         state = .checking
-        var request = URLRequest(url: Self.latestReleaseURL)
+        var request = URLRequest(url: Self.releasesURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("StudioMonitor/\(currentVersion.short)", forHTTPHeaderField: "User-Agent")
         session.dataTask(with: request) { [weak self] data, response, error in
             guard let self else { return }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard error == nil, status == 200, let data,
-                  let release = try? JSONDecoder().decode(ReleaseInfo.self, from: data) else {
+                  let releases = Self.decodeReleases(data) else {
                 self.state = userInitiated
                     ? .failed(Self.describe(status: status, error: error))
                     : .idle
                 return
             }
-            if release.isUpdate(over: self.currentVersion) {
+            if let release = ReleaseSelector.best(releases, over: self.currentVersion,
+                                                  allowPrerelease: allowPrerelease) {
                 self.state = .available(release)
                 if autoInstall { self.install(release) }
             } else {
                 self.state = .upToDate(checkedAt: Date())
             }
         }.resume()
+    }
+
+    /// Bỏ qua từng mục hỏng thay vì bỏ cả danh sách.
+    private static func decodeReleases(_ data: Data) -> [ReleaseInfo]? {
+        guard let items = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return nil }
+        return items.compactMap { item in
+            (try? JSONSerialization.data(withJSONObject: item)).flatMap { try? JSONDecoder().decode(ReleaseInfo.self, from: $0) }
+        }
     }
 
     private static func describe(status: Int, error: Error?) -> String {
