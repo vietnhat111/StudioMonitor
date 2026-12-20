@@ -26,15 +26,20 @@ enum WidgetStore {
 /// Dữ liệu mẫu cho ảnh xem trước trong thư viện widget và ảnh chụp giao diện.
 extension WidgetPayload {
     static var sample: WidgetPayload {
-        let hist: [Double?] = (0..<WidgetPayload.historySlots).map { i in
-            i > 8 && i < 13 ? nil : 0.22 + 0.14 * sin(Double(i) / 6) + 0.05 * sin(Double(i) / 1.7)
+        func value(_ i: Int) -> Double? {
+            if i > 8 && i < 13 { return nil }  // khoảng trống mẫu (máy ngủ)
+            let x = Double(i)
+            let slow: Double = 0.14 * sin(x / 6)
+            let fast: Double = 0.05 * sin(x / 1.7)
+            return 0.22 + slow + fast
         }
+        let hist: [Double?] = (0..<WidgetPayload.historySlots).map(value)
         return WidgetPayload(
             updated: Date(), computerName: "Mac Studio", chip: "Apple M5 Max", cpu: 0.27, memory: 0.58,
             memoryUsed: 37_000_000_000, memoryTotal: 64_000_000_000, gpu: 0.41, temperature: 58, power: 46,
             networkIn: 1_250_000, networkOut: 310_000, cpuHistory: hist,
-            memoryHistory: hist.map { $0.map { 0.52 + $0 * 0.2 } },
-            temperatureHistory: hist.map { $0.map { 48 + $0 * 40 } },
+            memoryHistory: hist.map { v -> Double? in v.map { (x: Double) -> Double in 0.52 + x * 0.2 } },
+            temperatureHistory: hist.map { v -> Double? in v.map { (x: Double) -> Double in 48 + x * 40 } },
             batteries: [
                 Battery(name: "Magic Mouse", kind: BluetoothDeviceKind.mouse.rawValue, percent: 14),
                 Battery(name: "AirPods Pro", kind: BluetoothDeviceKind.headphones.rawValue, percent: 79),
