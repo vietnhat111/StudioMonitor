@@ -144,7 +144,7 @@ private struct MediumWidget: View {
                         MiniRing(title: "RAM", fraction: p.memory, kind: .memory)
                     }
                     SparkArea(series: [SparkSeries(values: p.cpuHistory, color: Theme.accent(.cpu))],
-                              maxValue: 1, height: 22)
+                              maxValue: 1, height: 26)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     temperatureStat(p)
@@ -186,10 +186,10 @@ private struct LargeWidget: View {
                 }
                 SparkArea(series: [SparkSeries(values: p.memoryHistory, color: Theme.accent(.memory)),
                                    SparkSeries(values: p.cpuHistory, color: Theme.accent(.cpu))],
-                          maxValue: 1, height: 64)
+                          maxValue: 1, height: 104)
             }
             if !p.batteries.isEmpty {
-                VStack(spacing: 5) {
+                VStack(spacing: 8) {
                     ForEach(p.batteries.prefix(3)) { b in
                         HStack(spacing: 8) {
                             Image(systemName: b.deviceKind.symbol).font(.system(size: 10)).foregroundStyle(.secondary)
