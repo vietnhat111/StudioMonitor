@@ -83,7 +83,7 @@ struct ItemPopoverView: View {
                 Spacer()
                 if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }
             }
-            HeroNumber(text: PopoverTabText.value(kind, model.snapshot))
+            HeroNumber(text: PopoverTabText.hero(kind, model.snapshot))
             Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
                 .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -173,8 +173,14 @@ struct UpdateBadge: View {
     }
 }
 
-/// Số ngắn dưới biểu tượng thẻ — một chỗ.
+/// Số ngắn dưới biểu tượng thẻ / số chính — một chỗ.
 enum PopoverTabText {
+    /// Số chính cỡ lớn: như `value` nhưng luôn kèm đơn vị.
+    static func hero(_ kind: MenuBarItemKind, _ s: MetricsSnapshot?) -> String {
+        let v = value(kind, s)
+        return kind == .fan && v != Format.placeholder ? "\(v) rpm" : v
+    }
+
     static func value(_ kind: MenuBarItemKind, _ s: MetricsSnapshot?) -> String {
         guard let s else { return Format.placeholder }
         switch kind {

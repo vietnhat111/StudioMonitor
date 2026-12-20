@@ -332,7 +332,7 @@ private struct StatCard: View {
                             .foregroundStyle(.tertiary)
                             .opacity(hovering ? 1 : 0)
                     }
-                    HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 30)
+                    HeroNumber(text: PopoverTabText.hero(kind, model.snapshot), size: 30)
                     Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range))
                         .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
                     SparkArea(series: [SparkSeries(values: OverviewStats.values(kind, model.chart), color: Theme.tint)],
@@ -457,7 +457,7 @@ private struct MetricPage: View {
                     GlassCard(padding: 22) {
                         VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                             HStack(alignment: .firstTextBaseline) {
-                                HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 48)
+                                HeroNumber(text: PopoverTabText.hero(kind, model.snapshot), size: 48)
                                 Spacer()
                                 if page.kinds.count > 1 {
                                     Label(kind.title, systemImage: kind.systemImage)
