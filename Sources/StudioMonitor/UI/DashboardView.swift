@@ -4,6 +4,7 @@ import SwiftUI
 /// Trạng thái riêng của cửa sổ dashboard (mở bảng cài đặt từ nơi khác).
 final class DashboardState: ObservableObject {
     @Published var showSettings = false
+    var settingsTab: SettingsTab = .menuBar
 }
 
 /// Cửa sổ dashboard đầy đủ.
@@ -14,7 +15,7 @@ struct DashboardView: View {
     var scrollable = true
 
     static let columns = 3
-    static let tiles: [MenuBarItemKind] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .fan]
+    static let tiles: [MenuBarItemKind] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .fan, .battery]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,7 +30,8 @@ struct DashboardView: View {
         .frame(minWidth: 1080, minHeight: 640)
         .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $state.showSettings) {
-            SettingsView(settings: $model.settings) { state.showSettings = false }
+            SettingsView(tab: state.settingsTab) { state.showSettings = false }
+                .environmentObject(model)
         }
     }
 
@@ -71,6 +73,7 @@ struct DashboardView: View {
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Spacer()
+            RangePicker(range: model.rangeBinding, compact: false)
             VStack(alignment: .trailing, spacing: 2) {
                 Text("Thời gian chạy").font(Theme.captionFont).foregroundStyle(.secondary)
                 Text(Uptime.describe(ProcessInfo.processInfo.systemUptime)).font(Theme.valueFont)

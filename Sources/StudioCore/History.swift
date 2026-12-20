@@ -1,0 +1,183 @@
+import Foundation
+
+/// Một điểm lịch sử gộp (trung bình) trong một khoảng thời gian. Lưu xuống ổ đĩa theo phút.
+/// Khoá JSON ngắn để file nhỏ; thiếu khoá → 0/nil để đọc được dữ liệu cũ hoặc hỏng một phần.
+public struct HistoryBucket: Codable, Equatable, Sendable {
+    public var time: TimeInterval          // giây kể từ 1970, đầu khoảng
+    public var cpu: Double
+    public var cpuSystem: Double
+    public var memory: Double
+    public var networkIn: Double
+    public var networkOut: Double
+    public var diskRead: Double
+    public var diskWrite: Double
+    public var gpu: Double?
+    public var temperature: Double?
+    public var power: Double?
+
+    public init(time: TimeInterval, cpu: Double, cpuSystem: Double, memory: Double, networkIn: Double,
+                networkOut: Double, diskRead: Double, diskWrite: Double, gpu: Double?, temperature: Double?,
+                power: Double?) {
+        self.time = time; self.cpu = cpu; self.cpuSystem = cpuSystem; self.memory = memory
+        self.networkIn = networkIn; self.networkOut = networkOut; self.diskRead = diskRead
+        self.diskWrite = diskWrite; self.gpu = gpu; self.temperature = temperature; self.power = power
+    }
+
+    public init(_ p: HistoryPoint) {
+        self.init(time: p.timestamp.timeIntervalSince1970, cpu: p.cpu, cpuSystem: p.cpuSystem, memory: p.memory,
+                  networkIn: p.networkIn, networkOut: p.networkOut, diskRead: p.diskRead, diskWrite: p.diskWrite,
+                  gpu: p.gpu, temperature: p.temperature, power: p.power)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case time = "t", cpu = "c", cpuSystem = "cs", memory = "m", networkIn = "ni", networkOut = "no"
+        case diskRead = "dr", diskWrite = "dw", gpu = "g", temperature = "tp", power = "p"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func num(_ k: CodingKeys) -> Double { ((try? c.decodeIfPresent(Double.self, forKey: k)) ?? nil) ?? 0 }
+        func opt(_ k: CodingKeys) -> Double? { (try? c.decodeIfPresent(Double.self, forKey: k)) ?? nil }
+        guard let t = opt(.time), t.isFinite else {
+            throw DecodingError.dataCorruptedError(forKey: .time, in: c, debugDescription: "thiếu thời gian")
+        }
+        self.init(time: t, cpu: num(.cpu), cpuSystem: num(.cpuSystem), memory: num(.memory),
+                  networkIn: num(.networkIn), networkOut: num(.networkOut), diskRead: num(.diskRead),
+                  diskWrite: num(.diskWrite), gpu: opt(.gpu), temperature: opt(.temperature), power: opt(.power))
+    }
+
+    /// Trung bình các bucket; trường tuỳ chọn chỉ tính trên giá trị có mặt.
+    public static func average(_ items: [HistoryBucket], time: TimeInterval) -> HistoryBucket? {
+        guard !items.isEmpty else { return nil }
+        let n = Double(items.count)
+        func avg(_ f: (HistoryBucket) -> Double) -> Double { items.map(f).reduce(0, +) / n }
+        func avgOpt(_ f: (HistoryBucket) -> Double?) -> Double? {
+            let v = items.compactMap(f)
+            return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
+        }
+        return HistoryBucket(time: time, cpu: avg(\.cpu), cpuSystem: avg(\.cpuSystem), memory: avg(\.memory),
+                             networkIn: avg(\.networkIn), networkOut: avg(\.networkOut),
+                             diskRead: avg(\.diskRead), diskWrite: avg(\.diskWrite),
+                             gpu: avgOpt(\.gpu), temperature: avgOpt(\.temperature), power: avgOpt(\.power))
+    }
+}
+
+/// Gom các mẫu liên tiếp thành bucket theo độ rộng cố định (mặc định 1 phút).
+public struct BucketAggregator: Sendable {
+    public let width: TimeInterval
+    private var slotStart: TimeInterval?
+    private var pending: [HistoryBucket] = []
+
+    public init(width: TimeInterval = HistoryRetention.bucketWidth) {
+        precondition(width > 0)
+        self.width = width
+    }
+
+    public func slot(of time: TimeInterval) -> TimeInterval { (time / width).rounded(.down) * width }
+
+    /// Thêm mẫu; trả về bucket đã đủ khi mẫu mới thuộc khoảng kế tiếp.
+    public mutating func add(_ sample: HistoryBucket) -> HistoryBucket? {
+        let s = slot(of: sample.time)
+        var finished: HistoryBucket?
+        if let start = slotStart, s != start {
+            finished = HistoryBucket.average(pending, time: start)
+            pending.removeAll()
+        }
+        slotStart = s
+        pending.append(sample)
+        return finished
+    }
+
+    /// Bucket của khoảng đang gom dở (để hiển thị ngay).
+    public var partial: HistoryBucket? {
+        guard let start = slotStart else { return nil }
+        return HistoryBucket.average(pending, time: start)
+    }
+}
+
+public enum HistoryRetention {
+    public static let bucketWidth: TimeInterval = 60
+    public static let keep: TimeInterval = 7 * 86_400
+}
+
+/// Khoảng thời gian xem biểu đồ.
+public enum HistoryRange: String, CaseIterable, Identifiable, Sendable {
+    case tenMinutes = "10m", hour = "1h", day = "1d", week = "1w"
+
+    public var id: String { rawValue }
+
+    public var span: TimeInterval {
+        switch self {
+        case .tenMinutes: return 600
+        case .hour: return 3_600
+        case .day: return 86_400
+        case .week: return 604_800
+        }
+    }
+
+    /// Số điểm vẽ trên biểu đồ.
+    public var slotCount: Int {
+        switch self {
+        case .tenMinutes: return MonitorDefaults.historyCapacity
+        case .hour: return 60
+        case .day: return 288
+        case .week: return 336
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .tenMinutes: return "10 phút"
+        case .hour: return "1 giờ"
+        case .day: return "1 ngày"
+        case .week: return "1 tuần"
+        }
+    }
+
+    public var agoCaption: String { "\(title) trước" }
+
+    /// Khoảng 10 phút dùng mẫu trực tiếp trong bộ nhớ; các khoảng khác dùng bucket đã lưu.
+    public var usesLiveSamples: Bool { self == .tenMinutes }
+}
+
+public enum HistoryDownsampler {
+    /// Chia [now − span, now) thành `slotCount` ô, mỗi ô là trung bình các bucket rơi vào; ô trống → nil
+    /// (máy ngủ / app tắt) để biểu đồ ngắt đoạn thay vì nối thẳng. `buckets` phải tăng dần theo thời gian.
+    public static func slots(_ buckets: [HistoryBucket], range: HistoryRange, now: TimeInterval) -> [HistoryBucket?] {
+        let count = range.slotCount
+        let width = range.span / Double(count)
+        let start = now - range.span
+        var result = [HistoryBucket?](repeating: nil, count: count)
+        var group: [HistoryBucket] = []
+        var groupIndex = -1
+        func flush() {
+            if groupIndex >= 0, groupIndex < count {
+                result[groupIndex] = HistoryBucket.average(group, time: start + Double(groupIndex) * width)
+            }
+            group.removeAll(keepingCapacity: true)
+        }
+        for b in buckets where b.time >= start && b.time < now {
+            let i = min(count - 1, Int((b.time - start) / width))
+            if i != groupIndex { flush(); groupIndex = i }
+            group.append(b)
+        }
+        flush()
+        return result
+    }
+
+    /// Bỏ bucket quá cũ.
+    public static func pruned(_ buckets: [HistoryBucket], now: TimeInterval,
+                              keep: TimeInterval = HistoryRetention.keep) -> [HistoryBucket] {
+        buckets.filter { $0.time >= now - keep && $0.time <= now + HistoryRetention.bucketWidth }
+    }
+
+    /// Đỉnh của một trường trên dãy ô (bỏ ô trống).
+    public static func peak(_ slots: [HistoryBucket?], _ value: (HistoryBucket) -> Double?) -> Double? {
+        slots.compactMap { $0.flatMap(value) }.filter(\.isFinite).max()
+    }
+
+    public static func average(_ slots: [HistoryBucket?], _ value: (HistoryBucket) -> Double?) -> Double? {
+        let v = slots.compactMap { $0.flatMap(value) }.filter(\.isFinite)
+        return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
+    }
+}

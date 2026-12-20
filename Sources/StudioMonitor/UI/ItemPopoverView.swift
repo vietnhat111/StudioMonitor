@@ -19,6 +19,8 @@ struct ItemPopoverView: View {
 
     /// Ô nào hiện danh sách tiến trình trong popover.
     static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { kind == .cpu || kind == .memory }
+    /// Ô nào có biểu đồ lịch sử (hiện nút chọn khoảng thời gian).
+    static func hasChart(_ kind: MenuBarItemKind) -> Bool { kind != .fan && kind != .battery }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,6 +43,7 @@ struct ItemPopoverView: View {
                     .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -51,6 +54,7 @@ struct ItemPopoverView: View {
             FooterButton(title: "Dashboard", symbol: "square.grid.2x2", action: actions.openDashboard)
             FooterButton(title: "Cài đặt", symbol: "gearshape", action: actions.openSettings)
             Spacer()
+            UpdateBadge(state: model.updateState, action: actions.openSettings)
             FooterButton(title: "Thoát", symbol: "power", action: actions.quit)
         }
         .padding(.horizontal, 10)
@@ -76,5 +80,34 @@ struct FooterButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+}
+
+/// Nhãn nhỏ "Có bản mới" ở chân popover.
+struct UpdateBadge: View {
+    let state: UpdateState
+    let action: () -> Void
+
+    var body: some View {
+        switch state {
+        case .available(let r):
+            Button(action: action) {
+                Label("Bản \(r.version?.short ?? "mới")", systemImage: "arrow.down.circle.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .foregroundStyle(.white)
+                    .background(Color.accentColor, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Có bản cập nhật — bấm để xem")
+        case .downloading(_, let progress):
+            Label("Đang tải \(Int(progress * 100))%", systemImage: "arrow.down.circle")
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+        case .installing:
+            Label("Đang cài…", systemImage: "gearshape.2")
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+        default:
+            EmptyView()
+        }
     }
 }

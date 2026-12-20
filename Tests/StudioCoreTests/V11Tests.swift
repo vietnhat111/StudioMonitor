@@ -38,7 +38,7 @@ final class SMCTests: XCTestCase {
 
 final class MenuBarTests: XCTestCase {
     func testParseKeepsCanonicalOrderAndDropsUnknown() {
-        XCTAssertEqual(MenuBarItemKind.parse(["network", "cpu", "bogus", "cpu"]), [.cpu, .network])
+        XCTAssertEqual(MenuBarItemKind.parse(["network", "cpu", "bogus", "cpu"]), [.network, .cpu])
     }
 
     func testSparklinePadsAndClamps() {
@@ -53,21 +53,21 @@ final class MenuBarTests: XCTestCase {
             gpu: nil, network: IORates(inPerSecond: 2_500_000, outPerSecond: 300), disk: .zero, diskSpace: nil,
             temperatures: .unavailable, processes: [], fans: [FanReading(id: 0, rpm: 1210, minRPM: nil, maxRPM: nil)],
             systemPower: 42.4)
-        let cpu = MenuBarContentBuilder.content(for: .cpu, snapshot: snap, history: [HistoryPoint(snap)], showGraph: true)
+        let cpu = MenuBarContentBuilder.content(for: .cpu, snapshot: snap, history: [HistoryPoint(snap)], mode: .full)
         XCTAssertEqual(cpu.lines, ["25%"])
         guard case .bars(let bars) = cpu.visual else { return XCTFail("CPU phải có biểu đồ cột") }
         XCTAssertEqual(bars.count, Sparkline.barCount)
         XCTAssertEqual(bars.last, 0.25)
-        let net = MenuBarContentBuilder.content(for: .network, snapshot: snap, history: [], showGraph: true)
+        let net = MenuBarContentBuilder.content(for: .network, snapshot: snap, history: [], mode: .full)
         XCTAssertEqual(net.lines, ["↑ 0.3K", "↓ 2.5M"])
         XCTAssertEqual(net.visual, .none)
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .gpu, snapshot: snap, history: [], showGraph: false).lines,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .gpu, snapshot: snap, history: [], mode: .value).lines,
                        [Format.placeholder])
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .fan, snapshot: snap, history: [], showGraph: false).lines,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .fan, snapshot: snap, history: [], mode: .value).lines,
                        ["1210 rpm"])
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .power, snapshot: snap, history: [], showGraph: false).lines,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .power, snapshot: snap, history: [], mode: .value).lines,
                        ["42 W"])
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .cpu, snapshot: nil, history: [], showGraph: true).lines,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .cpu, snapshot: nil, history: [], mode: .full).lines,
                        [Format.placeholder])
     }
 }

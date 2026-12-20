@@ -2,7 +2,7 @@ import Foundation
 
 /// Các ô có thể đặt trên thanh menu.
 public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
-    case cpu, gpu, memory, temperature, network, disk, fan, power
+    case cpu, gpu, memory, temperature, network, disk, fan, power, battery
 
     public var id: String { rawValue }
 
@@ -16,6 +16,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .disk: return "Ổ đĩa"
         case .fan: return "Quạt"
         case .power: return "Điện năng"
+        case .battery: return "Pin Bluetooth"
         }
     }
 
@@ -29,15 +30,54 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .disk: return "internaldrive"
         case .fan: return "fan"
         case .power: return "bolt.fill"
+        case .battery: return "battery.75percent"
+        }
+    }
+
+    /// Nhãn chữ nhỏ cạnh số (chỉ cho ô có nhãn).
+    public var shortLabel: String? {
+        switch self {
+        case .cpu: return "CPU"
+        case .gpu: return "GPU"
+        case .memory: return "RAM"
+        default: return nil
+        }
+    }
+
+    /// Các kiểu hiển thị ô này hỗ trợ.
+    public var supportedModes: [MenuBarDisplayMode] {
+        switch self {
+        case .cpu, .gpu, .memory: return [.full, .graphValue, .value, .graph]
+        case .temperature, .fan, .power, .battery: return [.full, .value, .graph]
+        case .network, .disk: return [.full, .value]
         }
     }
 
     public static let defaultItems: [MenuBarItemKind] = [.cpu, .memory, .temperature, .network]
 
-    /// Đọc danh sách từ chuỗi lưu trữ: bỏ giá trị lạ, bỏ trùng, giữ thứ tự chuẩn.
+    /// Đọc danh sách từ chuỗi lưu trữ: giữ thứ tự người dùng, bỏ giá trị lạ và trùng.
     public static func parse(_ raw: [String]) -> [MenuBarItemKind] {
-        let set = Set(raw.compactMap(MenuBarItemKind.init(rawValue:)))
-        return allCases.filter(set.contains)
+        var seen = Set<MenuBarItemKind>()
+        return raw.compactMap(MenuBarItemKind.init(rawValue:)).filter { seen.insert($0).inserted }
+    }
+}
+
+/// Kiểu hiển thị của một ô.
+public enum MenuBarDisplayMode: String, CaseIterable, Identifiable, Sendable {
+    case full        // nhãn + hình + số
+    case graphValue  // hình + số (không nhãn)
+    case value       // chỉ số
+    case graph       // chỉ hình
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .full: return "Đầy đủ"
+        case .graphValue: return "Hình + số"
+        case .value: return "Chỉ số"
+        case .graph: return "Chỉ hình"
+        }
     }
 }
 
@@ -75,13 +115,55 @@ public enum Sparkline {
 }
 
 public enum MenuBarContentBuilder {
+    /// Mức pin → mức cảnh báo (pin thấp là xấu, ngược với tải).
+    public static func batteryLevel(_ percent: Int?, threshold: Int) -> UsageLevel {
+        guard let p = percent else { return .normal }
+        if p <= threshold { return .critical }
+        if p <= threshold * 2 { return .warning }
+        return .normal
+    }
+
+    public static func batterySymbol(_ percent: Int?) -> String {
+        guard let p = percent else { return "battery.0percent" }
+        switch p {
+        case ..<13: return "battery.0percent"
+        case ..<38: return "battery.25percent"
+        case ..<63: return "battery.50percent"
+        case ..<88: return "battery.75percent"
+        default: return "battery.100percent"
+        }
+    }
+
     public static func content(for kind: MenuBarItemKind, snapshot s: MetricsSnapshot?,
-                               history: [HistoryPoint], showGraph: Bool) -> MenuBarContent {
+                               history: [HistoryPoint], mode: MenuBarDisplayMode,
+                               batteryThreshold: Int = MonitorDefaults.lowBatteryPercent) -> MenuBarContent {
+        let base = rawContent(for: kind, snapshot: s, history: history, batteryThreshold: batteryThreshold)
+        return apply(mode, to: base, kind: kind)
+    }
+
+    /// Áp kiểu hiển thị: bỏ nhãn / hình / chữ. Không bao giờ để ô trống.
+    static func apply(_ mode: MenuBarDisplayMode, to c: MenuBarContent, kind: MenuBarItemKind) -> MenuBarContent {
+        let effective = kind.supportedModes.contains(mode) ? mode : .full
+        switch effective {
+        case .full:
+            return c
+        case .graphValue:
+            return MenuBarContent(kind: kind, label: nil, lines: c.lines, visual: c.visual, level: c.level)
+        case .value:
+            return MenuBarContent(kind: kind, label: kind.shortLabel, lines: c.lines, visual: .none, level: c.level)
+        case .graph:
+            if c.visual == .none { return c }
+            return MenuBarContent(kind: kind, label: nil, lines: [], visual: c.visual, level: c.level)
+        }
+    }
+
+    static func rawContent(for kind: MenuBarItemKind, snapshot s: MetricsSnapshot?,
+                           history: [HistoryPoint], batteryThreshold: Int) -> MenuBarContent {
         guard let s else {
-            return MenuBarContent(kind: kind, label: shortLabel(kind), lines: [Format.placeholder], visual: .none)
+            return MenuBarContent(kind: kind, label: kind.shortLabel, lines: [Format.placeholder], visual: .none)
         }
         func bars(_ f: (HistoryPoint) -> Double?) -> MenuBarVisual {
-            showGraph ? .bars(Sparkline.tail(history.map { f($0) ?? 0 })) : .none
+            .bars(Sparkline.tail(history.map { f($0) ?? 0 }))
         }
         switch kind {
         case .cpu:
@@ -94,7 +176,7 @@ public enum MenuBarContentBuilder {
         case .memory:
             let f = s.memory.fraction
             return MenuBarContent(kind: kind, label: "RAM", lines: [Format.percent(f)],
-                                  visual: showGraph ? .ring(f) : .none, level: .forFraction(f))
+                                  visual: .ring(f), level: .forFraction(f))
         case .temperature:
             let t = s.temperatures.primary
             return MenuBarContent(kind: kind, label: nil, lines: [Format.celsius(t)],
@@ -113,15 +195,12 @@ public enum MenuBarContentBuilder {
         case .power:
             return MenuBarContent(kind: kind, label: nil, lines: [Format.watts(s.systemPower)],
                                   visual: .symbol(kind.systemImage))
-        }
-    }
-
-    static func shortLabel(_ kind: MenuBarItemKind) -> String? {
-        switch kind {
-        case .cpu: return "CPU"
-        case .gpu: return "GPU"
-        case .memory: return "RAM"
-        default: return nil
+        case .battery:
+            let low = s.bluetooth.compactMap(\.lowest).min()
+            return MenuBarContent(kind: kind, label: nil,
+                                  lines: [low.map { "\($0)%" } ?? Format.placeholder],
+                                  visual: .symbol(batterySymbol(low)),
+                                  level: batteryLevel(low, threshold: batteryThreshold))
         }
     }
 }

@@ -61,13 +61,13 @@ final class V12Tests: XCTestCase {
             memory: MemoryUsage(total: 100, used: 50, app: 0, wired: 0, compressed: 0, cached: 0),
             swapUsed: 0, memoryFreePercent: nil, gpu: nil, network: .zero, disk: .zero, diskSpace: nil,
             temperatures: .unavailable, processes: [])
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .cpu, snapshot: snap, history: [], showGraph: true).level,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .cpu, snapshot: snap, history: [], mode: .full).level,
                        .critical)
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .memory, snapshot: snap, history: [], showGraph: true).visual,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .memory, snapshot: snap, history: [], mode: .full).visual,
                        .ring(0.5))
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .memory, snapshot: snap, history: [], showGraph: false).visual,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .memory, snapshot: snap, history: [], mode: .value).visual,
                        .none)
-        XCTAssertEqual(MenuBarContentBuilder.content(for: .fan, snapshot: snap, history: [], showGraph: true).visual,
+        XCTAssertEqual(MenuBarContentBuilder.content(for: .fan, snapshot: snap, history: [], mode: .full).visual,
                        .symbol("fan"))
     }
 

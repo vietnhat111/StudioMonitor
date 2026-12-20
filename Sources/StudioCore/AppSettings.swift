@@ -1,20 +1,30 @@
 import Foundation
 
 /// Cài đặt người dùng. Giải mã chịu lỗi: thiếu khoá → mặc định, khoá lạ → bỏ qua,
-/// giá trị ngoài khoảng → kẹp lại. Thêm trường mới chỉ cần thêm `decodeIfPresent`.
+/// giá trị ngoài khoảng → kẹp lại. Thêm trường mới chỉ cần thêm một dòng `decodeIfPresent`.
 public struct AppSettings: Codable, Equatable, Sendable {
     public var sampleInterval: TimeInterval
     public var alertsEnabled: Bool
     public var thresholds: AlertThresholds
-    /// Giữ lại từ 1.0 để chuyển đổi; từ 1.1 thay bằng `menuBarItems`.
+    /// Từ 1.0, chỉ còn dùng để chuyển đổi.
     public var showTemperatureInMenuBar: Bool
     public var processSort: String
-    /// Các ô trên thanh menu (rawValue của MenuBarItemKind). Từ 1.1.
+    /// Các ô trên thanh menu theo thứ tự hiển thị (rawValue của MenuBarItemKind). Từ 1.1.
     public var menuBarItems: [String]
-    /// Vẽ biểu đồ nhỏ trong ô CPU/GPU/RAM. Từ 1.1.
+    /// Từ 1.1, chỉ còn dùng để chuyển đổi: false → mặc định mọi ô ở kiểu "Chỉ số".
     public var menuBarGraphs: Bool
     /// Ô thanh menu có màu (true) hay đơn sắc theo hệ thống (false). Từ 1.2.
     public var menuBarColored: Bool
+    /// Kiểu hiển thị riêng từng ô: kind → MenuBarDisplayMode. Từ 1.3.
+    public var menuBarModes: [String: String]
+    /// Khoảng thời gian xem biểu đồ (HistoryRange). Từ 1.3.
+    public var historyRange: String
+    /// Cảnh báo pin Bluetooth yếu. Từ 1.3.
+    public var lowBatteryAlerts: Bool
+    public var lowBatteryPercent: Int
+    /// Tự kiểm tra và tự cài bản mới. Từ 1.3.
+    public var autoCheckUpdates: Bool
+    public var autoInstallUpdates: Bool
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -23,7 +33,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 processSort: String = ProcessSort.cpu.rawValue,
                 menuBarItems: [String]? = nil,
                 menuBarGraphs: Bool = true,
-                menuBarColored: Bool = true) {
+                menuBarColored: Bool = true,
+                menuBarModes: [String: String] = [:],
+                historyRange: String = HistoryRange.tenMinutes.rawValue,
+                lowBatteryAlerts: Bool = true,
+                lowBatteryPercent: Int = MonitorDefaults.lowBatteryPercent,
+                autoCheckUpdates: Bool = true,
+                autoInstallUpdates: Bool = true) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -33,6 +49,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
             ?? Self.defaultMenuBarItems(showTemperature: showTemperatureInMenuBar).map(\.rawValue)
         self.menuBarGraphs = menuBarGraphs
         self.menuBarColored = menuBarColored
+        self.menuBarModes = menuBarModes
+        self.historyRange = historyRange
+        self.lowBatteryAlerts = lowBatteryAlerts
+        self.lowBatteryPercent = min(50, max(5, lowBatteryPercent))
+        self.autoCheckUpdates = autoCheckUpdates
+        self.autoInstallUpdates = autoInstallUpdates
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -46,8 +68,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
 
     public var sort: ProcessSort { ProcessSort(rawValue: processSort) ?? .cpu }
+    public var range: HistoryRange { HistoryRange(rawValue: historyRange) ?? .tenMinutes }
 
-    /// Danh sách ô hợp lệ; rỗng (người dùng tắt hết) thì vẫn giữ ô CPU để còn chỗ bấm vào app.
+    // MARK: Thanh menu
+
+    /// Danh sách ô theo thứ tự; rỗng thì vẫn giữ ô CPU để còn chỗ bấm vào app.
     public var menuBarKinds: [MenuBarItemKind] {
         let kinds = MenuBarItemKind.parse(menuBarItems)
         return kinds.isEmpty ? [.cpu] : kinds
@@ -55,30 +80,70 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     public func showsMenuBarItem(_ kind: MenuBarItemKind) -> Bool { menuBarKinds.contains(kind) }
 
+    /// Bật thêm ô thì đặt cuối hàng; tắt thì bỏ ra, giữ nguyên thứ tự các ô khác.
     public mutating func setMenuBarItem(_ kind: MenuBarItemKind, visible: Bool) {
-        var set = Set(MenuBarItemKind.parse(menuBarItems))
-        if visible { set.insert(kind) } else { set.remove(kind) }
-        menuBarItems = MenuBarItemKind.allCases.filter(set.contains).map(\.rawValue)
+        var kinds = MenuBarItemKind.parse(menuBarItems)
+        kinds.removeAll { $0 == kind }
+        if visible { kinds.append(kind) }
+        menuBarItems = kinds.map(\.rawValue)
     }
+
+    /// Thứ tự đầy đủ cho màn hình cài đặt: ô đang hiện (theo thứ tự) rồi tới ô đang ẩn.
+    public var menuBarOrderForEditing: [MenuBarItemKind] {
+        let shown = MenuBarItemKind.parse(menuBarItems)
+        return shown + MenuBarItemKind.allCases.filter { !shown.contains($0) }
+    }
+
+    /// Dời ô (theo danh sách `menuBarOrderForEditing`) — giống `Array.move(fromOffsets:toOffset:)`.
+    public mutating func moveMenuBarItems(fromOffsets source: IndexSet, toOffset destination: Int) {
+        var order = menuBarOrderForEditing
+        let moving = source.sorted().map { order[$0] }
+        let before = source.filter { $0 < destination }.count
+        for i in source.sorted(by: >) { order.remove(at: i) }
+        order.insert(contentsOf: moving, at: min(order.count, max(0, destination - before)))
+        let shown = Set(MenuBarItemKind.parse(menuBarItems))
+        menuBarItems = order.filter(shown.contains).map(\.rawValue)
+    }
+
+    public func mode(for kind: MenuBarItemKind) -> MenuBarDisplayMode {
+        if let raw = menuBarModes[kind.rawValue], let m = MenuBarDisplayMode(rawValue: raw),
+           kind.supportedModes.contains(m) { return m }
+        return menuBarGraphs ? .full : .value
+    }
+
+    public mutating func setMode(_ mode: MenuBarDisplayMode, for kind: MenuBarItemKind) {
+        menuBarModes[kind.rawValue] = mode.rawValue
+    }
+
+    // MARK: Codable
 
     enum CodingKeys: String, CodingKey {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
-        case menuBarItems, menuBarGraphs, menuBarColored
+        case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
+        case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates
     }
 
     public init(from decoder: Decoder) throws {
         let d = AppSettings()
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ type: T.Type, _ key: CodingKeys) -> T? {
+            (try? c.decodeIfPresent(type, forKey: key)) ?? nil
+        }
         self.init(
-            sampleInterval: (try? c.decodeIfPresent(Double.self, forKey: .sampleInterval)) ?? d.sampleInterval,
-            alertsEnabled: (try? c.decodeIfPresent(Bool.self, forKey: .alertsEnabled)) ?? d.alertsEnabled,
-            thresholds: (try? c.decodeIfPresent(AlertThresholds.self, forKey: .thresholds)) ?? d.thresholds,
-            showTemperatureInMenuBar: (try? c.decodeIfPresent(Bool.self, forKey: .showTemperatureInMenuBar))
-                ?? d.showTemperatureInMenuBar,
-            processSort: (try? c.decodeIfPresent(String.self, forKey: .processSort)) ?? d.processSort,
-            menuBarItems: (try? c.decodeIfPresent([String].self, forKey: .menuBarItems)) ?? nil,
-            menuBarGraphs: (try? c.decodeIfPresent(Bool.self, forKey: .menuBarGraphs)) ?? d.menuBarGraphs,
-            menuBarColored: (try? c.decodeIfPresent(Bool.self, forKey: .menuBarColored)) ?? d.menuBarColored
+            sampleInterval: value(Double.self, .sampleInterval) ?? d.sampleInterval,
+            alertsEnabled: value(Bool.self, .alertsEnabled) ?? d.alertsEnabled,
+            thresholds: value(AlertThresholds.self, .thresholds) ?? d.thresholds,
+            showTemperatureInMenuBar: value(Bool.self, .showTemperatureInMenuBar) ?? d.showTemperatureInMenuBar,
+            processSort: value(String.self, .processSort) ?? d.processSort,
+            menuBarItems: value([String].self, .menuBarItems),
+            menuBarGraphs: value(Bool.self, .menuBarGraphs) ?? d.menuBarGraphs,
+            menuBarColored: value(Bool.self, .menuBarColored) ?? d.menuBarColored,
+            menuBarModes: value([String: String].self, .menuBarModes) ?? d.menuBarModes,
+            historyRange: value(String.self, .historyRange) ?? d.historyRange,
+            lowBatteryAlerts: value(Bool.self, .lowBatteryAlerts) ?? d.lowBatteryAlerts,
+            lowBatteryPercent: value(Int.self, .lowBatteryPercent) ?? d.lowBatteryPercent,
+            autoCheckUpdates: value(Bool.self, .autoCheckUpdates) ?? d.autoCheckUpdates,
+            autoInstallUpdates: value(Bool.self, .autoInstallUpdates) ?? d.autoInstallUpdates
         )
     }
 

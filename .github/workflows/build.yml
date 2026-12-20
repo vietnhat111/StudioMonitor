@@ -25,7 +25,7 @@ jobs:
 
       - name: Chụp ảnh giao diện
         run: |
-          dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --render-previews "$PWD/previews"
+          STUDIO_CHANGELOG="$PWD/CHANGELOG.md" dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --render-previews "$PWD/previews"
           ls -la previews
 
       - name: Đẩy ảnh giao diện lên nhánh previews
@@ -53,6 +53,9 @@ jobs:
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
           TAG="v${VERSION}-b${{ github.run_number }}"
-          gh release create "$TAG" dist/*.zip dist/*.dmg \
-            --title "Studio Monitor ${VERSION} (build ${{ github.run_number }})" \
-            --notes-file CHANGELOG.md
+          # Ghi chú phát hành = đúng phần của phiên bản này trong CHANGELOG.
+          awk -v v="$VERSION" '/^## /{ if (p) exit; p = ($2 == v); next } p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Studio Monitor ${VERSION}" > notes.md
+          gh release create "$TAG" dist/*.zip dist/*.dmg scripts/install_local.command \
+            --title "Studio Monitor ${VERSION}" \
+            --notes-file notes.md

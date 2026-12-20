@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0
+### Mới
+- **Tự cập nhật**: app tự kiểm tra bản mới trên GitHub mỗi 6 giờ, tải về, kiểm tra chữ ký, gỡ bản cũ, cài bản mới và tự mở lại — chỉ vài giây. Có lỗi thì bản cũ được giữ nguyên.
+  - Sau khi cập nhật, cửa sổ "Có gì mới" hiện ghi chú của bản vừa cài.
+  - Tắt/bật trong Cài đặt → Cập nhật; có nút "Kiểm tra ngay" và "Cập nhật ngay".
+- **Lịch sử dài hạn**: chọn xem biểu đồ 10 phút, 1 giờ, 1 ngày hoặc 1 tuần ngay trên bảng bấm ra và Dashboard.
+  - Số liệu được lưu theo phút trong 7 ngày, tắt máy hay khởi động lại vẫn còn.
+  - Lúc máy ngủ hoặc app tắt, biểu đồ để trống thay vì nối thẳng.
+- **Pin Bluetooth**: ô mới hiện pin thấp nhất của chuột, bàn phím, trackpad, AirPods (từng bên và hộp sạc).
+  - Thông báo khi pin dưới ngưỡng (mặc định 20%), mỗi lần sạc chỉ báo một lần.
+- **Tuỳ biến thanh menu**: kéo thả hoặc bấm mũi tên để đổi thứ tự các ô; mỗi ô chọn kiểu riêng: Đầy đủ, Hình + số, Chỉ số, Chỉ hình.
+
+### Cải thiện
+- Cài đặt chia thành 4 thẻ: Thanh menu, Cảnh báo, Chung, Cập nhật.
+- Nút "Cài đặt" trong bảng bấm ra mở thẳng thẻ Cập nhật khi có bản mới; chân bảng có nhãn báo bản mới.
+- Đỉnh và trung bình trên các thẻ tính theo khoảng thời gian đang chọn.
+
+### Lưu ý khi nâng cấp
+- Mọi cài đặt cũ được giữ nguyên. Ai đã tắt biểu đồ nhỏ ở bản 1.1/1.2 thì các ô chuyển sang kiểu "Chỉ số".
+- Lần này cần cài tay một lần (hoặc bấm đúp `install_local.command`); từ bản 1.3 trở đi app tự cập nhật.
+
 ## 1.2.0
 - Giao diện làm lại toàn bộ:
   - Thanh menu có màu (tắt được trong Cài đặt): cột lịch sử mờ dần cho CPU/GPU, vòng tròn cho RAM,

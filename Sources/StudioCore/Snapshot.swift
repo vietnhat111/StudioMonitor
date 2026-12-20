@@ -44,13 +44,14 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var cpuLoad: CPULoad
     public var networkTotals: SessionTotals
     public var networkInterface: NetworkInterface?
+    public var bluetooth: [BluetoothDevice]
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
                 disk: IORates, diskSpace: DiskSpace?, temperatures: TemperatureSummary,
                 processes: [ProcessUsage], fans: [FanReading] = [], systemPower: Double? = nil,
                 cpuLoad: CPULoad? = nil, networkTotals: SessionTotals = SessionTotals(),
-                networkInterface: NetworkInterface? = nil) {
+                networkInterface: NetworkInterface? = nil, bluetooth: [BluetoothDevice] = []) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
@@ -58,6 +59,7 @@ public struct MetricsSnapshot: Equatable, Sendable {
         self.fans = fans; self.systemPower = systemPower
         self.cpuLoad = cpuLoad ?? CPULoad(user: cpuTotal, system: 0)
         self.networkTotals = networkTotals; self.networkInterface = networkInterface
+        self.bluetooth = bluetooth
     }
 
     public var alertInputs: AlertInputs {

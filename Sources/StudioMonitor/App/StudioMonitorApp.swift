@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import StudioCore
 import SwiftUI
 
@@ -28,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var statusBar: StatusBarController?
     private var dashboard: DashboardWindowController?
+    private var whatsNewWindow: NSWindow?
+    private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if PreviewRenderer.runIfRequested() {
@@ -38,11 +41,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dashboard = DashboardWindowController(model: model)
         let actions = AppActions(
             openDashboard: { [weak dashboard] in dashboard?.show() },
-            openSettings: { [weak dashboard] in dashboard?.show(settings: true) },
+            openSettings: { [weak dashboard, weak model] in
+                let pendingUpdate: Bool
+                if case .available = model?.updateState { pendingUpdate = true } else { pendingUpdate = false }
+                dashboard?.show(settings: pendingUpdate ? .update : .menuBar)
+            },
             quit: { NSApp.terminate(nil) })
         self.model = model
         self.dashboard = dashboard
         statusBar = StatusBarController(model: model, actions: actions)
+        model.$whatsNew
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in
+                if let note { self?.showWhatsNew(note) }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func showWhatsNew(_ note: WhatsNew) {
+        guard whatsNewWindow == nil else { return }
+        let view = WhatsNewView(version: note.version, notes: note.notes) { [weak self] in
+            self?.whatsNewWindow?.close()
+            self?.whatsNewWindow = nil
+            self?.model?.whatsNew = nil
+        }
+        let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+        w.title = "Có gì mới"
+        w.styleMask = [.titled, .closable]
+        w.isReleasedWhenClosed = false
+        w.center()
+        whatsNewWindow = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -60,7 +90,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
         self.model = model
     }
 
-    func show(settings: Bool = false) {
+    func show(settings tab: SettingsTab? = nil) {
         if window == nil {
             let host = NSHostingController(rootView: DashboardView(state: state).environmentObject(model))
             let w = NSWindow(contentViewController: host)
@@ -76,7 +106,10 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
         model.setProcessViewer(Self.viewerID, active: true)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-        if settings { state.showSettings = true }
+        if let tab {
+            state.settingsTab = tab
+            state.showSettings = true
+        }
     }
 
     func windowWillClose(_ notification: Notification) {

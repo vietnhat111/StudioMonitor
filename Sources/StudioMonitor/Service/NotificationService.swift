@@ -16,15 +16,27 @@ final class NotificationService {
     }
 
     func post(_ kinds: [AlertKind], snapshot: MetricsSnapshot) {
-        guard authorized else { return }
         for kind in kinds {
-            let content = UNMutableNotificationContent()
-            content.title = AlertText.title(kind)
-            content.body = AlertText.body(kind, snapshot)
-            content.sound = .default
-            let request = UNNotificationRequest(identifier: "alert.\(kind.rawValue)", content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(request)
+            send(id: "alert.\(kind.rawValue)", title: AlertText.title(kind), body: AlertText.body(kind, snapshot))
         }
+    }
+
+    func postLowBattery(_ device: BluetoothDevice, percent: Int) {
+        send(id: "battery.\(device.name)", title: "Pin \(device.name) sắp hết",
+             body: "Còn \(percent)%. Hãy sạc sớm để không bị ngắt kết nối.")
+    }
+
+    func postUpdated(to version: String) {
+        send(id: "update.done", title: "Studio Monitor đã cập nhật", body: "Đang chạy bản \(version). Bấm vào ô trên thanh menu → Cài đặt → Cập nhật để xem có gì mới.")
+    }
+
+    private func send(id: String, title: String, body: String) {
+        guard authorized else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }
 

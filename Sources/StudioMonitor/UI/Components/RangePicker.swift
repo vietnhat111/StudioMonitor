@@ -1,0 +1,43 @@
+import StudioCore
+import SwiftUI
+
+/// Chọn khoảng thời gian biểu đồ: 10 phút / 1 giờ / 1 ngày / 1 tuần. Dạng viên thuốc nhỏ.
+struct RangePicker: View {
+    @Binding var range: HistoryRange
+    var compact = true
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(HistoryRange.allCases) { r in
+                Button { range = r } label: {
+                    Text(compact ? Self.short(r) : r.title)
+                        .font(.system(size: 10.5, weight: r == range ? .semibold : .medium))
+                        .padding(.horizontal, compact ? 7 : 10)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(r == range ? Color.primary : Color.secondary)
+                        .background(r == range ? Color.secondary.opacity(0.2) : .clear, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Color.secondary.opacity(0.08), in: Capsule())
+    }
+
+    static func short(_ r: HistoryRange) -> String {
+        switch r {
+        case .tenMinutes: return "10p"
+        case .hour: return "1g"
+        case .day: return "1n"
+        case .week: return "1t"
+        }
+    }
+}
+
+extension AppModel {
+    /// Binding khoảng thời gian, lưu thẳng vào cài đặt.
+    var rangeBinding: Binding<HistoryRange> {
+        Binding(get: { self.settings.range }, set: { self.settings.historyRange = $0.rawValue })
+    }
+}

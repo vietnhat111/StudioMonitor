@@ -9,8 +9,9 @@ struct MetricDetailView: View {
 
     var body: some View {
         if let s = model.snapshot {
-            let ctx = DetailContext(snapshot: s, history: model.history, info: model.systemInfo,
-                                    showProcesses: showProcesses)
+            let ctx = DetailContext(snapshot: s, chart: model.chart, range: model.settings.range,
+                                    info: model.systemInfo, showProcesses: showProcesses,
+                                    batteryThreshold: model.settings.lowBatteryPercent)
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 switch kind {
                 case .cpu: CPUDetail(ctx: ctx)
@@ -21,6 +22,7 @@ struct MetricDetailView: View {
                 case .disk: DiskDetail(ctx: ctx)
                 case .fan: FanDetail(ctx: ctx)
                 case .power: PowerDetail(ctx: ctx)
+                case .battery: BatteryDetail(ctx: ctx)
                 }
             }
         } else {
@@ -41,17 +43,26 @@ struct MetricDetailView: View {
         case .disk: return "Ổ khởi động"
         case .fan: return s.map { $0.fans.isEmpty ? "Không đọc được" : "\($0.fans.count) quạt" } ?? ""
         case .power: return "Toàn bộ máy"
+        case .battery:
+            guard let s else { return "" }
+            return s.bluetooth.isEmpty ? "Không có thiết bị" : "\(s.bluetooth.count) thiết bị"
         }
     }
 }
 
 struct DetailContext {
     let snapshot: MetricsSnapshot
-    let history: [HistoryPoint]
+    let chart: [HistoryBucket?]
+    let range: HistoryRange
     let info: SystemInfo
     let showProcesses: Bool
+    let batteryThreshold: Int
 
-    func values(_ f: (HistoryPoint) -> Double?) -> [Double] { history.map { f($0) ?? 0 } }
+    func values(_ f: (HistoryBucket) -> Double?) -> [Double?] { chart.map { $0.flatMap(f) } }
+    func peak(_ f: (HistoryBucket) -> Double?) -> Double? { HistoryDownsampler.peak(chart, f) }
+    func average(_ f: (HistoryBucket) -> Double?) -> Double? { HistoryDownsampler.average(chart, f) }
+    var ago: String { range.agoCaption }
+    var peakCaption: String { "Đỉnh \(range.title)" }
 }
 
 // MARK: - CPU
@@ -72,7 +83,7 @@ private struct CPUDetail: View {
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.cpu }, color: color),
                            SparkSeries(values: ctx.values { $0.cpuSystem }, color: Color(nsColor: Palette.cpuSystem))],
-                  maxValue: 1, topLabel: "100%")
+                  maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago)
         if !s.cores.isEmpty {
             ThinDivider()
             SectionTitle(title: "Từng nhân", trailing: "\(s.cores.count) nhân")
@@ -102,7 +113,7 @@ private struct GPUDetail: View {
                 InfoRow(label: "Số nhân", value: ctx.info.gpuCores.map { "\($0)" } ?? Format.placeholder)
             }
         }
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%")
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago)
     }
 }
 
@@ -140,7 +151,7 @@ private struct MemoryDetail: View {
             Segment(label: "Cache", fraction: 0, value: Format.bytes(m.cached),
                     color: Color(nsColor: Palette.memCache)),
         ])
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%")
+        SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago)
         if ctx.showProcesses {
             ThinDivider()
             SectionTitle(title: "Dùng bộ nhớ nhiều nhất")
@@ -184,12 +195,11 @@ private struct TemperatureDetail: View {
             VStack(spacing: Theme.rowSpacing) {
                 InfoRow(label: "Nóng nhất", value: Format.celsius(t.primary), valueColor: Theme.level(lvl))
                 InfoRow(label: "Trung bình nhân", value: Format.celsius(t.cpuAverage))
-                InfoRow(label: "Đỉnh 10 phút",
-                        value: Format.celsius(ctx.history.isEmpty ? nil : HistoryStats.peak(ctx.history) { $0.temperature }))
+                InfoRow(label: ctx.peakCaption, value: Format.celsius(ctx.peak { $0.temperature }))
             }
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.temperature }, color: Theme.accent(.temperature))],
-                  maxValue: Theme.temperatureScaleMax, topLabel: "\(Int(Theme.temperatureScaleMax))°C")
+                  maxValue: Theme.temperatureScaleMax, topLabel: "\(Int(Theme.temperatureScaleMax))°C", bottomLabel: ctx.ago)
         if !t.top.isEmpty {
             ThinDivider()
             SectionTitle(title: "Cảm biến nóng nhất")
@@ -226,7 +236,8 @@ private struct NetworkDetail: View {
         SparkArea(series: [SparkSeries(values: ctx.values { $0.networkIn }, color: Theme.inbound),
                            SparkSeries(values: ctx.values { $0.networkOut }, color: Theme.outbound)],
                   mirrored: true,
-                  topLabel: "Đỉnh \(Format.compactRate(HistoryStats.peak(ctx.history) { max($0.networkIn, $0.networkOut) }))/s")
+                  topLabel: "\(ctx.peakCaption) \(Format.compactRate(ctx.peak { max($0.networkIn, $0.networkOut) } ?? 0))/s",
+                  bottomLabel: ctx.ago)
         VStack(spacing: Theme.rowSpacing) {
             InfoRow(label: "Đã tải xuống (phiên)", value: Format.bytes(s.networkTotals.inBytes), dot: Theme.inbound)
             InfoRow(label: "Đã tải lên (phiên)", value: Format.bytes(s.networkTotals.outBytes), dot: Theme.outbound)
@@ -258,7 +269,8 @@ private struct DiskDetail: View {
         SparkArea(series: [SparkSeries(values: ctx.values { $0.diskRead }, color: Theme.inbound),
                            SparkSeries(values: ctx.values { $0.diskWrite }, color: Theme.outbound)],
                   mirrored: true,
-                  topLabel: "Đỉnh \(Format.compactRate(HistoryStats.peak(ctx.history) { max($0.diskRead, $0.diskWrite) }))/s")
+                  topLabel: "\(ctx.peakCaption) \(Format.compactRate(ctx.peak { max($0.diskRead, $0.diskWrite) } ?? 0))/s",
+                  bottomLabel: ctx.ago)
     }
 }
 
@@ -303,19 +315,82 @@ private struct PowerDetail: View {
 
     var body: some View {
         let color = Theme.accent(.power)
-        let powers = ctx.history.compactMap(\.power)
-        let avg = powers.isEmpty ? nil : powers.reduce(0, +) / Double(powers.count)
+        let avg = ctx.average { $0.power }
+        let peak = ctx.peak { $0.power }
         HStack(alignment: .bottom, spacing: 12) {
             HeroStat(caption: "Công suất hiện tại", value: Format.watts(ctx.snapshot.systemPower),
                      color: color, symbol: "bolt.fill")
             Spacer()
             VStack(alignment: .trailing, spacing: Theme.rowSpacing) {
                 InfoRow(label: "Trung bình", value: Format.watts(avg))
-                InfoRow(label: "Đỉnh", value: Format.watts(powers.isEmpty ? nil : powers.max()))
+                InfoRow(label: "Đỉnh", value: Format.watts(peak))
             }
             .frame(width: 150)
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.power }, color: color)],
-                  topLabel: Format.watts(powers.max().map { $0 * 1.15 }))
+                  topLabel: Format.watts(peak.map { $0 * 1.15 }), bottomLabel: ctx.ago)
+    }
+}
+
+// MARK: - Pin Bluetooth
+
+private struct BatteryDetail: View {
+    let ctx: DetailContext
+
+    var body: some View {
+        let devices = ctx.snapshot.bluetooth
+        if devices.isEmpty {
+            HStack(spacing: 10) {
+                Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 20)).foregroundStyle(.secondary)
+                Text("Chưa thấy thiết bị Bluetooth nào báo pin. Chuột, bàn phím, AirPods đang kết nối sẽ hiện ở đây.")
+                    .font(Theme.labelFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            VStack(spacing: 12) {
+                ForEach(devices) { d in BatteryDeviceRow(device: d, threshold: ctx.batteryThreshold) }
+            }
+            Text("Báo khi pin còn dưới \(ctx.batteryThreshold)%.").font(Theme.captionFont).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct BatteryDeviceRow: View {
+    let device: BluetoothDevice
+    let threshold: Int
+
+    var body: some View {
+        let level = MenuBarContentBuilder.batteryLevel(device.lowest, threshold: threshold)
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: device.kind.symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Theme.accent(.battery))
+                .frame(width: 32, height: 32)
+                .background(Theme.accent(.battery).opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(device.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Spacer()
+                    Text(device.lowest.map { "\($0)%" } ?? Format.placeholder)
+                        .font(Theme.valueFont).foregroundStyle(level == .normal ? Color.primary : Theme.level(level))
+                }
+                if device.levels.count == 1, let l = device.levels.first {
+                    LevelBar(fraction: Double(l.percent) / 100, color: batteryColor(l.percent))
+                } else {
+                    HStack(spacing: 10) {
+                        ForEach(device.levels, id: \.label) { l in
+                            VStack(alignment: .leading, spacing: 2) {
+                                LevelBar(fraction: Double(l.percent) / 100, color: batteryColor(l.percent))
+                                Text("\(l.label ?? "Pin") \(l.percent)%").font(.system(size: 9.5)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func batteryColor(_ p: Int) -> Color {
+        let lvl = MenuBarContentBuilder.batteryLevel(p, threshold: threshold)
+        return lvl == .normal ? Theme.level(.normal) : Theme.level(lvl)
     }
 }

@@ -20,6 +20,13 @@ public enum MonitorDefaults {
     /// Phải vượt ngưỡng liên tiếp bao nhiêu lần mới báo (lọc gai nhọn tức thời).
     public static let alertConsecutiveSamples = 3
 
+    // Pin Bluetooth
+    public static let lowBatteryPercent = 20
+
+    // Cập nhật
+    public static let updateCheckInterval: TimeInterval = 6 * 3_600
+    public static let firstUpdateCheckDelay: TimeInterval = 20
+
     // Phân mức màu
     public static let warningFraction: Double = 0.7
     public static let criticalFraction: Double = 0.9

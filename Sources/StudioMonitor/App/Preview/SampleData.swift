@@ -48,7 +48,8 @@ enum SampleData {
             systemPower: max(8, wave(i, 18, 48, 22)),
             cpuLoad: CPULoad(user: cpu * 0.7, system: cpu * 0.3),
             networkTotals: totals,
-            networkInterface: NetworkInterface(name: "en0", ipv4: "192.168.1.24"))
+            networkInterface: NetworkInterface(name: "en0", ipv4: "192.168.1.24"),
+            bluetooth: bluetooth)
     }
 
     static let processes: [ProcessUsage] = [
@@ -60,6 +61,35 @@ enum SampleData {
         ProcessUsage(pid: 505, name: "kernel_task", cpuPercent: 6.2, memoryBytes: 2_100_000_000),
         ProcessUsage(pid: 506, name: "Parallels Desktop", cpuPercent: 3.3, memoryBytes: 8_200_000_000),
     ]
+
+    static let bluetooth: [BluetoothDevice] = [
+        BluetoothDevice(name: "Magic Mouse", kind: .mouse, levels: [BatteryLevel(label: nil, percent: 14)]),
+        BluetoothDevice(name: "AirPods Pro của Nhật", kind: .headphones, levels: [
+            BatteryLevel(label: "Trái", percent: 82), BatteryLevel(label: "Phải", percent: 79),
+            BatteryLevel(label: "Hộp sạc", percent: 46)]),
+        BluetoothDevice(name: "Magic Keyboard", kind: .keyboard, levels: [BatteryLevel(label: nil, percent: 63)]),
+    ]
+
+    /// Một tuần bucket theo phút, có hai khoảng trống (máy ngủ) để thấy biểu đồ ngắt đoạn.
+    static var buckets: [HistoryBucket] {
+        let end = latest.timestamp.timeIntervalSince1970
+        let count = Int(HistoryRetention.keep / HistoryRetention.bucketWidth)
+        return (0..<count).compactMap { k -> HistoryBucket? in
+            let t = end - Double(count - k) * HistoryRetention.bucketWidth
+            let hourOfDay = Int(t / 3_600) % 24
+            if (1...6).contains(hourOfDay) && (k / 1_440) % 3 == 0 { return nil }  // ngủ đêm
+            let day = sin(Double(k) / 1_440 * 2 * .pi)
+            let cpu = min(0.95, max(0.02, 0.25 + 0.15 * day + 0.08 * sin(Double(k) / 37)))
+            return HistoryBucket(time: t, cpu: cpu, cpuSystem: cpu * 0.3, memory: 0.6 + 0.08 * day,
+                                 networkIn: max(0, 900_000 + 800_000 * sin(Double(k) / 53)),
+                                 networkOut: max(0, 200_000 + 180_000 * sin(Double(k) / 71)),
+                                 diskRead: max(0, 20_000_000 + 18_000_000 * sin(Double(k) / 29)),
+                                 diskWrite: max(0, 9_000_000 + 8_000_000 * sin(Double(k) / 41)),
+                                 gpu: min(1, max(0, 0.3 + 0.25 * sin(Double(k) / 90))),
+                                 temperature: 50 + 9 * day + 3 * sin(Double(k) / 23),
+                                 power: max(8, 40 + 20 * day + 8 * sin(Double(k) / 31)))
+        }
+    }
 
     static var history: [HistoryPoint] {
         (0..<historyCount).map { HistoryPoint(snapshot(at: $0)) }

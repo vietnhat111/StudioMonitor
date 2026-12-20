@@ -14,6 +14,7 @@ enum Palette {
         case .disk: return .systemIndigo
         case .fan: return .systemTeal
         case .power: return .systemYellow
+        case .battery: return .systemMint
         }
     }
 

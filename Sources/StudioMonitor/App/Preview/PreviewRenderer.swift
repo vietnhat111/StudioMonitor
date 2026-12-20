@@ -19,7 +19,31 @@ enum PreviewRenderer {
     }
 
     private static func renderAll(to dir: URL) {
-        let model = AppModel(preview: SampleData.latest, history: SampleData.history, systemInfo: SampleData.info)
+        let buckets = SampleData.buckets
+        let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
+                             systemInfo: SampleData.info)
+        let dayModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
+                                systemInfo: SampleData.info,
+                                settings: AppSettings(historyRange: HistoryRange.day.rawValue))
+        let weekModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
+                                 systemInfo: SampleData.info,
+                                 settings: AppSettings(menuBarItems: ["cpu", "gpu", "memory", "temperature", "network",
+                                                                      "battery", "power"],
+                                                       menuBarModes: ["gpu": "graph", "power": "value"],
+                                                       historyRange: HistoryRange.week.rawValue))
+        for (name, m) in [("day", dayModel), ("week", weekModel)] {
+            for kind in [MenuBarItemKind.cpu, .network, .temperature] {
+                render(ItemPopoverView(kind: kind, actions: .none).environmentObject(m).background(Look.light.popoverBackground),
+                       appearance: .light, to: dir.appendingPathComponent("range-\(name)-\(kind.rawValue).png"))
+            }
+        }
+        renderMenuBar(model: weekModel, appearance: .light, to: dir.appendingPathComponent("menubar-custom-light.png"))
+        for tab in SettingsTab.allCases {
+            render(SettingsView(tab: tab, onClose: {}).environmentObject(weekModel).background(Look.light.popoverBackground),
+                   appearance: .light, to: dir.appendingPathComponent("settings-\(tab.rawValue).png"))
+        }
+        render(WhatsNewView(version: "1.3.0", notes: Self.sampleNotes, onClose: {}).background(Look.light.popoverBackground),
+               appearance: .light, to: dir.appendingPathComponent("whatsnew.png"))
         for appearance in [Look.light, Look.dark] {
             for kind in MenuBarItemKind.allCases {
                 let view = ItemPopoverView(kind: kind, actions: .none)
@@ -57,15 +81,27 @@ enum PreviewRenderer {
         }
     }
 
+    /// Ghi chú mẫu: lấy đúng phần 1.3.0 trong CHANGELOG nếu có (đường dẫn qua biến môi trường), không thì đoạn mẫu.
+    private static var sampleNotes: String {
+        if let path = ProcessInfo.processInfo.environment["STUDIO_CHANGELOG"],
+           let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+            let section = ReleaseNotes.section(of: version, in: text)
+            if !section.isEmpty { return section }
+        }
+        return "### Mới\n- Lịch sử 1 giờ / 1 ngày / 1 tuần\n  - lưu 7 ngày\n- Pin Bluetooth"
+    }
+
     /// Ghép các ô thanh menu (có màu + đơn sắc) thành một dải để xem.
     private static func renderMenuBar(model: AppModel, appearance: Look, to url: URL) {
         let rowHeight: CGFloat = 26
         let gap: CGFloat = 10
         var rows: [[NSImage]] = []
         for colored in [true, false] {
-            rows.append(MenuBarItemKind.allCases.map {
+            rows.append(model.settings.menuBarOrderForEditing.map {
                 MenuBarImageRenderer.image(for: MenuBarContentBuilder.content(
-                    for: $0, snapshot: model.snapshot, history: model.history, showGraph: true), colored: colored)
+                    for: $0, snapshot: model.snapshot, history: model.history, mode: model.settings.mode(for: $0)),
+                    colored: colored)
             })
         }
         let width = (rows.map { $0.reduce(0) { $0 + $1.size.width + gap } }.max() ?? 0) + gap

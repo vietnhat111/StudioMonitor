@@ -17,6 +17,7 @@ final class SamplingService {
     private let thermal = ThermalSampler()
     private let processes = ProcessSampler()
     private let smc = SMCSampler()
+    private let bluetooth = BluetoothSampler()
     private var includeProcesses = false
     // ---------------------------
 
@@ -83,7 +84,8 @@ final class SamplingService {
             systemPower: smcResult.power,
             cpuLoad: cpuResult.load,
             networkTotals: net.totals,
-            networkInterface: net.interface)
+            networkInterface: net.interface,
+            bluetooth: bluetooth.sample(time: time))
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }
 }

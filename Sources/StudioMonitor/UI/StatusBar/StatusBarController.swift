@@ -53,7 +53,8 @@ final class StatusBarController {
         let s = model.settings
         for (kind, controller) in items {
             controller.update(MenuBarContentBuilder.content(
-                for: kind, snapshot: model.snapshot, history: model.history, showGraph: s.menuBarGraphs),
+                for: kind, snapshot: model.snapshot, history: model.history, mode: s.mode(for: kind),
+                batteryThreshold: s.lowBatteryPercent),
                 colored: s.menuBarColored, force: force)
         }
     }
