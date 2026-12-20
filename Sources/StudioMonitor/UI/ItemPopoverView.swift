@@ -12,10 +12,24 @@ struct AppActions {
 }
 
 /// Bảng chi tiết hiện ra khi bấm vào một ô trên thanh menu.
+/// Một ô → một chỉ số; ô gộp → thanh thẻ phía trên để chuyển giữa các chỉ số.
 struct ItemPopoverView: View {
-    let kind: MenuBarItemKind
+    let kinds: [MenuBarItemKind]
     let actions: AppActions
     @EnvironmentObject private var model: AppModel
+    @State private var selected: MenuBarItemKind?
+
+    init(kinds: [MenuBarItemKind], actions: AppActions, selected: MenuBarItemKind? = nil) {
+        self.kinds = kinds.isEmpty ? [.cpu] : kinds
+        self.actions = actions
+        _selected = State(initialValue: selected)
+    }
+
+    init(kind: MenuBarItemKind, actions: AppActions) {
+        self.init(kinds: [kind], actions: actions)
+    }
+
+    private var kind: MenuBarItemKind { selected.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds[0] }
 
     /// Ô nào hiện danh sách tiến trình trong popover.
     static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { kind == .cpu || kind == .memory }
@@ -24,6 +38,10 @@ struct ItemPopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if kinds.count > 1 {
+                tabs
+                ThinDivider()
+            }
             header
             ThinDivider()
             MetricDetailView(kind: kind, showProcesses: Self.showsProcesses(kind))
@@ -32,6 +50,29 @@ struct ItemPopoverView: View {
             footer
         }
         .frame(width: Theme.popoverWidth)
+    }
+
+    /// Thanh thẻ của ô gộp: mỗi chỉ số một biểu tượng kèm số hiện tại.
+    private var tabs: some View {
+        HStack(spacing: 4) {
+            ForEach(kinds) { k in
+                Button { selected = k } label: {
+                    VStack(spacing: 3) {
+                        IconTile(kind: k, size: 22)
+                        Text(PopoverTabText.value(k, model.snapshot)).font(.system(size: 9.5, weight: .semibold))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
+                    .background(k == kind ? Theme.accent(k).opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(k.title)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     private var header: some View {
@@ -109,6 +150,24 @@ struct UpdateBadge: View {
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
         default:
             EmptyView()
+        }
+    }
+}
+
+/// Số ngắn dưới biểu tượng thẻ — một chỗ.
+enum PopoverTabText {
+    static func value(_ kind: MenuBarItemKind, _ s: MetricsSnapshot?) -> String {
+        guard let s else { return Format.placeholder }
+        switch kind {
+        case .cpu: return Format.percentRounded(s.cpuTotal)
+        case .gpu: return s.gpu.map { Format.percentRounded($0.device) } ?? Format.placeholder
+        case .memory: return Format.percentRounded(s.memory.fraction)
+        case .temperature: return Format.celsius(s.temperatures.primary)
+        case .network: return Format.compactRate(s.network.inPerSecond)
+        case .disk: return s.diskSpace.map { Format.percentRounded($0.usedFraction) } ?? Format.placeholder
+        case .fan: return s.fans.map(\.rpm).max().map { String(format: "%.0f", $0) } ?? Format.placeholder
+        case .power: return Format.watts(s.systemPower)
+        case .battery: return s.bluetooth.compactMap(\.lowest).min().map { "\($0)%" } ?? Format.placeholder
         }
     }
 }

@@ -39,6 +39,36 @@ enum PreviewRenderer {
             }
         }
         renderMenuBar(model: weekModel, appearance: .light, to: dir.appendingPathComponent("menubar-custom-light.png"))
+        let stackedModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
+                                    systemInfo: SampleData.info,
+                                    settings: AppSettings(menuBarItems: ["cpu", "memory", "temperature", "power", "battery", "network"],
+                                                          menuBarModes: ["cpu": "stacked", "memory": "stacked",
+                                                                         "temperature": "stacked", "power": "stacked",
+                                                                         "battery": "stacked"]))
+        renderMenuBar(model: stackedModel, appearance: .light, to: dir.appendingPathComponent("menubar-stacked-light.png"))
+        renderMenuBar(model: stackedModel, appearance: .dark, to: dir.appendingPathComponent("menubar-stacked-dark.png"))
+        for appearance in [Look.light, Look.dark] {
+            render(ItemPopoverView(kinds: [.cpu, .memory, .temperature, .network, .battery], actions: .none,
+                                   selected: .temperature)
+                    .environmentObject(model).background(appearance.popoverBackground),
+                   appearance: appearance, to: dir.appendingPathComponent("popover-combined-\(appearance.name).png"))
+            let variants: [(String, WidgetLayout)] = [
+                ("temp", WidgetLayout(metrics: [.temperature, .power, .network], chart: .temperature, showBattery: false)),
+                ("power", WidgetLayout(metrics: [.power, .cpu, .temperature], chart: .power, showBattery: true)),
+            ]
+            for (name, layout) in variants {
+                for (family, w, h) in Self.widgetSizes {
+                    render(widgetFrame(StudioWidgetView(payload: .sample, family: family, now: Date(), layout: layout), w, h),
+                           appearance: appearance,
+                           to: dir.appendingPathComponent("widget-\(name)-\(family.previewName)-\(appearance.name).png"))
+                }
+            }
+            for (family, w, h) in Self.widgetSizes {
+                render(widgetFrame(BatteryWidgetView(payload: .sample, family: family, now: Date()), w, h),
+                       appearance: appearance,
+                       to: dir.appendingPathComponent("widget-battery-\(family.previewName)-\(appearance.name).png"))
+            }
+        }
         for tab in SettingsTab.allCases {
             render(SettingsView(tab: tab, onClose: {}).environmentObject(weekModel).background(Look.light.popoverBackground),
                    appearance: .light, to: dir.appendingPathComponent("settings-\(tab.rawValue).png"))
@@ -49,9 +79,7 @@ enum PreviewRenderer {
         render(WhatsNewView(version: "1.3.0", notes: Self.sampleNotes, onClose: {}).background(Look.light.popoverBackground),
                appearance: .light, to: dir.appendingPathComponent("whatsnew.png"))
         for appearance in [Look.light, Look.dark] {
-            let sizes: [(WidgetFamily, CGFloat, CGFloat)] = [(.systemSmall, 170, 170), (.systemMedium, 364, 170),
-                                                             (.systemLarge, 364, 382)]
-            for (family, w, h) in sizes {
+            for (family, w, h) in Self.widgetSizes {
                 let view = StudioWidgetView(payload: .sample, family: family, now: Date())
                     .padding(16)
                     .frame(width: w, height: h)
@@ -77,6 +105,18 @@ enum PreviewRenderer {
             render(dash, appearance: appearance, to: dir.appendingPathComponent("dashboard-\(appearance.name).png"))
             renderMenuBar(model: model, appearance: appearance, to: dir.appendingPathComponent("menubar-\(appearance.name).png"))
         }
+    }
+
+    private static let widgetSizes: [(WidgetFamily, CGFloat, CGFloat)] = [
+        (.systemSmall, 170, 170), (.systemMedium, 364, 170), (.systemLarge, 364, 382),
+    ]
+
+    private static func widgetFrame<V: View>(_ view: V, _ w: CGFloat, _ h: CGFloat) -> some View {
+        view.padding(16)
+            .frame(width: w, height: h)
+            .background(WidgetBackground())
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(12)
     }
 
     private struct Look {
@@ -124,6 +164,11 @@ enum PreviewRenderer {
                     colored: colored)
             })
         }
+        // Hàng thứ 3: chế độ gộp một ô.
+        rows.append([MenuBarImageRenderer.combined(model.settings.menuBarKinds.map {
+            MenuBarContentBuilder.content(for: $0, snapshot: model.snapshot, history: model.history,
+                                          mode: model.settings.mode(for: $0))
+        }, colored: true)])
         let width = (rows.map { $0.reduce(0) { $0 + $1.size.width + gap } }.max() ?? 0) + gap
         let height = rowHeight * CGFloat(rows.count)
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width * scale),

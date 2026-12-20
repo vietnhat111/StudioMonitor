@@ -44,11 +44,26 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Nhãn in hoa nhỏ dùng cho kiểu "Nhãn chồng".
+    public var stackLabel: String {
+        switch self {
+        case .cpu: return "CPU"
+        case .gpu: return "GPU"
+        case .memory: return "RAM"
+        case .temperature: return "NHIỆT"
+        case .network: return "MẠNG"
+        case .disk: return "ĐĨA"
+        case .fan: return "QUẠT"
+        case .power: return "ĐIỆN"
+        case .battery: return "PIN"
+        }
+    }
+
     /// Các kiểu hiển thị ô này hỗ trợ.
     public var supportedModes: [MenuBarDisplayMode] {
         switch self {
-        case .cpu, .gpu, .memory: return [.full, .graphValue, .value, .graph]
-        case .temperature, .fan, .power, .battery: return [.full, .value, .graph]
+        case .cpu, .gpu, .memory: return [.full, .graphValue, .stacked, .value, .graph]
+        case .temperature, .fan, .power, .battery: return [.full, .stacked, .value, .graph]
         case .network, .disk: return [.full, .value]
         }
     }
@@ -68,6 +83,7 @@ public enum MenuBarDisplayMode: String, CaseIterable, Identifiable, Sendable {
     case graphValue  // hình + số (không nhãn)
     case value       // chỉ số
     case graph       // chỉ hình
+    case stacked     // nhãn nhỏ chồng trên số (như iStat Menus 7)
 
     public var id: String { rawValue }
 
@@ -77,6 +93,7 @@ public enum MenuBarDisplayMode: String, CaseIterable, Identifiable, Sendable {
         case .graphValue: return "Hình + số"
         case .value: return "Chỉ số"
         case .graph: return "Chỉ hình"
+        case .stacked: return "Nhãn chồng"
         }
     }
 }
@@ -96,10 +113,13 @@ public struct MenuBarContent: Equatable, Sendable {
     public let lines: [String]
     public let visual: MenuBarVisual
     public let level: UsageLevel
+    /// true: `label` vẽ thành dòng nhỏ phía trên số.
+    public let stacked: Bool
 
     public init(kind: MenuBarItemKind, label: String?, lines: [String], visual: MenuBarVisual,
-                level: UsageLevel = .normal) {
+                level: UsageLevel = .normal, stacked: Bool = false) {
         self.kind = kind; self.label = label; self.lines = lines; self.visual = visual; self.level = level
+        self.stacked = stacked
     }
 }
 
@@ -154,6 +174,9 @@ public enum MenuBarContentBuilder {
         case .graph:
             if c.visual == .none { return c }
             return MenuBarContent(kind: kind, label: nil, lines: [], visual: c.visual, level: c.level)
+        case .stacked:
+            return MenuBarContent(kind: kind, label: kind.stackLabel, lines: Array(c.lines.prefix(1)), visual: .none,
+                                  level: c.level, stacked: true)
         }
     }
 

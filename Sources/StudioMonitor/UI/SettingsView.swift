@@ -88,6 +88,8 @@ private struct MenuBarSettings: View {
             .listStyle(.inset(alternatesRowBackgrounds: true))
             .frame(minHeight: 330)
             Toggle("Hiển thị có màu (tắt để dùng kiểu đơn sắc của hệ thống)", isOn: $settings.menuBarColored)
+            Toggle("Gộp tất cả vào một ô (tiết kiệm chỗ trên thanh menu, bấm vào có thẻ chuyển)",
+                   isOn: $settings.menuBarCombined)
         }
         .padding(16)
     }
@@ -141,6 +143,7 @@ private struct AlertSettings: View {
                     slider("CPU", $settings.thresholds.cpuPercent, 50...100, "%")
                     slider("Bộ nhớ", $settings.thresholds.memoryPercent, 50...100, "%")
                     slider("Nhiệt độ chip", $settings.thresholds.temperatureCelsius, 60...110, "°C")
+                    slider("Ổ đĩa còn trống dưới", $settings.thresholds.diskFreePercent, 5...30, "%")
                 }
                 .disabled(!settings.alertsEnabled)
                 Text("Chỉ báo khi vượt ngưỡng \(MonitorDefaults.alertConsecutiveSamples) lần liên tiếp, mỗi loại tối đa 1 lần / \(Int(MonitorDefaults.alertCooldown / 60)) phút.")

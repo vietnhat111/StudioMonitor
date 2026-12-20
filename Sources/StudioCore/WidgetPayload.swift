@@ -8,7 +8,7 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
     /// Sau chừng này thời gian không được app cập nhật thì widget báo "app chưa chạy".
     public static let staleAfter: TimeInterval = 15 * 60
     public static let historySlots = 60
-    public static let maxBatteries = 4
+    public static let maxBatteries = 6
 
     public struct Battery: Codable, Equatable, Sendable, Identifiable {
         public var id: String { name }
@@ -35,18 +35,24 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
     public var cpuHistory: [Double?]
     public var memoryHistory: [Double?]
     public var temperatureHistory: [Double?]
+    /// Từ 1.5.
+    public var gpuHistory: [Double?] = []
+    public var powerHistory: [Double?] = []
+    public var networkHistory: [Double?] = []
     public var batteries: [Battery]
 
     public init(updated: Date, computerName: String, chip: String, cpu: Double, memory: Double,
                 memoryUsed: UInt64, memoryTotal: UInt64, gpu: Double?, temperature: Double?, power: Double?,
                 networkIn: Double, networkOut: Double, cpuHistory: [Double?], memoryHistory: [Double?],
-                temperatureHistory: [Double?], batteries: [Battery]) {
+                temperatureHistory: [Double?], batteries: [Battery],
+                gpuHistory: [Double?] = [], powerHistory: [Double?] = [], networkHistory: [Double?] = []) {
         self.updated = updated; self.computerName = computerName; self.chip = chip
         self.cpu = cpu; self.memory = memory; self.memoryUsed = memoryUsed; self.memoryTotal = memoryTotal
         self.gpu = gpu; self.temperature = temperature; self.power = power
         self.networkIn = networkIn; self.networkOut = networkOut
         self.cpuHistory = cpuHistory; self.memoryHistory = memoryHistory
         self.temperatureHistory = temperatureHistory; self.batteries = batteries
+        self.gpuHistory = gpuHistory; self.powerHistory = powerHistory; self.networkHistory = networkHistory
     }
 
     /// Dựng từ số liệu hiện tại + lịch sử theo phút (giờ gần nhất).
@@ -62,7 +68,9 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
             networkIn: s.network.inPerSecond, networkOut: s.network.outPerSecond,
             cpuHistory: slots.map { $0?.cpu }, memoryHistory: slots.map { $0?.memory },
             temperatureHistory: slots.map { $0?.temperature },
-            batteries: Array(batteries.sorted { $0.percent < $1.percent }.prefix(maxBatteries)))
+            batteries: Array(batteries.sorted { $0.percent < $1.percent }.prefix(maxBatteries)),
+            gpuHistory: slots.map { $0?.gpu }, powerHistory: slots.map { $0?.power },
+            networkHistory: slots.map { $0?.networkIn })
     }
 
     public func isStale(now: Date) -> Bool { now.timeIntervalSince(updated) > Self.staleAfter }
@@ -74,6 +82,7 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case updated, computerName, chip, cpu, memory, memoryUsed, memoryTotal, gpu, temperature, power
         case networkIn, networkOut, cpuHistory, memoryHistory, temperatureHistory, batteries
+        case gpuHistory, powerHistory, networkHistory
     }
 
     public init(from decoder: Decoder) throws {
@@ -91,7 +100,10 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
                   cpuHistory: v([Double?].self, .cpuHistory) ?? [],
                   memoryHistory: v([Double?].self, .memoryHistory) ?? [],
                   temperatureHistory: v([Double?].self, .temperatureHistory) ?? [],
-                  batteries: v([Battery].self, .batteries) ?? [])
+                  batteries: v([Battery].self, .batteries) ?? [],
+                  gpuHistory: v([Double?].self, .gpuHistory) ?? [],
+                  powerHistory: v([Double?].self, .powerHistory) ?? [],
+                  networkHistory: v([Double?].self, .networkHistory) ?? [])
     }
 
     public static let encoder: JSONEncoder = {

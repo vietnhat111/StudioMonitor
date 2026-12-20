@@ -18,22 +18,25 @@ public enum UsageLevel: Sendable {
 }
 
 public enum AlertKind: String, CaseIterable, Sendable {
-    case cpu, memory, temperature
+    case cpu, memory, temperature, disk
 }
 
 public struct AlertThresholds: Codable, Equatable, Sendable {
     public var cpuPercent: Double
     public var memoryPercent: Double
     public var temperatureCelsius: Double
+    /// Báo khi ổ khởi động chỉ còn trống dưới mức này (%). Từ 1.5.
+    public var diskFreePercent: Double
 
     public init(cpuPercent: Double = MonitorDefaults.cpuAlertPercent,
                 memoryPercent: Double = MonitorDefaults.memoryAlertPercent,
-                temperatureCelsius: Double = MonitorDefaults.temperatureAlertCelsius) {
+                temperatureCelsius: Double = MonitorDefaults.temperatureAlertCelsius,
+                diskFreePercent: Double = MonitorDefaults.diskFreeAlertPercent) {
         self.cpuPercent = cpuPercent; self.memoryPercent = memoryPercent
-        self.temperatureCelsius = temperatureCelsius
+        self.temperatureCelsius = temperatureCelsius; self.diskFreePercent = diskFreePercent
     }
 
-    enum CodingKeys: String, CodingKey { case cpuPercent, memoryPercent, temperatureCelsius }
+    enum CodingKeys: String, CodingKey { case cpuPercent, memoryPercent, temperatureCelsius, diskFreePercent }
 
     /// Thiếu khoá nào thì lấy mặc định khoá đó (giữ các ngưỡng anh đã chỉnh).
     public init(from decoder: Decoder) throws {
@@ -43,7 +46,8 @@ public struct AlertThresholds: Codable, Equatable, Sendable {
             cpuPercent: (try? c.decodeIfPresent(Double.self, forKey: .cpuPercent)) ?? d.cpuPercent,
             memoryPercent: (try? c.decodeIfPresent(Double.self, forKey: .memoryPercent)) ?? d.memoryPercent,
             temperatureCelsius: (try? c.decodeIfPresent(Double.self, forKey: .temperatureCelsius))
-                ?? d.temperatureCelsius
+                ?? d.temperatureCelsius,
+            diskFreePercent: (try? c.decodeIfPresent(Double.self, forKey: .diskFreePercent)) ?? d.diskFreePercent
         )
     }
 }
@@ -52,8 +56,11 @@ public struct AlertInputs: Sendable {
     public let cpuFraction: Double
     public let memoryFraction: Double
     public let temperature: Double?
-    public init(cpuFraction: Double, memoryFraction: Double, temperature: Double?) {
+    /// Phần trống của ổ khởi động 0…1; nil = không biết.
+    public let diskFreeFraction: Double?
+    public init(cpuFraction: Double, memoryFraction: Double, temperature: Double?, diskFreeFraction: Double? = nil) {
         self.cpuFraction = cpuFraction; self.memoryFraction = memoryFraction; self.temperature = temperature
+        self.diskFreeFraction = diskFreeFraction
     }
 }
 
@@ -77,6 +84,9 @@ public struct AlertEvaluator: Sendable {
         case .temperature:
             guard let temp = input.temperature else { return false }
             return temp >= t.temperatureCelsius
+        case .disk:
+            guard let free = input.diskFreeFraction else { return false }
+            return free * 100 <= t.diskFreePercent
         }
     }
 
@@ -87,11 +97,16 @@ public struct AlertEvaluator: Sendable {
             let count = (streak[kind] ?? 0) + 1
             streak[kind] = count
             guard count >= requiredConsecutive else { continue }
-            if let last = lastFired[kind], now.timeIntervalSince(last) < cooldown { continue }
+            if let last = lastFired[kind], now.timeIntervalSince(last) < cooldown(for: kind) { continue }
             lastFired[kind] = now
             fired.append(kind)
         }
         return fired
+    }
+
+    /// Ổ đầy không đổi nhanh → nhắc thưa hơn.
+    public func cooldown(for kind: AlertKind) -> TimeInterval {
+        kind == .disk ? max(cooldown, MonitorDefaults.diskAlertCooldown) : cooldown
     }
 
     public mutating func reset() {

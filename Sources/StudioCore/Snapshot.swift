@@ -63,7 +63,8 @@ public struct MetricsSnapshot: Equatable, Sendable {
     }
 
     public var alertInputs: AlertInputs {
-        AlertInputs(cpuFraction: cpuTotal, memoryFraction: memory.fraction, temperature: temperatures.primary)
+        AlertInputs(cpuFraction: cpuTotal, memoryFraction: memory.fraction, temperature: temperatures.primary,
+                    diskFreeFraction: diskSpace.map { 1 - $0.usedFraction })
     }
 }
 

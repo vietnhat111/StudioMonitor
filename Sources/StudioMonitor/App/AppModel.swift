@@ -19,6 +19,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var updateState: UpdateState = .idle
     /// Ghi chú của bản vừa được cập nhật (hiện cửa sổ "Có gì mới" một lần).
     @Published var whatsNew: WhatsNew?
+    @Published private(set) var insights: [Insight] = []
+    @Published private(set) var internet: InternetStatus = .unknown
+    @Published private(set) var publicIP: PublicIPState = .hidden
     @Published var settings: AppSettings {
         didSet { applySettings(old: oldValue) }
     }
@@ -38,6 +41,7 @@ final class AppModel: ObservableObject {
     private let updater: UpdateService?
     private let notifier = NotificationService()
     private let widget: WidgetBridge?
+    private let connectivity: ConnectivityService?
     private var widgetPublished = false
     /// Những nơi đang hiển thị danh sách tiến trình (dashboard, popover CPU/RAM).
     private var processViewers = Set<String>()
@@ -54,6 +58,8 @@ final class AppModel: ObservableObject {
         self.historyStore = historyStore
         self.updater = updater
         self.widget = WidgetBridge()
+        let connectivity = ConnectivityService()
+        self.connectivity = connectivity
         settings = store.load()
         systemInfo = SystemInfoReader.read()
 
@@ -63,7 +69,10 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.storedBuckets = buckets + self.storedBuckets
             self.refreshChart()
+            self.refreshInsights()
         }
+        connectivity.onStatus = { [weak self] in self?.internet = $0 }
+        connectivity.start()
         updater.onStateChange = { [weak self] in self?.updateState = $0 }
         scheduleUpdates()
         if settings.alertsEnabled || settings.lowBatteryAlerts { notifier.requestAuthorizationIfNeeded() }
@@ -78,15 +87,39 @@ final class AppModel: ObservableObject {
         historyStore = nil
         updater = nil
         widget = nil
+        connectivity = nil
         self.settings = settings
         self.systemInfo = systemInfo
         self.snapshot = snapshot
         self.history = history
         self.storedBuckets = buckets
         refreshChart(now: snapshot.timestamp.timeIntervalSince1970)
+        insights = InsightEngine.insights(buckets, now: snapshot.timestamp)
+        internet = .online("Ethernet")
+        publicIP = .value("113.161.24.87")
     }
 
-    deinit { service?.stop() }
+    deinit {
+        service?.stop()
+        connectivity?.stop()
+    }
+
+    // MARK: Mạng
+
+    func fetchPublicIP() {
+        guard let connectivity, publicIP != .loading else { return }
+        publicIP = .loading
+        connectivity.fetchPublicIP { [weak self] in self?.publicIP = $0 }
+    }
+
+    // MARK: Xuất dữ liệu
+
+    /// Toàn bộ lịch sử theo phút (7 ngày) dạng CSV.
+    func historyCSV() -> String {
+        var all = storedBuckets
+        if let partial = aggregator.partial { all.append(partial) }
+        return HistoryCSV.make(all)
+    }
 
     // MARK: Tiến trình
 
@@ -150,6 +183,7 @@ final class AppModel: ObservableObject {
         }
         if settings.range.usesLiveSamples || minuteDone != nil { refreshChart() }
         if minuteDone != nil || !widgetPublished { publishWidget(s) }
+        if minuteDone != nil { refreshInsights() }
         didUpdate.send()
 
         if settings.alertsEnabled {
@@ -171,6 +205,10 @@ final class AppModel: ObservableObject {
         if let partial = aggregator.partial { all.append(partial) }
         let lastHour = HistoryDownsampler.slots(all, range: .hour, now: s.timestamp.timeIntervalSince1970)
         widget.publish(WidgetPayload.make(snapshot: s, lastHour: lastHour, info: systemInfo))
+    }
+
+    private func refreshInsights() {
+        insights = InsightEngine.insights(storedBuckets, now: Date())
     }
 
     private func refreshChart(now: TimeInterval = Date().timeIntervalSince1970) {

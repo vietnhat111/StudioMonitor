@@ -47,6 +47,7 @@ enum AlertText {
         case .cpu: return "CPU đang tải cao"
         case .memory: return "RAM sắp đầy"
         case .temperature: return "Máy đang nóng"
+        case .disk: return "Ổ đĩa sắp đầy"
         }
     }
 
@@ -55,6 +56,8 @@ enum AlertText {
         case .cpu: return "Tải CPU: \(Format.percent(s.cpuTotal))"
         case .memory: return "Đã dùng \(Format.bytes(s.memory.used)) / \(Format.bytes(s.memory.total))"
         case .temperature: return "Nhiệt độ chip: \(Format.celsius(s.temperatures.primary))"
+        case .disk:
+            return "Chỉ còn trống \(s.diskSpace.map { Format.bytes($0.free) } ?? Format.placeholder). Hãy dọn bớt để máy chạy ổn định."
         }
     }
 }

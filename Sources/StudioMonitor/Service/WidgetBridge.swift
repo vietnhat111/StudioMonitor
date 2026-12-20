@@ -21,6 +21,6 @@ final class WidgetBridge {
         let now = Date()
         guard now.timeIntervalSince(lastReload) >= Self.minReloadInterval else { return }
         lastReload = now
-        queue.async { WidgetCenter.shared.reloadTimelines(ofKind: WidgetStore.kind) }
+        queue.async { WidgetCenter.shared.reloadAllTimelines() }
     }
 }

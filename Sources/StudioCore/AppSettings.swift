@@ -25,6 +25,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Tự kiểm tra và tự cài bản mới. Từ 1.3.
     public var autoCheckUpdates: Bool
     public var autoInstallUpdates: Bool
+    /// Gộp tất cả ô thành một ô trên thanh menu (như Combined của iStat). Từ 1.5.
+    public var menuBarCombined: Bool
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -39,7 +41,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 lowBatteryAlerts: Bool = true,
                 lowBatteryPercent: Int = MonitorDefaults.lowBatteryPercent,
                 autoCheckUpdates: Bool = true,
-                autoInstallUpdates: Bool = true) {
+                autoInstallUpdates: Bool = true,
+                menuBarCombined: Bool = false) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -55,6 +58,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.lowBatteryPercent = min(50, max(5, lowBatteryPercent))
         self.autoCheckUpdates = autoCheckUpdates
         self.autoInstallUpdates = autoInstallUpdates
+        self.menuBarCombined = menuBarCombined
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -120,7 +124,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
-        case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates
+        case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
     }
 
     public init(from decoder: Decoder) throws {
@@ -143,7 +147,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             lowBatteryAlerts: value(Bool.self, .lowBatteryAlerts) ?? d.lowBatteryAlerts,
             lowBatteryPercent: value(Int.self, .lowBatteryPercent) ?? d.lowBatteryPercent,
             autoCheckUpdates: value(Bool.self, .autoCheckUpdates) ?? d.autoCheckUpdates,
-            autoInstallUpdates: value(Bool.self, .autoInstallUpdates) ?? d.autoInstallUpdates
+            autoInstallUpdates: value(Bool.self, .autoInstallUpdates) ?? d.autoInstallUpdates,
+            menuBarCombined: value(Bool.self, .menuBarCombined) ?? d.menuBarCombined
         )
     }
 

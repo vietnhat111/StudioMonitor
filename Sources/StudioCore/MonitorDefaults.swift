@@ -16,6 +16,8 @@ public enum MonitorDefaults {
     public static let cpuAlertPercent: Double = 90
     public static let memoryAlertPercent: Double = 90
     public static let temperatureAlertCelsius: Double = 95
+    public static let diskFreeAlertPercent: Double = 10
+    public static let diskAlertCooldown: TimeInterval = 6 * 3_600
     public static let alertCooldown: TimeInterval = 300
     /// Phải vượt ngưỡng liên tiếp bao nhiêu lần mới báo (lọc gai nhọn tức thời).
     public static let alertConsecutiveSamples = 3

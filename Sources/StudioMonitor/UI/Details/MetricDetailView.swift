@@ -11,7 +11,9 @@ struct MetricDetailView: View {
         if let s = model.snapshot {
             let ctx = DetailContext(snapshot: s, chart: model.chart, range: model.settings.range,
                                     info: model.systemInfo, showProcesses: showProcesses,
-                                    batteryThreshold: model.settings.lowBatteryPercent)
+                                    batteryThreshold: model.settings.lowBatteryPercent,
+                                    internet: model.internet, publicIP: model.publicIP,
+                                    fetchPublicIP: { [model] in model.fetchPublicIP() })
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 switch kind {
                 case .cpu: CPUDetail(ctx: ctx)
@@ -57,6 +59,9 @@ struct DetailContext {
     let info: SystemInfo
     let showProcesses: Bool
     let batteryThreshold: Int
+    let internet: InternetStatus
+    let publicIP: PublicIPState
+    let fetchPublicIP: () -> Void
 
     func values(_ f: (HistoryBucket) -> Double?) -> [Double?] { chart.map { $0.flatMap(f) } }
     func peak(_ f: (HistoryBucket) -> Double?) -> Double? { HistoryDownsampler.peak(chart, f) }
@@ -225,6 +230,16 @@ private struct NetworkDetail: View {
 
     var body: some View {
         let s = ctx.snapshot
+        HStack(spacing: 7) {
+            Circle().fill(ctx.internet.isOnline ? Theme.level(.normal) : Theme.level(.critical))
+                .frame(width: 8, height: 8)
+            Text(ctx.internet.text).font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(ctx.internet.isOnline ? Color.primary : Theme.level(.critical))
+            Spacer()
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background((ctx.internet.isOnline ? Theme.level(.normal) : Theme.level(.critical)).opacity(0.1),
+                    in: RoundedRectangle(cornerRadius: 8))
         HStack(spacing: 12) {
             HeroStat(caption: "Tải xuống", value: Format.rate(s.network.inPerSecond),
                      color: Theme.inbound, symbol: "arrow.down")
@@ -243,7 +258,18 @@ private struct NetworkDetail: View {
             InfoRow(label: "Đã tải lên (phiên)", value: Format.bytes(s.networkTotals.outBytes), dot: Theme.outbound)
             if let i = s.networkInterface {
                 InfoRow(label: "Giao diện", value: i.name)
-                InfoRow(label: "Địa chỉ IP", value: i.ipv4 ?? Format.placeholder)
+                InfoRow(label: "IP trong mạng", value: i.ipv4 ?? Format.placeholder)
+            }
+            HStack(spacing: 6) {
+                Text("IP công cộng").font(Theme.labelFont).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if case .value(let ip) = ctx.publicIP {
+                    Text(ip).font(Theme.valueFont).textSelection(.enabled)
+                } else {
+                    Button(ctx.publicIP.text, action: ctx.fetchPublicIP)
+                        .buttonStyle(.link).font(Theme.valueFont)
+                        .disabled(ctx.publicIP == .loading)
+                }
             }
         }
     }

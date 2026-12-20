@@ -3,19 +3,20 @@ import Combine
 import StudioCore
 import SwiftUI
 
-/// Quản lý các ô trên thanh menu theo cài đặt; vẽ lại khi có số liệu mới.
+/// Quản lý các ô trên thanh menu theo cài đặt (từng ô riêng hoặc gộp một ô); vẽ lại khi có số liệu mới.
 final class StatusBarController {
     private let model: AppModel
     private let actions: AppActions
-    private var items: [MenuBarItemKind: StatusItemController] = [:]
-    private var currentKinds: [MenuBarItemKind] = []
+    /// Mỗi phần tử là một ô trên thanh menu; ô gộp chứa nhiều chỉ số.
+    private var items: [StatusItemController] = []
+    private var currentLayout: [[MenuBarItemKind]] = []
     private var cancellables = Set<AnyCancellable>()
     private var appearanceObserver: NSKeyValueObservation?
 
     init(model: AppModel, actions: AppActions) {
         self.model = model
         self.actions = actions
-        reconcile(model.settings.menuBarKinds)
+        reconcile()
 
         model.didUpdate
             .sink { [weak self] in self?.refresh() }
@@ -25,9 +26,8 @@ final class StatusBarController {
         model.$settings
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self else { return }
-                self.reconcile(self.model.settings.menuBarKinds)
-                self.refresh()
+                self?.reconcile()
+                self?.refresh()
             }
             .store(in: &cancellables)
 
@@ -37,41 +37,46 @@ final class StatusBarController {
         }
     }
 
-    private func reconcile(_ kinds: [MenuBarItemKind]) {
-        guard kinds != currentKinds else { return }
-        currentKinds = kinds
-        items.values.forEach { $0.remove() }
-        items.removeAll()
+    /// Bố cục mong muốn: gộp → một nhóm chứa mọi ô; không gộp → mỗi ô một nhóm.
+    private var desiredLayout: [[MenuBarItemKind]] {
+        let kinds = model.settings.menuBarKinds
+        return model.settings.menuBarCombined ? [kinds] : kinds.map { [$0] }
+    }
+
+    private func reconcile() {
+        let layout = desiredLayout
+        guard layout != currentLayout else { return }
+        currentLayout = layout
+        items.forEach { $0.remove() }
         // Ô tạo sau nằm bên trái ô tạo trước → tạo theo thứ tự ngược để hiển thị đúng thứ tự.
-        for kind in kinds.reversed() {
-            items[kind] = StatusItemController(kind: kind, model: model, actions: actions)
-        }
+        items = layout.reversed().map { StatusItemController(kinds: $0, model: model, actions: actions) }
         refresh()
     }
 
     private func refresh(force: Bool = false) {
         let s = model.settings
-        for (kind, controller) in items {
-            controller.update(MenuBarContentBuilder.content(
-                for: kind, snapshot: model.snapshot, history: model.history, mode: s.mode(for: kind),
-                batteryThreshold: s.lowBatteryPercent),
-                colored: s.menuBarColored, force: force)
+        for item in items {
+            let contents = item.kinds.map {
+                MenuBarContentBuilder.content(for: $0, snapshot: model.snapshot, history: model.history,
+                                              mode: s.mode(for: $0), batteryThreshold: s.lowBatteryPercent)
+            }
+            item.update(contents, colored: s.menuBarColored, force: force)
         }
     }
 }
 
 /// Một ô trên thanh menu + popover chi tiết của nó.
 final class StatusItemController: NSObject, NSPopoverDelegate {
-    private let kind: MenuBarItemKind
+    let kinds: [MenuBarItemKind]
     private let model: AppModel
     private let item: NSStatusItem
     private let popover = NSPopover()
-    private var last: (content: MenuBarContent, colored: Bool)?
+    private var last: (contents: [MenuBarContent], colored: Bool)?
 
-    private var viewerID: String { "popover.\(kind.rawValue)" }
+    private var viewerID: String { "popover." + kinds.map(\.rawValue).joined(separator: "+") }
 
-    init(kind: MenuBarItemKind, model: AppModel, actions: AppActions) {
-        self.kind = kind
+    init(kinds: [MenuBarItemKind], model: AppModel, actions: AppActions) {
+        self.kinds = kinds
         self.model = model
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
@@ -79,9 +84,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.target = self
             button.action = #selector(toggle(_:))
             button.imagePosition = .imageOnly
-            button.toolTip = kind.title
+            button.toolTip = kinds.map(\.title).joined(separator: " · ")
         }
-        let host = NSHostingController(rootView: ItemPopoverView(kind: kind, actions: actions).environmentObject(model))
+        let host = NSHostingController(rootView: ItemPopoverView(kinds: kinds, actions: actions).environmentObject(model))
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
         popover.behavior = .transient
@@ -89,10 +94,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.delegate = self
     }
 
-    func update(_ content: MenuBarContent, colored: Bool, force: Bool = false) {
-        if !force, let last, last.content == content, last.colored == colored { return }
-        last = (content, colored)
-        item.button?.image = MenuBarImageRenderer.image(for: content, colored: colored)
+    func update(_ contents: [MenuBarContent], colored: Bool, force: Bool = false) {
+        if !force, let last, last.contents == contents, last.colored == colored { return }
+        last = (contents, colored)
+        item.button?.image = contents.count == 1
+            ? MenuBarImageRenderer.image(for: contents[0], colored: colored)
+            : MenuBarImageRenderer.combined(contents, colored: colored)
     }
 
     func remove() {
@@ -112,7 +119,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverWillShow(_ notification: Notification) {
-        if ItemPopoverView.showsProcesses(kind) { model.setProcessViewer(viewerID, active: true) }
+        if kinds.contains(where: ItemPopoverView.showsProcesses) { model.setProcessViewer(viewerID, active: true) }
     }
 
     func popoverDidClose(_ notification: Notification) {

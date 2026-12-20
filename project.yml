@@ -65,3 +65,4 @@ targets:
       - target: StudioCore
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+      - sdk: AppIntents.framework

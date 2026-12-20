@@ -5,6 +5,7 @@ import StudioCore
 /// (không phải thư mục container), được cấp quyền đọc qua entitlement của widget.
 enum WidgetStore {
     static let kind = "StudioMonitorWidget"
+    static let batteryKind = "StudioMonitorBatteryWidget"
 
     static var realHome: String {
         if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir { return String(cString: dir) }
@@ -44,6 +45,10 @@ extension WidgetPayload {
                 Battery(name: "Magic Mouse", kind: BluetoothDeviceKind.mouse.rawValue, percent: 14),
                 Battery(name: "AirPods Pro", kind: BluetoothDeviceKind.headphones.rawValue, percent: 79),
                 Battery(name: "Magic Keyboard", kind: BluetoothDeviceKind.keyboard.rawValue, percent: 63),
-            ])
+                Battery(name: "Magic Trackpad", kind: BluetoothDeviceKind.trackpad.rawValue, percent: 91),
+            ],
+            gpuHistory: hist.map { v -> Double? in v.map { (x: Double) -> Double in min(1, x * 1.6) } },
+            powerHistory: hist.map { v -> Double? in v.map { (x: Double) -> Double in 25 + x * 90 } },
+            networkHistory: hist.map { v -> Double? in v.map { (x: Double) -> Double in x * 4_000_000 } })
     }
 }

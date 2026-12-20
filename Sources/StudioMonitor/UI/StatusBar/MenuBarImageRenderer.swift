@@ -51,7 +51,55 @@ enum MenuBarImageRenderer {
         }
     }
 
+    private static let stackLabelFont = NSFont.systemFont(ofSize: 7.5, weight: .bold)
+    private static let stackValueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+    private static let combinedGap: CGFloat = 6
+
+    /// Gộp nhiều ô thành một ảnh (chế độ "Gộp ô").
+    static func combined(_ contents: [MenuBarContent], colored: Bool) -> NSImage {
+        let images = contents.map { image(for: $0, colored: colored) }
+        let width = images.reduce(0) { $0 + $1.size.width } + combinedGap * CGFloat(max(0, images.count - 1))
+        let result = NSImage(size: NSSize(width: max(1, width), height: Layout.height), flipped: false) { _ in
+            var x: CGFloat = 0
+            for img in images {
+                img.draw(in: NSRect(x: x, y: 0, width: img.size.width, height: img.size.height))
+                x += img.size.width + combinedGap
+            }
+            return true
+        }
+        result.isTemplate = !colored
+        result.accessibilityDescription = images.compactMap(\.accessibilityDescription).joined(separator: ", ")
+        return result
+    }
+
+    /// Kiểu "Nhãn chồng": nhãn nhỏ in hoa phía trên, số phía dưới.
+    private static func stackedImage(for content: MenuBarContent, colored: Bool) -> NSImage {
+        let measure = Colors(content, colored: colored)
+        let value = content.lines.first ?? Format.placeholder
+        let label = content.label ?? ""
+        let valueWidth = max(attributed(value, font: stackValueFont, color: measure.value).size().width,
+                             attributed(String(repeating: "0", count: value.count), font: stackValueFont,
+                                        color: measure.value).size().width)
+        let labelWidth = attributed(label, font: stackLabelFont, color: measure.label).size().width
+        let inner = ceil(max(valueWidth, labelWidth))
+        let image = NSImage(size: NSSize(width: inner + Layout.padding * 2, height: Layout.height), flipped: false) { _ in
+            let colors = Colors(content, colored: colored)
+            let top = attributed(label, font: stackLabelFont, color: colors.label)
+            let bottom = attributed(value, font: stackValueFont, color: colors.value)
+            let total = top.size().height + bottom.size().height - 3
+            var y = (Layout.height + total) / 2 - top.size().height
+            top.draw(at: NSPoint(x: Layout.padding + (inner - top.size().width) / 2, y: y))
+            y -= bottom.size().height - 3
+            bottom.draw(at: NSPoint(x: Layout.padding + (inner - bottom.size().width) / 2, y: y))
+            return true
+        }
+        image.isTemplate = !colored
+        image.accessibilityDescription = "\(content.kind.title) \(value)"
+        return image
+    }
+
     static func image(for content: MenuBarContent, colored: Bool) -> NSImage {
+        if content.stacked { return stackedImage(for: content, colored: colored) }
         let font = content.lines.count > 1 ? twoLineFont : valueFont
         let measure = Colors(content, colored: colored)
         let lines = content.lines.map { attributed($0, font: font, color: measure.value) }

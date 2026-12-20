@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0
+### Mới
+- **Widget tuỳ chọn chỉ số**: chuột phải widget → **Sửa tiện ích** để chọn chỉ số chính, chỉ số 2, chỉ số 3 và biểu đồ 1 giờ (CPU, GPU, RAM, nhiệt độ, điện năng, mạng); bật/tắt pin Bluetooth ở cỡ lớn.
+- **Widget Pin Bluetooth** riêng: vòng tròn cho từng thiết bị (chuột, bàn phím, trackpad, AirPods), đổi màu đỏ khi pin yếu.
+- **Nhận xét thông minh** trên Dashboard, tự rút từ lịch sử 7 ngày:
+  - CPU hôm nay bận hay nhàn hơn thường lệ, lúc nào máy nóng nhất.
+  - Tổng thời gian CPU chạy trên 80%, bộ nhớ có căng không, máy có bận ban đêm không.
+  - Ước tính điện năng đã dùng (kWh) trong 24 giờ.
+- **Gộp ô thanh menu** (giống Combined của iStat Menus): tất cả chỉ số trong một ô, bấm vào có thanh thẻ để chuyển. Bật ở Cài đặt → Thanh menu.
+- **Kiểu "Nhãn chồng"** cho từng ô: nhãn nhỏ in hoa phía trên, số phía dưới — gọn như iStat Menus 7.
+- **Mạng**: báo có/mất Internet và loại kết nối (Ethernet / Wi-Fi); nút xem IP công cộng (chỉ hỏi khi bấm).
+- **Xuất CSV**: nút trên Dashboard lưu lịch sử 7 ngày theo phút, mở được bằng Numbers / Excel.
+- **Cảnh báo ổ đĩa sắp đầy** (mặc định khi còn trống dưới 10%, nhắc tối đa 6 giờ một lần).
+
+### Lưu ý khi nâng cấp
+- Widget đã thêm từ bản 1.4 vẫn giữ nguyên, mặc định hiện CPU / GPU / RAM như cũ.
+- Cài đặt cũ được giữ; ngưỡng ổ đĩa mới dùng giá trị mặc định.
+
 ## 1.4.0
 ### Mới
 - **Widget** cho màn hình nền và Trung tâm thông báo, 3 cỡ:
