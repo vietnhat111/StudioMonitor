@@ -99,7 +99,7 @@ enum PreviewRenderer {
                     .background(appearance.popoverBackground)
                 render(view, appearance: appearance, to: dir.appendingPathComponent("popover-\(kind.rawValue)-\(appearance.name).png"))
             }
-            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .power, .all] : [.overview, .temperature]
+            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .power, .disk, .temperature, .all] : [.overview, .temperature]
             for page in pages {
                 let dash = DashboardView(state: DashboardState(page: page), scrollable: false)
                     .environmentObject(model)

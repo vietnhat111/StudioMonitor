@@ -85,7 +85,10 @@ final class SamplingService {
             cpuLoad: cpuResult.load,
             networkTotals: net.totals,
             networkInterface: net.interface,
-            bluetooth: bluetooth.sample(time: time))
+            bluetooth: bluetooth.sample(time: time),
+            loadAverage: SystemAPI.loadAverage(),
+            diskTotals: diskResult.totals,
+            powerRails: smcResult.rails)
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }
 }

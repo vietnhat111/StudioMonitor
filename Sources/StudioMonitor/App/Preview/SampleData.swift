@@ -5,7 +5,8 @@ import StudioCore
 enum SampleData {
     static let info = SystemInfo(computerName: "Mac Studio của Nhật", chip: "Apple M5 Max", model: "Mac17,1",
                                  osVersion: "macOS 26.2", performanceCores: 6, efficiencyCores: 12,
-                                 gpuCores: 40, memoryBytes: 64_000_000_000)
+                                 gpuCores: 40, memoryBytes: 64_000_000_000,
+                                 performanceClusterName: "Super", efficiencyClusterName: "Performance")
 
     static let historyCount = MonitorDefaults.historyCapacity
 
@@ -27,8 +28,8 @@ enum SampleData {
                                  cached: 9_800_000_000)
         let netIn = max(0, wave(i, 6, 1_200_000, 1_100_000))
         let netOut = max(0, wave(i + 11, 8, 260_000, 240_000))
-        let temps = [("PMU tdie1", 52.0), ("PMU tdie2", 58.0), ("PMU tdie3", 61.0), ("PMU tdie4", 55.0),
-                     ("PMU tdev1", 47.0), ("PMU tdev2", 44.0), ("NAND CH0 temp", 38.0), ("PMU tcal", 51.0)]
+        let temps = (1...12).map { ("PMU tdie\($0)", 50.0 + Double(($0 * 7) % 11)) }
+            + [("PMU tdev1", 47.0), ("PMU tdev2", 44.0), ("PMU tdev3", 45.5), ("NAND CH0 temp", 38.0), ("PMU tcal", 51.0)]
             .map { TemperatureReading(name: $0.0, celsius: $0.1 + wave(i, 25, 0, 3)) }
         var totals = SessionTotals()
         totals.add(inCounter: 0, outCounter: 0)
@@ -44,21 +45,25 @@ enum SampleData {
             diskSpace: DiskSpace(free: 612_000_000_000, total: 1_995_000_000_000),
             temperatures: TemperatureClassifier.summarize(temps),
             processes: processes,
-            fans: [FanReading(id: 0, rpm: 1_340 + wave(i, 30, 0, 80), minRPM: 1_000, maxRPM: 3_800)],
+            fans: [FanReading(id: 0, rpm: 1_040 + wave(i, 30, 0, 40), minRPM: 1_000, maxRPM: 3_800),
+                   FanReading(id: 1, rpm: 1_030 + wave(i, 30, 0, 40), minRPM: 1_000, maxRPM: 3_800)],
             systemPower: max(8, wave(i, 18, 48, 22)),
             cpuLoad: CPULoad(user: cpu * 0.7, system: cpu * 0.3),
             networkTotals: totals,
             networkInterface: NetworkInterface(name: "en0", ipv4: "192.168.1.24"),
-            bluetooth: bluetooth)
+            bluetooth: bluetooth,
+            loadAverage: [2.27, 2.29, 2.14],
+            diskTotals: ByteTotals(read: 242_410_000_000, written: 197_820_000_000),
+            powerRails: PowerRails(voltage: 12.04, current: 1.2, power: 14.45))
     }
 
     static let processes: [ProcessUsage] = [
         ProcessUsage(pid: getpid(), name: "Studio Monitor", cpuPercent: 1.2, memoryBytes: 64_000_000),
-        ProcessUsage(pid: 501, name: "Xcode", cpuPercent: 84.3, memoryBytes: 3_900_000_000),
+        ProcessUsage(pid: 501, name: "Xcode", cpuPercent: 84.3, memoryBytes: 3_900_000_000, diskBytesPerSecond: 12_400_000),
         ProcessUsage(pid: 502, name: "Google Chrome Helper (Renderer)", cpuPercent: 22.8, memoryBytes: 1_250_000_000),
         ProcessUsage(pid: 503, name: "WindowServer", cpuPercent: 12.1, memoryBytes: 860_000_000),
-        ProcessUsage(pid: 504, name: "Final Cut Pro", cpuPercent: 9.4, memoryBytes: 5_400_000_000),
-        ProcessUsage(pid: 505, name: "kernel_task", cpuPercent: 6.2, memoryBytes: 2_100_000_000),
+        ProcessUsage(pid: 504, name: "Final Cut Pro", cpuPercent: 9.4, memoryBytes: 5_400_000_000, diskBytesPerSecond: 38_000_000),
+        ProcessUsage(pid: 505, name: "kernel_task", cpuPercent: 6.2, memoryBytes: 2_100_000_000, diskBytesPerSecond: 2_100_000),
         ProcessUsage(pid: 506, name: "Parallels Desktop", cpuPercent: 3.3, memoryBytes: 8_200_000_000),
     ]
 

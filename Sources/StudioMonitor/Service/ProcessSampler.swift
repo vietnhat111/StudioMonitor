@@ -6,6 +6,7 @@ import StudioCore
 /// có thể không đọc được khi không có quyền admin — khi đó bỏ qua.
 final class ProcessSampler {
     private var previousCPU: [pid_t: UInt64] = [:]
+    private var previousDisk: [pid_t: UInt64] = [:]
     private var previousTime: UInt64 = 0
     private let timebase: (numer: Double, denom: Double) = {
         var info = mach_timebase_info_data_t()
@@ -20,6 +21,7 @@ final class ProcessSampler {
         previousTime = now
 
         var current: [pid_t: UInt64] = [:]
+        var currentDisk: [pid_t: UInt64] = [:]
         var items: [ProcessUsage] = []
         for pid in listPids() where pid > 0 {
             guard let info = rusage(pid) else { continue }
@@ -28,9 +30,16 @@ final class ProcessSampler {
             let percent = previousCPU[pid].map {
                 ProcessCPU.percent(previousNanos: $0, currentNanos: cpuNanos, elapsedNanos: elapsed)
             } ?? 0
-            items.append(ProcessUsage(pid: pid, name: "", cpuPercent: percent, memoryBytes: info.ri_phys_footprint))
+            let diskBytes = info.ri_diskio_bytesread &+ info.ri_diskio_byteswritten
+            currentDisk[pid] = diskBytes
+            let diskRate = previousDisk[pid].map {
+                ProcessDisk.rate(previous: $0, current: diskBytes, elapsedNanos: elapsed)
+            } ?? 0
+            items.append(ProcessUsage(pid: pid, name: "", cpuPercent: percent, memoryBytes: info.ri_phys_footprint,
+                                      diskBytesPerSecond: diskRate))
         }
         previousCPU = current // bỏ tiến trình đã thoát
+        previousDisk = currentDisk
 
         // Chỉ tra tên cho các tiến trình hiển thị.
         return TopProcesses.union(items, limit: limit).map {
@@ -43,6 +52,7 @@ final class ProcessSampler {
     /// Lần mở lại dashboard: bỏ mốc cũ để không tính % CPU qua khoảng thời gian dài.
     func reset() {
         previousCPU.removeAll()
+        previousDisk.removeAll()
         previousTime = 0
     }
 

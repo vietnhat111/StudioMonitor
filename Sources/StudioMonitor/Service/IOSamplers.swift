@@ -90,7 +90,7 @@ final class DiskSampler {
     private var rate = CounterPairRate()
     private let rootURL = URL(fileURLWithPath: "/")
 
-    func sample(time: TimeInterval) -> (rates: IORates, space: DiskSpace?) {
+    func sample(time: TimeInterval) -> (rates: IORates, space: DiskSpace?, totals: ByteTotals) {
         var read: UInt64 = 0
         var write: UInt64 = 0
         SystemAPI.forEachService(matching: "IOBlockStorageDriver") { service in
@@ -99,7 +99,7 @@ final class DiskSampler {
             write &+= SystemAPI.uint64(stats, Key.write) ?? 0
         }
         let r = rate.update(a: read, b: write, time: time)
-        return (IORates(inPerSecond: r.a, outPerSecond: r.b), readSpace())
+        return (IORates(inPerSecond: r.a, outPerSecond: r.b), readSpace(), ByteTotals(read: read, written: write))
     }
 
     private func readSpace() -> DiskSpace? {

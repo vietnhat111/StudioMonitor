@@ -55,6 +55,26 @@ public struct CPULoad: Equatable, Sendable {
     public var total: Double { min(1, user + system) }
 }
 
+/// Tên cụm nhân do hệ thống báo (sysctl hw.perflevelN.name): "Performance", "Efficiency",
+/// từ M5 có "Super". Đổi sang chữ hiển thị — một chỗ.
+public enum CoreClusterName {
+    public static func title(_ raw: String) -> String {
+        switch raw.lowercased() {
+        case "super": return "Siêu nhân"
+        case "performance": return "Hiệu năng"
+        case "efficiency": return "Tiết kiệm"
+        case "": return "Nhân"
+        default: return raw
+        }
+    }
+
+    /// Chữ viết tắt cho "6S + 12P".
+    public static func short(_ raw: String) -> String {
+        guard let first = raw.first else { return "?" }
+        return String(first).uppercased()
+    }
+}
+
 public enum CoreKind: String, Sendable {
     case performance = "P"
     case efficiency = "E"

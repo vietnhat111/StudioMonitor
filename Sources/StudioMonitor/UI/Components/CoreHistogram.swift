@@ -4,6 +4,9 @@ import SwiftUI
 /// Cột tải từng nhân, nhóm nhân hiệu năng (P) trước, nhân tiết kiệm (E) sau.
 struct CoreHistogram: View {
     let cores: [CoreUsage]
+    /// Tên cụm nhân cao / thấp (M5: "Siêu nhân" / "Hiệu năng").
+    var highTitle = "Hiệu năng"
+    var lowTitle = "Tiết kiệm"
     var barHeight: CGFloat = 40
 
     private var performance: [CoreUsage] { cores.filter { $0.kind == .performance } }
@@ -20,8 +23,8 @@ struct CoreHistogram: View {
             }
             .frame(height: barHeight)
             HStack(spacing: 12) {
-                if !performance.isEmpty { legend("Hiệu năng", performance, Theme.performance) }
-                if !efficiency.isEmpty { legend("Tiết kiệm", efficiency, Theme.efficiency) }
+                if !performance.isEmpty { legend(highTitle, performance, Theme.performance) }
+                if !efficiency.isEmpty { legend(lowTitle, efficiency, Theme.efficiency) }
             }
         }
     }
@@ -37,7 +40,7 @@ struct CoreHistogram: View {
                 }
             }
             .frame(maxWidth: 14)
-            .help("Nhân \(core.id) (\(core.kind.rawValue)): \(Format.percent(core.fraction))")
+            .help("Nhân \(core.id) (\(core.kind == .performance ? highTitle : lowTitle)): \(Format.percent(core.fraction))")
         }
     }
 

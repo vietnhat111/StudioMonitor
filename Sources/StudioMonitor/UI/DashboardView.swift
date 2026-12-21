@@ -43,7 +43,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     }
 
     /// Trang nào kèm bảng tiến trình.
-    var showsProcessTable: Bool { self == .overview || self == .cpu || self == .memory || self == .all }
+    var showsProcessTable: Bool { [.overview, .cpu, .memory, .disk, .all].contains(self) }
 
     /// Nhóm trong thanh bên: trang chung / từng chỉ số.
     static let primary: [DashboardPage] = [.overview, .all]
@@ -471,7 +471,59 @@ private struct MetricPage: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.sparkHeight, DashLayout.detailChartHeight)
+            if page == .temperature, let groups = model.snapshot?.temperatures.groups, !groups.isEmpty {
+                GlassCard { AllSensorsView(groups: groups) }
+            }
             if page.showsProcessTable { ProcessCard() }
+        }
+    }
+}
+
+/// Tất cả cảm biến nhiệt, theo nhóm; mỗi nhóm có trung bình và nóng nhất, các cảm biến xếp 3 cột.
+private struct AllSensorsView: View {
+    let groups: [SensorGroup]
+    private static let columns = 3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Tất cả cảm biến").font(Theme.titleFont)
+                Text("\(groups.map(\.readings.count).reduce(0, +)) cảm biến").font(Theme.captionFont).foregroundStyle(.secondary)
+                Spacer()
+            }
+            ForEach(groups) { g in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text(g.kind.title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
+                            .foregroundStyle(.secondary)
+                        Text("TB \(Format.celsius(g.average)) · Nóng nhất \(Format.celsius(g.max))")
+                            .font(Theme.captionFont).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    let rows = stride(from: 0, to: g.readings.count, by: Self.columns).map {
+                        Array(g.readings[$0..<min($0 + Self.columns, g.readings.count)])
+                    }
+                    Grid(horizontalSpacing: 24, verticalSpacing: 6) {
+                        ForEach(rows.indices, id: \.self) { r in
+                            GridRow {
+                                ForEach(rows[r], id: \.name) { reading in
+                                    HStack {
+                                        Text(reading.name).font(Theme.labelFont).foregroundStyle(.secondary).lineLimit(1)
+                                        Spacer(minLength: 6)
+                                        Text(Format.celsius(reading.celsius)).font(Theme.valueFont)
+                                            .foregroundStyle(UsageLevel.forCelsius(reading.celsius) == .normal
+                                                ? Color.primary : Theme.level(.forCelsius(reading.celsius)))
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                ForEach(0..<(Self.columns - rows[r].count), id: \.self) { _ in
+                                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

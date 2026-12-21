@@ -10,21 +10,31 @@ public struct SystemInfo: Equatable, Sendable {
     public let efficiencyCores: Int
     public let gpuCores: Int?
     public let memoryBytes: UInt64
+    /// Tên cụm nhân cao (perflevel0) và thấp (perflevel1) như hệ thống báo.
+    public let performanceClusterName: String
+    public let efficiencyClusterName: String
 
     public init(computerName: String, chip: String, model: String, osVersion: String, performanceCores: Int,
-                efficiencyCores: Int, gpuCores: Int?, memoryBytes: UInt64) {
+                efficiencyCores: Int, gpuCores: Int?, memoryBytes: UInt64,
+                performanceClusterName: String = "Performance", efficiencyClusterName: String = "Efficiency") {
         self.computerName = computerName; self.chip = chip; self.model = model; self.osVersion = osVersion
         self.performanceCores = performanceCores; self.efficiencyCores = efficiencyCores
         self.gpuCores = gpuCores; self.memoryBytes = memoryBytes
+        self.performanceClusterName = performanceClusterName; self.efficiencyClusterName = efficiencyClusterName
     }
+
+    public var performanceTitle: String { CoreClusterName.title(performanceClusterName) }
+    public var efficiencyTitle: String { CoreClusterName.title(efficiencyClusterName) }
 
     public static let unknown = SystemInfo(computerName: "Mac", chip: "Apple Silicon", model: "Mac", osVersion: "",
                                            performanceCores: 0, efficiencyCores: 0, gpuCores: nil, memoryBytes: 0)
 
-    /// "6P + 12E" hoặc rỗng nếu không biết.
+    /// "6P + 12E" (M5: "6S + 12P") hoặc rỗng nếu không biết.
     public var coreSummary: String {
         guard performanceCores + efficiencyCores > 0 else { return "" }
-        return "\(performanceCores)P + \(efficiencyCores)E"
+        let hi = CoreClusterName.short(performanceClusterName)
+        guard efficiencyCores > 0 else { return "\(performanceCores)\(hi)" }
+        return "\(performanceCores)\(hi) + \(efficiencyCores)\(CoreClusterName.short(efficiencyClusterName))"
     }
 }
 

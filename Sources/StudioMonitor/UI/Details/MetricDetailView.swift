@@ -89,6 +89,7 @@ private struct CPUDetail: View {
                 InfoRow(label: "Người dùng", value: Format.percent(s.cpuLoad.user), dot: color)
                 InfoRow(label: "Hệ thống", value: Format.percent(s.cpuLoad.system), dot: Theme.cpuSystem)
                 InfoRow(label: "Nhàn rỗi", value: Format.percent(max(0, 1 - s.cpuTotal)), dot: Color.secondary.opacity(0.4))
+                InfoRow(label: "Máy đã chạy", value: Uptime.describe(ProcessInfo.processInfo.systemUptime))
             }
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.cpu }, color: color, name: "Tổng"),
@@ -97,7 +98,20 @@ private struct CPUDetail: View {
         if !s.cores.isEmpty {
             ThinDivider()
             SectionTitle(title: "Từng nhân", trailing: "\(s.cores.count) nhân")
-            CoreHistogram(cores: s.cores)
+            CoreHistogram(cores: s.cores, highTitle: ctx.info.performanceTitle, lowTitle: ctx.info.efficiencyTitle)
+        }
+        if s.loadAverage.count == 3 {
+            ThinDivider()
+            SectionTitle(title: "Tải trung bình", trailing: "tiến trình chờ chạy")
+            HStack {
+                ForEach(0..<3, id: \.self) { i in
+                    VStack(spacing: 2) {
+                        Text(["1 phút", "5 phút", "15 phút"][i]).font(Theme.captionFont).foregroundStyle(.secondary)
+                        Text(String(format: "%.2f", s.loadAverage[i])).font(.system(size: 17, weight: .semibold).monospacedDigit())
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
         }
         if ctx.showProcesses {
             ThinDivider()
@@ -180,12 +194,15 @@ enum MemoryPressureText {
         return .normal
     }
 
+    /// "Thấp · 31%" — % áp lực = 100 − % bộ nhớ hệ thống còn rảnh (giống Stats).
     static func describe(freePercent: Int) -> String {
+        let word: String
         switch level(freePercent: freePercent) {
-        case .normal: return "Thấp"
-        case .warning: return "Trung bình"
-        case .critical: return "Cao"
+        case .normal: word = "Thấp"
+        case .warning: word = "Trung bình"
+        case .critical: word = "Cao"
         }
+        return "\(word) · \(max(0, min(100, 100 - freePercent)))%"
     }
 }
 
@@ -300,11 +317,26 @@ private struct DiskDetail: View {
                 InfoRow(label: "Ghi", value: Format.rate(s.disk.outPerSecond), dot: Theme.outbound)
             }
         }
+        VStack(spacing: Theme.rowSpacing) {
+            if let t = s.diskTotals {
+                InfoRow(label: "Đã đọc từ lúc bật máy", value: Format.bytes(t.read))
+                InfoRow(label: "Đã ghi từ lúc bật máy", value: Format.bytes(t.written))
+            }
+            if let ssd = s.temperatures.ssd {
+                InfoRow(label: "Nhiệt độ SSD", value: Format.celsius(ssd),
+                        valueColor: UsageLevel.forCelsius(ssd) == .normal ? nil : Theme.level(.forCelsius(ssd)))
+            }
+        }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.diskRead }, color: Theme.inbound, name: "Đọc"),
                            SparkSeries(values: ctx.values { $0.diskWrite }, color: Theme.outbound, name: "Ghi")],
                   mirrored: true,
                   topLabel: "\(ctx.peakCaption) \(Format.compactRate(ctx.peak { max($0.diskRead, $0.diskWrite) } ?? 0))/s",
                   bottomLabel: ctx.ago, hover: ctx.hover { Format.rate($0) })
+        if ctx.showProcesses {
+            ThinDivider()
+            SectionTitle(title: "Đọc / ghi nhiều nhất")
+            ProcessMiniList(processes: s.processes, sort: .disk)
+        }
     }
 }
 
@@ -321,13 +353,14 @@ private struct FanDetail: View {
             HStack(spacing: 18) {
                 ForEach(fans) { fan in
                     VStack(spacing: 6) {
-                        RingGauge(fraction: fan.fraction ?? 0, color: Theme.accent(.fan), size: 76) {
+                        RingGauge(fraction: fan.percentOfMax ?? fan.fraction ?? 0, color: Theme.accent(.fan), size: 76) {
                             VStack(spacing: 0) {
                                 Text(String(format: "%.0f", fan.rpm)).font(Theme.ringFont)
                                 Text("rpm").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                             }
                         }
-                        Text("Quạt \(fan.id + 1)").font(Theme.captionFont).foregroundStyle(.secondary)
+                        Text("Quạt \(fan.id + 1)" + (fan.percentOfMax.map { " · \(Format.percentRounded($0))" } ?? ""))
+                            .font(Theme.captionFont).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -364,6 +397,15 @@ private struct PowerDetail: View {
         SparkArea(series: [SparkSeries(values: ctx.values { $0.power }, color: color)],
                   topLabel: Format.watts(peak.map { $0 * 1.15 }), bottomLabel: ctx.ago,
                   hover: ctx.hover { Format.watts($0) })
+        if let r = ctx.snapshot.powerRails {
+            ThinDivider()
+            SectionTitle(title: "Nguồn vào (DC In)")
+            VStack(spacing: Theme.rowSpacing) {
+                if let v = r.voltage { InfoRow(label: "Điện áp", value: String(format: "%.2f V", v)) }
+                if let a = r.current { InfoRow(label: "Dòng điện", value: String(format: "%.2f A", a)) }
+                if let w = r.power { InfoRow(label: "Công suất", value: String(format: "%.2f W", w)) }
+            }
+        }
     }
 }
 

@@ -14,6 +14,14 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
   - Popover có số chính cỡ lớn, nút chân dạng viên thuốc.
 - **Kênh bản thử**: Cài đặt → Cập nhật → "Nhận bản thử (Pre-release)". Mặc định tắt — app chỉ tự cập nhật lên bản chính thức.
 
+- **Học từ Stats**:
+  - CPU: tên cụm nhân đúng theo chip (M5: "Siêu nhân" + "Hiệu năng", dòng máy "6S + 12P"), tải trung bình 1/5/15 phút, thời gian máy đã chạy.
+  - Bộ nhớ: áp lực bộ nhớ kèm % (vd "Thấp · 31%").
+  - Ổ đĩa: tổng đã đọc/ghi từ lúc bật máy, nhiệt độ SSD, tiến trình đọc/ghi nhiều nhất (popover + cột "Ổ đĩa" trong bảng tiến trình).
+  - Nhiệt độ: trang Nhiệt độ có "Tất cả cảm biến" theo nhóm CPU / SoC / SSD, mỗi nhóm có trung bình và nóng nhất.
+  - Điện: điện áp, dòng điện, công suất nguồn vào (DC In).
+  - Quạt: hiện % so với tốc độ tối đa.
+
 ### Cải thiện
 - Thanh menu: nhãn "CPU", "RAM" rõ hơn trên thanh menu trong suốt; biểu đồ cột có khung nền nên luôn thấy được kể cả khi tải thấp.
 - Bộ nhớ chỉ đổi màu cảnh báo từ 85% (đỏ từ 95%): macOS cố ý dùng RAM trống làm bộ đệm, 70% là bình thường.

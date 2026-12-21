@@ -25,6 +25,13 @@ public struct DiskSpace: Equatable, Sendable {
     public var usedFraction: Double { total == 0 ? 0 : min(1, Double(total - min(free, total)) / Double(total)) }
 }
 
+/// Tổng byte đã đọc / ghi từ lúc khởi động máy (bộ đếm của hệ thống).
+public struct ByteTotals: Equatable, Sendable {
+    public let read: UInt64
+    public let written: UInt64
+    public init(read: UInt64, written: UInt64) { self.read = read; self.written = written }
+}
+
 /// Toàn bộ số liệu của một lần lấy mẫu.
 public struct MetricsSnapshot: Equatable, Sendable {
     public var timestamp: Date
@@ -45,13 +52,18 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var networkTotals: SessionTotals
     public var networkInterface: NetworkInterface?
     public var bluetooth: [BluetoothDevice]
+    /// Tải trung bình 1 / 5 / 15 phút (số tiến trình chờ chạy); rỗng nếu không đọc được.
+    public var loadAverage: [Double]
+    public var diskTotals: ByteTotals?
+    public var powerRails: PowerRails?
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
                 disk: IORates, diskSpace: DiskSpace?, temperatures: TemperatureSummary,
                 processes: [ProcessUsage], fans: [FanReading] = [], systemPower: Double? = nil,
                 cpuLoad: CPULoad? = nil, networkTotals: SessionTotals = SessionTotals(),
-                networkInterface: NetworkInterface? = nil, bluetooth: [BluetoothDevice] = []) {
+                networkInterface: NetworkInterface? = nil, bluetooth: [BluetoothDevice] = [],
+                loadAverage: [Double] = [], diskTotals: ByteTotals? = nil, powerRails: PowerRails? = nil) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
@@ -60,6 +72,7 @@ public struct MetricsSnapshot: Equatable, Sendable {
         self.cpuLoad = cpuLoad ?? CPULoad(user: cpuTotal, system: 0)
         self.networkTotals = networkTotals; self.networkInterface = networkInterface
         self.bluetooth = bluetooth
+        self.loadAverage = loadAverage; self.diskTotals = diskTotals; self.powerRails = powerRails
     }
 
     public var alertInputs: AlertInputs {

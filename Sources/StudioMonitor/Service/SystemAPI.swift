@@ -6,6 +6,12 @@ import IOKit
 /// Các hàm gọi API hệ thống dùng chung (sysctl, IOKit) — một chỗ xử lý.
 enum SystemAPI {
     /// Đọc sysctl kiểu số nguyên (4 hoặc 8 byte).
+    /// Tải trung bình 1 / 5 / 15 phút; rỗng nếu lỗi.
+    static func loadAverage() -> [Double] {
+        var values = [Double](repeating: 0, count: 3)
+        return getloadavg(&values, 3) == 3 ? values : []
+    }
+
     static func sysctlInt(_ name: String) -> Int? {
         var size = 0
         guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }

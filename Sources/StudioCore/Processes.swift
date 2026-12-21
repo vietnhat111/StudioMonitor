@@ -5,9 +5,20 @@ public struct ProcessUsage: Identifiable, Equatable, Sendable {
     /// 100 = một nhân chạy hết công suất (giống Activity Monitor).
     public let cpuPercent: Double
     public let memoryBytes: UInt64
+    /// Byte đọc + ghi ổ đĩa mỗi giây.
+    public let diskBytesPerSecond: Double
 
-    public init(pid: Int32, name: String, cpuPercent: Double, memoryBytes: UInt64) {
+    public init(pid: Int32, name: String, cpuPercent: Double, memoryBytes: UInt64, diskBytesPerSecond: Double = 0) {
         self.pid = pid; self.name = name; self.cpuPercent = cpuPercent; self.memoryBytes = memoryBytes
+        self.diskBytesPerSecond = diskBytesPerSecond
+    }
+}
+
+public enum ProcessDisk {
+    /// Byte/giây giữa hai lần đọc tổng byte đọc+ghi của tiến trình.
+    public static func rate(previous: UInt64, current: UInt64, elapsedNanos: UInt64) -> Double {
+        guard elapsedNanos > 0, current >= previous else { return 0 }
+        return Double(current - previous) / (Double(elapsedNanos) / 1e9)
     }
 }
 
@@ -20,7 +31,7 @@ public enum ProcessCPU {
 }
 
 public enum ProcessSort: String, CaseIterable, Sendable {
-    case cpu, memory
+    case cpu, memory, disk
 }
 
 public enum TopProcesses {
@@ -35,6 +46,9 @@ public enum TopProcesses {
             case .memory:
                 if a.memoryBytes != b.memoryBytes { return a.memoryBytes > b.memoryBytes }
                 if a.cpuPercent != b.cpuPercent { return a.cpuPercent > b.cpuPercent }
+            case .disk:
+                if a.diskBytesPerSecond != b.diskBytesPerSecond { return a.diskBytesPerSecond > b.diskBytesPerSecond }
+                if a.cpuPercent != b.cpuPercent { return a.cpuPercent > b.cpuPercent }
             }
             return a.pid < b.pid
         }
@@ -46,7 +60,7 @@ extension TopProcesses {
     /// Gộp top theo CPU và top theo RAM (không trùng) để giao diện tự xếp lại theo cách nào cũng đủ.
     public static func union(_ items: [ProcessUsage], limit: Int) -> [ProcessUsage] {
         var seen = Set<Int32>()
-        return (rank(items, by: .cpu, limit: limit) + rank(items, by: .memory, limit: limit))
+        return ProcessSort.allCases.flatMap { rank(items, by: $0, limit: limit) }
             .filter { seen.insert($0.pid).inserted }
     }
 }

@@ -119,6 +119,31 @@ public enum SMCKey {
     public static func fanMin(_ i: Int) -> String { "F\(i)Mn" }
     public static func fanMax(_ i: Int) -> String { "F\(i)Mx" }
     public static let maxFans = 4
+    /// Nguồn vào (DC In): điện áp, dòng điện, công suất.
+    public static let dcInVoltage = "VD0R"
+    public static let dcInCurrent = "ID0R"
+    public static let dcInPower = "PDTR"
+}
+
+/// Điện áp / dòng / công suất nguồn vào đọc từ SMC; trường nào không đọc được là nil.
+public struct PowerRails: Equatable, Sendable {
+    public let voltage: Double?
+    public let current: Double?
+    public let power: Double?
+
+    public init(voltage: Double?, current: Double?, power: Double?) {
+        self.voltage = PowerRails.valid(voltage, max: 400)
+        self.current = PowerRails.valid(current, max: 100)
+        self.power = PowerRails.valid(power, max: 2_000)
+    }
+
+    /// Bỏ số âm / vô lý (SMC trả rác khi khoá không dùng).
+    static func valid(_ v: Double?, max: Double) -> Double? {
+        guard let v, v.isFinite, v >= 0, v <= max else { return nil }
+        return v
+    }
+
+    public var isEmpty: Bool { voltage == nil && current == nil && power == nil }
 }
 
 public struct FanReading: Identifiable, Equatable, Sendable {
@@ -129,6 +154,12 @@ public struct FanReading: Identifiable, Equatable, Sendable {
 
     public init(id: Int, rpm: Double, minRPM: Double?, maxRPM: Double?) {
         self.id = id; self.rpm = rpm; self.minRPM = minRPM; self.maxRPM = maxRPM
+    }
+
+    /// Tốc độ so với tốc độ tối đa (0…1), như Stats / iStat hiển thị "27%".
+    public var percentOfMax: Double? {
+        guard let hi = maxRPM, hi > 0 else { return nil }
+        return min(1, max(0, rpm / hi))
     }
 
     /// Mức quay so với dải min…max (0…1); thiếu dải → nil.
