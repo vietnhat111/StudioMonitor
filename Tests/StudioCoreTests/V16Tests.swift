@@ -11,3 +11,12 @@ final class V16Tests: XCTestCase {
         XCTAssertTrue(Format.splitUnit("") == ("", ""))
     }
 }
+
+final class MemoryLevelTests: XCTestCase {
+    func testMemoryLevelIsLenient() {
+        XCTAssertEqual(UsageLevel.forMemory(0.71), .normal)
+        XCTAssertEqual(UsageLevel.forMemory(0.86), .warning)
+        XCTAssertEqual(UsageLevel.forMemory(0.96), .critical)
+        XCTAssertEqual(UsageLevel.forFraction(0.71), .warning)
+    }
+}

@@ -199,7 +199,7 @@ public enum MenuBarContentBuilder {
         case .memory:
             let f = s.memory.fraction
             return MenuBarContent(kind: kind, label: "RAM", lines: [Format.percent(f)],
-                                  visual: .ring(f), level: .forFraction(f))
+                                  visual: .ring(f), level: .forMemory(f))
         case .temperature:
             let t = s.temperatures.primary
             return MenuBarContent(kind: kind, label: nil, lines: [Format.celsius(t)],

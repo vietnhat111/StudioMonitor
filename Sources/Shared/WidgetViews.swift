@@ -76,7 +76,8 @@ enum WidgetMetric: String, CaseIterable, Sendable {
     func level(_ p: WidgetPayload) -> UsageLevel {
         switch self {
         case .temperature: return .forCelsius(p.temperature)
-        case .cpu, .gpu, .memory: return .forFraction(fraction(p) ?? 0)
+        case .cpu, .gpu: return .forFraction(fraction(p) ?? 0)
+        case .memory: return .forMemory(fraction(p) ?? 0)
         case .power, .network: return .normal
         }
     }

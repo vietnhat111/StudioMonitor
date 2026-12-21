@@ -15,6 +15,8 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - **Kênh bản thử**: Cài đặt → Cập nhật → "Nhận bản thử (Pre-release)". Mặc định tắt — app chỉ tự cập nhật lên bản chính thức.
 
 ### Cải thiện
+- Thanh menu: nhãn "CPU", "RAM" rõ hơn trên thanh menu trong suốt; biểu đồ cột có khung nền nên luôn thấy được kể cả khi tải thấp.
+- Bộ nhớ chỉ đổi màu cảnh báo từ 85% (đỏ từ 95%): macOS cố ý dùng RAM trống làm bộ đệm, 70% là bình thường.
 - Đánh số phiên bản chậm lại: các lần làm thử chỉ tăng số build; số phiên bản chỉ tăng khi chốt một đợt.
 - Kiểm tra cập nhật đọc danh sách bản phát hành, chọn đúng bản mới nhất theo kênh (chính thức / bản thử).
 

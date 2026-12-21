@@ -9,6 +9,12 @@ public enum UsageLevel: Sendable {
         return .normal
     }
 
+    public static func forMemory(_ f: Double) -> UsageLevel {
+        if f >= MonitorDefaults.memoryCriticalFraction { return .critical }
+        if f >= MonitorDefaults.memoryWarningFraction { return .warning }
+        return .normal
+    }
+
     public static func forCelsius(_ c: Double?) -> UsageLevel {
         guard let c else { return .normal }
         if c >= MonitorDefaults.criticalCelsius { return .critical }

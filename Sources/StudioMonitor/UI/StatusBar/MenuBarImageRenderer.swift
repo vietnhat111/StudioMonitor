@@ -15,10 +15,12 @@ enum MenuBarImageRenderer {
         static let ringSize: CGFloat = 14
         static let ringLine: CGFloat = 2.6
         static let symbolSize: CGFloat = 12.5
-        static let oldestBarAlpha: CGFloat = 0.4
+        static let oldestBarAlpha: CGFloat = 0.55
+        static let minBarHeight: CGFloat = 2
+        static let graphCorner: CGFloat = 2.5
     }
 
-    private static let labelFont = NSFont.systemFont(ofSize: 8, weight: .bold)
+    private static let labelFont = NSFont.systemFont(ofSize: 8.5, weight: .bold)
     private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
     private static let twoLineFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
 
@@ -32,7 +34,8 @@ enum MenuBarImageRenderer {
         init(_ c: MenuBarContent, colored: Bool) {
             if colored {
                 text = .labelColor
-                label = .secondaryLabelColor
+                // secondaryLabelColor quá mờ trên thanh menu trong suốt (nền ảnh hình nền) → dùng chữ chính, giảm nhẹ.
+                label = NSColor.labelColor.withAlphaComponent(0.72)
                 // Nhiệt độ luôn theo mức; pin chỉ đổi màu khi yếu; còn lại theo màu chủ đề.
                 switch c.kind {
                 case .temperature: accent = Palette.level(c.level)
@@ -40,10 +43,10 @@ enum MenuBarImageRenderer {
                 default: accent = Palette.accent(c.kind)
                 }
                 value = c.level == .normal ? .labelColor : Palette.level(c.level)
-                track = NSColor.labelColor.withAlphaComponent(0.15)
+                track = NSColor.labelColor.withAlphaComponent(0.18)
             } else {
                 text = .black
-                label = NSColor.black.withAlphaComponent(0.65)
+                label = NSColor.black.withAlphaComponent(0.75)
                 accent = .black
                 value = .black
                 track = NSColor.black.withAlphaComponent(0.25)
@@ -155,14 +158,16 @@ enum MenuBarImageRenderer {
             break
         case .bars(let values):
             let rect = NSRect(x: x, y: (Layout.height - Layout.graphHeight) / 2, width: width, height: Layout.graphHeight)
-            colors.track.setFill()
-            NSBezierPath(rect: NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 1)).fill()
+            // Nền khung biểu đồ: luôn thấy rõ vị trí biểu đồ kể cả khi tải thấp.
+            colors.track.withAlphaComponent(colors.track.alphaComponent * 0.6).setFill()
+            NSBezierPath(roundedRect: rect.insetBy(dx: -1, dy: -1), xRadius: Layout.graphCorner,
+                         yRadius: Layout.graphCorner).fill()
             let count = max(1, values.count - 1)
             for (i, v) in values.enumerated() where v > 0 {
                 // Cột cũ mờ dần, cột mới đậm nhất.
                 let alpha = Layout.oldestBarAlpha + (1 - Layout.oldestBarAlpha) * CGFloat(i) / CGFloat(count)
                 colors.accent.withAlphaComponent(alpha).setFill()
-                let h = max(1.5, rect.height * CGFloat(v))
+                let h = max(Layout.minBarHeight, rect.height * CGFloat(v))
                 let bar = NSRect(x: rect.minX + CGFloat(i) * (Layout.barWidth + Layout.barGap), y: rect.minY,
                                  width: Layout.barWidth, height: h)
                 NSBezierPath(roundedRect: bar, xRadius: 0.8, yRadius: 0.8).fill()

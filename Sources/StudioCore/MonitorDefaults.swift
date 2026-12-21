@@ -32,6 +32,9 @@ public enum MonitorDefaults {
     // Phân mức màu
     public static let warningFraction: Double = 0.7
     public static let criticalFraction: Double = 0.9
+    /// Bộ nhớ: macOS cố ý dùng RAM trống làm bộ đệm nên 70% là bình thường; chỉ báo khi thật sự căng.
+    public static let memoryWarningFraction: Double = 0.85
+    public static let memoryCriticalFraction: Double = 0.95
     public static let warningCelsius: Double = 80
     public static let criticalCelsius: Double = 95
 
