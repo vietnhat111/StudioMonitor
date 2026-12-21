@@ -28,8 +28,10 @@ enum SampleData {
                                  cached: 9_800_000_000)
         let netIn = max(0, wave(i, 6, 1_200_000, 1_100_000))
         let netOut = max(0, wave(i + 11, 8, 260_000, 240_000))
-        let temps = (1...12).map { ("PMU tdie\($0)", 50.0 + Double(($0 * 7) % 11)) }
-            + [("PMU tdev1", 47.0), ("PMU tdev2", 44.0), ("PMU tdev3", 45.5), ("NAND CH0 temp", 38.0), ("PMU tcal", 51.0)]
+        let coreTemps: [(String, Double)] = (1...12).map { ("PMU tdie\($0)", 50.0 + Double(($0 * 7) % 11)) }
+        let otherTemps: [(String, Double)] = [("PMU tdev1", 47.0), ("PMU tdev2", 44.0), ("PMU tdev3", 45.5),
+                                              ("NAND CH0 temp", 38.0), ("PMU tcal", 51.0)]
+        let temps = (coreTemps + otherTemps)
             .map { TemperatureReading(name: $0.0, celsius: $0.1 + wave(i, 25, 0, 3)) }
         var totals = SessionTotals()
         totals.add(inCounter: 0, outCounter: 0)
