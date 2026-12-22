@@ -22,9 +22,18 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
   - Điện: điện áp, dòng điện, công suất nguồn vào (DC In).
   - Quạt: hiện % so với tốc độ tối đa.
 
+- **Theo dõi giảm tốc vì nóng**: mức áp lực nhiệt của macOS, lịch sử 7 ngày từng đợt (lúc nào, bao lâu, nhiệt độ, quạt, CPU hay GPU gây ra) và thông báo khi máy bị giảm tốc.
+- **Sức khoẻ SSD**: tuổi thọ còn lại, dự báo dùng được thêm bao lâu, lượng ghi mỗi ngày, lỗi dữ liệu, số lần tắt đột ngột.
+- **Tiền điện**: quy ra đồng theo biểu giá EVN 5 bậc từ 1/11/2026 hoặc giá tự nhập; bảng "App tốn điện nhất" tính bằng watt (phần CPU).
+- **Trang Cổng kết nối**: tốc độ thật của từng cổng Thunderbolt và thiết bị USB, cảnh báo khi ổ ngoài chỉ chạy USB 2.
+- **Báo cáo phần cứng** (Cài đặt → Chung): lưu số liệu thô vào thư mục Tải về để kiểm tra app đọc đúng.
 - **Số liệu chip nâng cao** (bật/tắt ở Cài đặt → Chung): tần số từng cụm CPU và GPU, điện năng CPU / GPU / Neural Engine / RAM — đọc qua IOReport, không cần quyền quản trị.
 - **Điện năng đã dùng** trong khoảng đang xem (Wh / kWh) ở trang Điện.
 - **Tên quạt**: đọc tên từ SMC; Mac có 2 quạt hiện "Quạt trái / Quạt phải".
+
+### Sửa lỗi
+- Tần số trên M5 Pro/Max: cụm "Hiệu năng" dùng bảng tần số riêng, bản b20–b21 có thể hiện sai.
+- Điện năng CPU trên M5 có thể luôn là 0 W: thêm nguồn đọc dự phòng.
 
 ### Cải thiện
 - Thanh menu: nhãn "CPU", "RAM" rõ hơn trên thanh menu trong suốt; biểu đồ cột có khung nền nên luôn thấy được kể cả khi tải thấp.

@@ -32,7 +32,7 @@ struct ItemPopoverView: View {
     private var kind: MenuBarItemKind { selected.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds[0] }
 
     /// Ô nào hiện danh sách tiến trình trong popover.
-    static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { kind == .cpu || kind == .memory || kind == .disk }
+    static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { [.cpu, .memory, .disk, .power].contains(kind) }
     /// Ô nào có biểu đồ lịch sử (hiện nút chọn khoảng thời gian).
     static func hasChart(_ kind: MenuBarItemKind) -> Bool { kind != .fan && kind != .battery }
 

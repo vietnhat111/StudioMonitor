@@ -61,18 +61,38 @@ enum SampleData {
             powerRails: PowerRails(voltage: 12.04, current: 1.2, power: 14.45),
             chip: ChipMetrics(clusters: [ClusterFrequency(name: "Siêu nhân", mhz: 3_120, maxMHz: 4_600),
                                          ClusterFrequency(name: "Hiệu năng", mhz: 1_850, maxMHz: 3_900)],
-                              gpuMHz: 980, gpuMaxMHz: 1_600, cpuPower: 6.4, gpuPower: 3.1, anePower: 0, dramPower: 0.9))
+                              gpuMHz: 980, gpuMaxMHz: 1_600, cpuPower: 6.4, gpuPower: 3.1, anePower: 0, dramPower: 0.9),
+            thermalPressure: .nominal, ssd: ssd, ports: ports, swapOutBytes: 3_200_000_000)
     }
 
     static let processes: [ProcessUsage] = [
         ProcessUsage(pid: getpid(), name: "Studio Monitor", cpuPercent: 1.2, memoryBytes: 64_000_000),
-        ProcessUsage(pid: 501, name: "Xcode", cpuPercent: 84.3, memoryBytes: 3_900_000_000, diskBytesPerSecond: 12_400_000),
+        ProcessUsage(pid: 501, name: "Xcode", cpuPercent: 84.3, memoryBytes: 3_900_000_000, diskBytesPerSecond: 12_400_000, watts: 3.4),
         ProcessUsage(pid: 502, name: "Google Chrome Helper (Renderer)", cpuPercent: 22.8, memoryBytes: 1_250_000_000),
         ProcessUsage(pid: 503, name: "WindowServer", cpuPercent: 12.1, memoryBytes: 860_000_000),
-        ProcessUsage(pid: 504, name: "Final Cut Pro", cpuPercent: 9.4, memoryBytes: 5_400_000_000, diskBytesPerSecond: 38_000_000),
+        ProcessUsage(pid: 504, name: "Final Cut Pro", cpuPercent: 9.4, memoryBytes: 5_400_000_000, diskBytesPerSecond: 38_000_000, watts: 0.62),
         ProcessUsage(pid: 505, name: "kernel_task", cpuPercent: 6.2, memoryBytes: 2_100_000_000, diskBytesPerSecond: 2_100_000),
         ProcessUsage(pid: 506, name: "Parallels Desktop", cpuPercent: 3.3, memoryBytes: 8_200_000_000),
     ]
+
+    /// SSD mẫu: đã dùng 4%, ghi 38 TB.
+    static let ssd: SSDHealth? = {
+        var log = [UInt8](repeating: 0, count: SSDHealth.logSize)
+        log[1] = 0x38; log[2] = 0x01; log[3] = 100; log[4] = 99; log[5] = 4
+        func put(_ value: UInt64, at offset: Int) {
+            for i in 0..<8 { log[offset + i] = UInt8(truncatingIfNeeded: value >> (8 * UInt64(i))) }
+        }
+        put(121_000_000, at: 32); put(74_000_000, at: 48); put(212, at: 112); put(940, at: 128); put(3, at: 144)
+        return SSDHealth(name: "APPLE SSD AP2048Z", log: log)
+    }()
+
+    static let ports = PortsSnapshot(
+        usb: [USBDevice(id: 1, name: "Samsung T7", vendor: "Samsung", mbps: 480, isHub: false, isStorage: true),
+              USBDevice(id: 2, name: "SanDisk Extreme Pro", vendor: "SanDisk", mbps: 10_000, isHub: false, isStorage: true),
+              USBDevice(id: 3, name: "USB Audio", vendor: "Focusrite", mbps: 480, isHub: false, isStorage: false),
+              USBDevice(id: 4, name: "USB3 Hub", vendor: "CalDigit", mbps: 10_000, isHub: true, isStorage: false)],
+        thunderbolt: [ThunderboltPort(id: "a", number: "1", isConnected: true, speed: "40 Gb/s", devices: ["CalDigit TS4"]),
+                      ThunderboltPort(id: "b", number: "2", isConnected: false, speed: "Up to 120 Gb/s", devices: [])])
 
     static let bluetooth: [BluetoothDevice] = [
         BluetoothDevice(name: "Magic Mouse", kind: .mouse, levels: [BatteryLevel(label: nil, percent: 14)]),
@@ -92,14 +112,18 @@ enum SampleData {
             if (1...6).contains(hourOfDay) && (k / 1_440) % 3 == 0 { return nil }  // ngủ đêm
             let day = sin(Double(k) / 1_440 * 2 * .pi)
             let cpu = min(0.95, max(0.02, 0.25 + 0.15 * day + 0.08 * sin(Double(k) / 37)))
-            return HistoryBucket(time: t, cpu: cpu, cpuSystem: cpu * 0.3, memory: 0.6 + 0.08 * day,
+            // Hai đợt giảm tốc mẫu: hôm qua 6 phút, 3 ngày trước 2 phút.
+            let ago = count - k
+            let throttled = (1_500..<1_506).contains(ago) || (4_400..<4_402).contains(ago)
+            return HistoryBucket(time: t, cpu: throttled ? 0.93 : cpu, cpuSystem: cpu * 0.3, memory: 0.6 + 0.08 * day,
                                  networkIn: max(0, 900_000 + 800_000 * sin(Double(k) / 53)),
                                  networkOut: max(0, 200_000 + 180_000 * sin(Double(k) / 71)),
                                  diskRead: max(0, 20_000_000 + 18_000_000 * sin(Double(k) / 29)),
                                  diskWrite: max(0, 9_000_000 + 8_000_000 * sin(Double(k) / 41)),
                                  gpu: min(1, max(0, 0.3 + 0.25 * sin(Double(k) / 90))),
-                                 temperature: 50 + 9 * day + 3 * sin(Double(k) / 23),
-                                 power: max(8, 40 + 20 * day + 8 * sin(Double(k) / 31)))
+                                 temperature: throttled ? 103 : 50 + 9 * day + 3 * sin(Double(k) / 23),
+                                 power: max(8, 40 + 20 * day + 8 * sin(Double(k) / 31)),
+                                 throttled: throttled ? 0.8 : 0, fan: throttled ? 3_600 : 1_050)
         }
     }
 

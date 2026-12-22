@@ -27,6 +27,10 @@ final class AppModel: ObservableObject {
     @Published var settings: AppSettings {
         didSet { applySettings(old: oldValue) }
     }
+    /// Các đợt giảm tốc vì nhiệt và lượng ghi SSD mỗi ngày, tính lại mỗi phút từ lịch sử.
+    @Published private(set) var throttleReport = ThrottleReport.empty
+    @Published private(set) var dailyWrites: Double?
+    @Published private(set) var diagnosticsMessage: String?
     let systemInfo: SystemInfo
 
     /// Phát sau khi snapshot và lịch sử đã cập nhật xong (khác `$snapshot` phát trước khi gán).
@@ -97,7 +101,7 @@ final class AppModel: ObservableObject {
         self.history = history
         self.storedBuckets = buckets
         refreshChart(now: snapshot.timestamp.timeIntervalSince1970)
-        insights = InsightEngine.insights(buckets, now: snapshot.timestamp)
+        updateDerived(now: snapshot.timestamp)
         internet = .online("Ethernet")
         publicIP = .value("113.161.24.87")
     }
@@ -122,6 +126,26 @@ final class AppModel: ObservableObject {
         var all = storedBuckets
         if let partial = aggregator.partial { all.append(partial) }
         return HistoryCSV.make(all)
+    }
+
+    // MARK: Phần cứng
+
+    func refreshPorts() { service?.refreshPorts() }
+
+    /// Ghi báo cáo số liệu thô vào thư mục Tải về.
+    func saveDiagnostics() {
+        diagnosticsMessage = "Đang ghi…"
+        service?.diagnostics { [weak self] text in
+            DispatchQueue.global(qos: .utility).async {
+                let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                let url = folder?.appendingPathComponent("StudioMonitor-chan-doan.txt")
+                let saved = url.map { (try? text.write(to: $0, atomically: true, encoding: .utf8)) != nil } ?? false
+                DispatchQueue.main.async {
+                    self?.diagnosticsMessage = saved ? "Đã lưu StudioMonitor-chan-doan.txt vào thư mục Tải về."
+                        : "Không ghi được vào thư mục Tải về."
+                }
+            }
+        }
     }
 
     // MARK: Tiến trình
@@ -210,8 +234,15 @@ final class AppModel: ObservableObject {
         widget.publish(WidgetPayload.make(snapshot: s, lastHour: lastHour, info: systemInfo))
     }
 
+    private func updateDerived(now: Date) {
+        insights = HardwareInsights.make(ssd: snapshot?.ssd, ports: snapshot?.ports)
+            + InsightEngine.insights(storedBuckets, now: now)
+        throttleReport = ThrottleReport.make(storedBuckets)
+        dailyWrites = SSDLifespan.dailyWrites(storedBuckets)
+    }
+
     private func refreshInsights() {
-        insights = InsightEngine.insights(storedBuckets, now: Date())
+        updateDerived(now: Date())
     }
 
     private func refreshChart(now: TimeInterval = Date().timeIntervalSince1970) {

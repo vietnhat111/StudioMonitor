@@ -66,6 +66,15 @@ public enum InsightEngine {
                 tone: hot ? .warning : .good))
         }
 
+        // Giảm tốc vì nhiệt trong 24 giờ.
+        let throttle = ThrottleReport.make(day)
+        if throttle.totalSeconds > 0 {
+            out.insert(Insight(key: "throttle", symbol: "tortoise",
+                               title: "Máy bị giảm tốc \(ThrottleReport.duration(throttle.totalSeconds))",
+                               detail: "\(throttle.episodes.count) đợt trong 24 giờ. Xem trang Nhiệt độ để biết lúc nào và vì sao.",
+                               tone: .warning), at: 0)
+        }
+
         // 3. Thời gian CPU chạy rất cao.
         let busyMinutes = Int(Double(day.filter { $0.cpu >= busyCPU }.count) * minutes)
         if busyMinutes > 0 {
@@ -123,9 +132,27 @@ public enum InsightEngine {
     static func sameDay(_ a: Date, _ b: Date, _ c: Calendar) -> Bool { c.isDate(a, inSameDayAs: b) }
 }
 
+/// Nhận xét từ tình trạng phần cứng hiện tại (không cần lịch sử).
+public enum HardwareInsights {
+    public static func make(ssd: SSDHealth?, ports: PortsSnapshot?) -> [Insight] {
+        var out: [Insight] = []
+        if let ssd, ssd.needsAttention {
+            out.append(Insight(key: "ssd", symbol: "internaldrive", title: "SSD cần chú ý",
+                               detail: "Tuổi thọ còn \(ssd.lifeLeftPercent)%, \(ssd.mediaErrors) lỗi dữ liệu. Hãy sao lưu sớm.",
+                               tone: .warning))
+        }
+        for d in ports?.slowStorage ?? [] {
+            out.append(Insight(key: "usb-\(d.id)", symbol: "cable.connector", title: "\(d.name) đang chạy chậm",
+                               detail: "Chỉ kết nối \(USBSpeed.describe(d.mbps)). Thử đổi cáp hoặc cắm thẳng vào máy.",
+                               tone: .warning))
+        }
+        return out
+    }
+}
+
 /// Xuất lịch sử theo phút ra CSV (mở được bằng Numbers / Excel).
 public enum HistoryCSV {
-    public static let header = "thoi_gian,cpu_pct,cpu_he_thong_pct,gpu_pct,ram_pct,nhiet_do_c,cong_suat_w,mang_xuong_Bps,mang_len_Bps,doc_dia_Bps,ghi_dia_Bps"
+    public static let header = "thoi_gian,cpu_pct,cpu_he_thong_pct,gpu_pct,ram_pct,nhiet_do_c,cong_suat_w,mang_xuong_Bps,mang_len_Bps,doc_dia_Bps,ghi_dia_Bps,giam_toc_pct,quat_rpm"
 
     public static func make(_ buckets: [HistoryBucket], timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
@@ -140,7 +167,7 @@ public enum HistoryCSV {
             lines.append([
                 f.string(from: Date(timeIntervalSince1970: b.time)), pct(b.cpu), pct(b.cpuSystem), pct(b.gpu),
                 pct(b.memory), num(b.temperature), num(b.power), num(b.networkIn, 0), num(b.networkOut, 0),
-                num(b.diskRead, 0), num(b.diskWrite, 0),
+                num(b.diskRead, 0), num(b.diskWrite, 0), pct(b.throttled), num(b.fan, 0),
             ].joined(separator: ","))
         }
         return lines.joined(separator: "\n") + "\n"

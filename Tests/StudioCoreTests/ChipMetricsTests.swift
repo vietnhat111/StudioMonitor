@@ -14,20 +14,36 @@ final class ChipMetricsTests: XCTestCase {
         XCTAssertEqual(FrequencyTable.parse([1, 2, 3]), [])
     }
 
-    func testAverageFrequency() {
-        XCTAssertEqual(FrequencyTable.average(residencies: [1, 3], table: [1000, 2000]), 1750)
-        XCTAssertEqual(FrequencyTable.average(residencies: [0, 0], table: [1000, 2000]), 0)
-        XCTAssertNil(FrequencyTable.average(residencies: [1], table: [1000, 2000]))
+    func testWeightedFrequency() {
+        let states: [(name: String, residency: Int64)] = [("DOWN", 5), ("IDLE", 90), ("V0", 1), ("V1", 3)]
+        let r = FrequencyTable.weighted(states: states, table: [1000, 2000])
+        XCTAssertEqual(r?.time, 4)
+        XCTAssertEqual(r?.sum, 7000)
+        XCTAssertNil(FrequencyTable.weighted(states: states, table: [1000, 2000, 3000]), "sai bảng thì không đoán")
+        XCTAssertNil(FrequencyTable.weighted(states: states, table: []))
         XCTAssertTrue(FrequencyTable.isIdle("IDLE"))
-        XCTAssertTrue(FrequencyTable.isIdle("off"))
         XCTAssertFalse(FrequencyTable.isIdle("V0P5"))
     }
 
-    func testPickTable() {
-        let tables = ["voltage-states1-sram": [1.0, 2], "voltage-states5-sram": [1.0, 2, 3], "voltage-states8": [1.0, 2, 3, 4]]
-        XCTAssertEqual(FrequencyTable.pick(stateCount: 3, preferred: ["voltage-states5-sram"], tables: tables), [1, 2, 3])
-        XCTAssertEqual(FrequencyTable.pick(stateCount: 4, preferred: ["voltage-states5-sram"], tables: tables), [1, 2, 3, 4])
-        XCTAssertNil(FrequencyTable.pick(stateCount: 7, preferred: [], tables: tables))
+    func testM5MaxTableSelection() {
+        // Byte thật của acc-clusters trên M5 Max: bảng 22 hạng 0, 23 hạng 1 (Performance), 5 hạng 2 (Super).
+        let acc: [UInt8] = [0x16, 0, 0, 0, 0, 0, 0, 0, 0x17, 1, 0, 0, 0, 0, 0, 0, 0x05, 2, 0, 0, 0, 0, 0, 0]
+        let m5: Set<String> = ["voltage-states5-sram", "voltage-states22-sram", "voltage-states23-sram"]
+        XCTAssertEqual(CPUCoreChannel("MCPU3")?.tableKey(accClusters: acc, available: m5), "voltage-states23-sram")
+        XCTAssertEqual(CPUCoreChannel("PCPU0")?.tableKey(accClusters: acc, available: m5), "voltage-states5-sram")
+        XCTAssertNil(CPUCoreChannel("MCPU3")?.tableKey(accClusters: nil, available: m5))
+        let m1: Set<String> = ["voltage-states1-sram", "voltage-states5-sram"]
+        XCTAssertEqual(CPUCoreChannel("DIE_1_ECPU0")?.tableKey(accClusters: nil, available: m1), "voltage-states1-sram")
+        XCTAssertNil(CPUCoreChannel("GPUPH"))
+    }
+
+    func testPowerHistogram() {
+        XCTAssertTrue(PowerHistogram.isCPUCluster("PACC0"))
+        XCTAssertTrue(PowerHistogram.isCPUCluster("MACC1 SRAM"))
+        XCTAssertFalse(PowerHistogram.isCPUCluster("AGX"))
+        XCTAssertFalse(PowerHistogram.isCPUCluster("PACC0 DTL"))
+        XCTAssertEqual(PowerHistogram.watts([("1W", 50), ("4W", 25), ("6W", 25)]), 2.5)
+        XCTAssertNil(PowerHistogram.watts([("IDLE", 50), ("V0", 25)]))
     }
 
     func testEnergyUnits() {

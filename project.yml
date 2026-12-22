@@ -39,6 +39,7 @@ targets:
         INFOPLIST_FILE: packaging/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.vietnhat.StudioMonitor
         PRODUCT_NAME: StudioMonitor
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/StudioMonitor/Bridge/StudioMonitor-Bridging-Header.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: StudioCore

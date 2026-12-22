@@ -39,18 +39,15 @@ final class IOReportSampler {
     private enum Group {
         static let energy = "Energy Model"
         static let cpu = "CPU Stats"
-        static let cpuClusters = "CPU Complex Performance States"
+        static let cpuCores = "CPU Core Performance States"
         static let gpu = "GPU Stats"
         static let gpuStates = "GPU Performance States"
         static let gpuChannel = "GPUPH"
+        static let pmp = "PMP"
+        static let pmpEnergy = "Energy"
     }
 
-    /// Khoá bảng tần số quen thuộc trong "pmgr" (M1–M4); chip mới hơn chọn theo số mức khớp.
-    private enum TableKey {
-        static let efficiency = ["voltage-states1-sram"]
-        static let performance = ["voltage-states5-sram"]
-        static let gpu = ["voltage-states9", "voltage-states9-sram"]
-    }
+    private static let gpuTable = "voltage-states9"
 
     private var api: API?
     private var failed = false
@@ -58,6 +55,7 @@ final class IOReportSampler {
     private var subscribed: CFMutableDictionary?
     private var previous: (sample: CFDictionary, time: TimeInterval)?
     private var tables: [String: [Double]] = [:]
+    private var accClusters: [UInt8]?
     private let highTitle: String
     private let lowTitle: String
 
@@ -84,8 +82,10 @@ final class IOReportSampler {
 
     private func parse(_ channels: [CFDictionary], seconds: Double, api: API) -> ChipMetrics {
         var energy: [EnergyChannel: Double] = [:]
-        var clusters: [(name: String, mhz: Double, max: Double)] = []
+        var high = TierSum(), low = TierSum()
+        var histogram: [Double] = []
         var metrics = ChipMetrics()
+        let available = Set(tables.keys)
 
         for ch in channels {
             let group = api.group(ch)?.takeUnretainedValue() as String? ?? ""
@@ -97,52 +97,54 @@ final class IOReportSampler {
                       let unit = api.unit(ch)?.takeUnretainedValue() as String?,
                       let joules = EnergyUnit.joules(api.integer(ch, 0), unit: unit) else { continue }
                 energy[kind, default: 0] += joules
-            case Group.cpu where sub == Group.cpuClusters:
-                let preferred = name.hasPrefix("E") ? TableKey.efficiency : TableKey.performance
-                if let f = frequency(ch, preferred: preferred, api: api) { clusters.append((name, f.mhz, f.max)) }
+            case Group.cpu where sub == Group.cpuCores:
+                guard let core = CPUCoreChannel(name),
+                      let key = core.tableKey(accClusters: accClusters, available: available),
+                      let table = tables[key],
+                      let part = FrequencyTable.weighted(states: states(ch, api), table: table) else { continue }
+                if core == .performance { high.add(part, table) } else { low.add(part, table) }
             case Group.gpu where sub == Group.gpuStates && name == Group.gpuChannel:
-                if let f = frequency(ch, preferred: TableKey.gpu, api: api) {
-                    metrics.gpuMHz = f.mhz
-                    metrics.gpuMaxMHz = f.max
-                }
+                guard let table = tables[Self.gpuTable],
+                      let part = FrequencyTable.weighted(states: states(ch, api), table: table) else { continue }
+                metrics.gpuMHz = part.time > 0 ? part.sum / part.time : 0
+                metrics.gpuMaxMHz = table.max()
+            case Group.pmp where sub == Group.pmpEnergy && PowerHistogram.isCPUCluster(name):
+                if let w = PowerHistogram.watts(states(ch, api)) { histogram.append(w) }
             default:
                 continue
             }
         }
 
         metrics.cpuPower = energy[.cpu].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
+        // M5: "Energy Model" có thể luôn báo 0 cho CPU → dùng biểu đồ phân bố công suất từng cụm.
+        if (metrics.cpuPower ?? 0) <= 0, !histogram.isEmpty { metrics.cpuPower = histogram.reduce(0, +) }
         metrics.gpuPower = energy[.gpu].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
         metrics.anePower = energy[.ane].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
         metrics.dramPower = energy[.dram].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
-        metrics.clusters = Self.group(clusters, high: highTitle, low: lowTitle)
+        metrics.clusters = [high.frequency(highTitle), low.frequency(lowTitle)].compactMap { $0 }
         return metrics
     }
 
-    /// Cụm có tần số tối đa cao nhất là cụm "cao" (perflevel0), còn lại là cụm "thấp"; gộp cụm cùng loại.
-    private static func group(_ raw: [(name: String, mhz: Double, max: Double)], high: String, low: String)
-        -> [ClusterFrequency] {
-        guard let top = raw.map(\.max).max() else { return [] }
-        let hi = raw.filter { $0.max >= top * 0.98 }
-        let lo = raw.filter { $0.max < top * 0.98 }
-        func merge(_ items: [(name: String, mhz: Double, max: Double)], _ title: String) -> ClusterFrequency? {
-            guard !items.isEmpty else { return nil }
-            return ClusterFrequency(name: title, mhz: items.map(\.mhz).max() ?? 0, maxMHz: items.map(\.max).max() ?? 0)
+    /// Cộng dồn các nhân cùng cụm, trọng số là thời gian đang chạy.
+    private struct TierSum {
+        var time = 0.0, sum = 0.0, maxMHz = 0.0
+
+        mutating func add(_ part: (time: Double, sum: Double), _ table: [Double]) {
+            time += part.time
+            sum += part.sum
+            maxMHz = max(maxMHz, table.max() ?? 0)
         }
-        return [merge(hi, high), merge(lo, low)].compactMap { $0 }
+
+        func frequency(_ title: String) -> ClusterFrequency? {
+            guard maxMHz > 0 else { return nil }
+            return ClusterFrequency(name: title, mhz: time > 0 ? sum / time : 0, maxMHz: maxMHz)
+        }
     }
 
-    private func frequency(_ ch: CFDictionary, preferred: [String], api: API) -> (mhz: Double, max: Double)? {
-        let count = api.stateCount(ch)
-        guard count > 0 else { return nil }
-        var residencies: [Int64] = []
-        for i in 0..<count {
-            let state = api.stateName(ch, i)?.takeUnretainedValue() as String? ?? ""
-            if FrequencyTable.isIdle(state) { continue }
-            residencies.append(api.residency(ch, i))
+    private func states(_ ch: CFDictionary, _ api: API) -> [(name: String, residency: Int64)] {
+        (0..<max(0, api.stateCount(ch))).map {
+            (api.stateName(ch, $0)?.takeUnretainedValue() as String? ?? "", api.residency(ch, $0))
         }
-        guard let table = FrequencyTable.pick(stateCount: residencies.count, preferred: preferred, tables: tables),
-              let mhz = FrequencyTable.average(residencies: residencies, table: table) else { return nil }
-        return (mhz, table.max() ?? 0)
     }
 
     // MARK: - Khởi tạo
@@ -156,11 +158,11 @@ final class IOReportSampler {
             failed = true
             return false
         }
-        if let cpu = api.copyChannels(Group.cpu as CFString, nil, 0, 0, 0)?.takeRetainedValue() {
-            api.merge(energy, cpu, nil)
-        }
-        if let gpu = api.copyChannels(Group.gpu as CFString, nil, 0, 0, 0)?.takeRetainedValue() {
-            api.merge(energy, gpu, nil)
+        // Chỉ đăng ký đúng nhóm con cần dùng để mỗi lần đọc nhẹ nhất.
+        for (group, sub) in [(Group.cpu, Group.cpuCores), (Group.gpu, Group.gpuStates), (Group.pmp, Group.pmpEnergy)] {
+            if let extra = api.copyChannels(group as CFString, sub as CFString, 0, 0, 0)?.takeRetainedValue() {
+                api.merge(energy, extra, nil)
+            }
         }
         var subbed: Unmanaged<CFMutableDictionary>?
         guard let sub = api.subscribe(nil, energy, &subbed, 0, nil), let subbed else {
@@ -169,7 +171,7 @@ final class IOReportSampler {
         }
         subscription = sub
         subscribed = subbed.takeRetainedValue()
-        tables = Self.readTables()
+        (tables, accClusters) = Self.readTables()
         return true
     }
 
@@ -198,21 +200,50 @@ final class IOReportSampler {
     }
 
     /// Bảng tần số trong thiết bị "pmgr" của IORegistry: mọi thuộc tính "voltage-states*".
-    private static func readTables() -> [String: [Double]] {
+    private static func readTables() -> (tables: [String: [Double]], accClusters: [UInt8]?) {
         var result: [String: [Double]] = [:]
+        var clusters: [UInt8]?
         SystemAPI.forEachService(matching: "AppleARMIODevice") { service in
             var nameBuf = [CChar](repeating: 0, count: 128)
             guard IORegistryEntryGetName(service, &nameBuf) == KERN_SUCCESS,
-                  String(cString: nameBuf) == "pmgr" else { return }
+                  ["pmgr", "pmgr-child"].contains(String(cString: nameBuf)) else { return }
             var props: Unmanaged<CFMutableDictionary>?
             guard IORegistryEntryCreateCFProperties(service, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
                   let dict = props?.takeRetainedValue() as? [String: Any] else { return }
+            if clusters == nil, let data = dict["acc-clusters"] as? Data { clusters = [UInt8](data) }
             for (key, value) in dict where key.hasPrefix("voltage-states") {
                 guard let data = value as? Data else { continue }
                 let table = FrequencyTable.parse([UInt8](data))
-                if !table.isEmpty { result[key] = table }
+                if !table.isEmpty, result[key] == nil { result[key] = table }
             }
         }
-        return result
+        return (result, clusters)
+    }
+
+    // MARK: - Chẩn đoán
+
+    /// Tên kênh và bảng tần số thật của máy, để đối chiếu khi số liệu sai trên chip mới.
+    func diagnostics() -> [String] {
+        guard prepare(), let api, let subscription, let subscribed,
+              let sample = api.samples(subscription, subscribed, nil)?.takeRetainedValue(),
+              let channels = (sample as NSDictionary)["IOReportChannels"] as? [NSDictionary] else {
+            return ["IOReport: không dùng được"]
+        }
+        var lines = ["acc-clusters: \(accClusters.map { $0.map { String(format: "%02x", $0) }.joined() } ?? "không có")"]
+        for key in tables.keys.sorted() {
+            let t = tables[key] ?? []
+            lines.append("\(key): \(t.count) mức, \(Int(t.min() ?? 0))–\(Int(t.max() ?? 0)) MHz")
+        }
+        for item in channels {
+            let ch = item as CFDictionary
+            let path = [api.group(ch), api.subGroup(ch), api.channelName(ch)]
+                .map { $0?.takeUnretainedValue() as String? ?? "-" }
+            guard path[0] != Group.energy || EnergyChannel.classify(path[2]) != nil else { continue }
+            let list = path[0] == Group.energy ? [] : states(ch, api)
+            let unit = api.unit(ch)?.takeUnretainedValue() as String? ?? ""
+            lines.append(path.joined(separator: " / ") + (list.isEmpty ? " = \(api.integer(ch, 0)) \(unit)"
+                : " [\(list.count)]: " + list.map(\.name).joined(separator: " ")))
+        }
+        return lines
     }
 }

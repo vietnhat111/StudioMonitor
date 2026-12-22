@@ -124,6 +124,10 @@ public enum SMCKey {
     public static let dcInVoltage = "VD0R"
     public static let dcInCurrent = "ID0R"
     public static let dcInPower = "PDTR"
+    /// Công suất cả máy: có máy để bàn trả 0 ở khoá đầu nên thử lần lượt.
+    public static let systemPowerCandidates = [systemPower, dcInPower, "PD0R"]
+    /// Công suất RAM theo từng đế chip.
+    public static let dramPower = (1...4).map { "PZD\($0)" }
 }
 
 /// Điện áp / dòng / công suất nguồn vào đọc từ SMC; trường nào không đọc được là nil.

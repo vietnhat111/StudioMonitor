@@ -10,15 +10,11 @@ import StudioCore
 final class BluetoothSampler {
     private static let hidEveryTicks = 15            // ~30 giây
     private static let profilerEvery: TimeInterval = 300
-    private static let profilerTimeout: TimeInterval = 20
 
     private var tick = Int.max
     private var hidDevices: [BluetoothDevice] = []
-    private var lastProfilerRun: TimeInterval = 0
-    private let profilerQueue = DispatchQueue(label: "studio.monitor.bluetooth", qos: .background)
-    private let lock = NSLock()
-    private var profilerDevices: [BluetoothDevice] = []
-    private var profilerRunning = false
+    private let profiler = ProfilerFeed(dataType: "SPBluetoothDataType", every: profilerEvery,
+                                        parse: BluetoothParser.parseSystemProfiler)
 
     func sample(time: TimeInterval) -> [BluetoothDevice] {
         if tick >= Self.hidEveryTicks {
@@ -26,14 +22,7 @@ final class BluetoothSampler {
             hidDevices = Self.readHID()
         }
         tick += 1
-        if time - lastProfilerRun >= Self.profilerEvery || lastProfilerRun == 0 {
-            lastProfilerRun = time
-            startProfiler()
-        }
-        lock.lock()
-        let fromProfiler = profilerDevices
-        lock.unlock()
-        return BluetoothParser.merge(primary: hidDevices, secondary: fromProfiler)
+        return BluetoothParser.merge(primary: hidDevices, secondary: profiler.latest(time: time) ?? [])
     }
 
     private static func readHID() -> [BluetoothDevice] {
@@ -48,38 +37,5 @@ final class BluetoothSampler {
                                            levels: [BatteryLevel(label: nil, percent: percent)]))
         }
         return devices
-    }
-
-    private func startProfiler() {
-        lock.lock()
-        if profilerRunning { lock.unlock(); return }
-        profilerRunning = true
-        lock.unlock()
-        profilerQueue.async { [weak self] in
-            let devices = Self.runProfiler()
-            guard let self else { return }
-            self.lock.lock()
-            if let devices { self.profilerDevices = devices }
-            self.profilerRunning = false
-            self.lock.unlock()
-        }
-    }
-
-    /// nil = không chạy được (giữ kết quả cũ).
-    private static func runProfiler() -> [BluetoothDevice]? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
-        process.arguments = ["SPBluetoothDataType", "-json", "-detailLevel", "basic"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
-        let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + profilerTimeout, execute: timer)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        timer.cancel()
-        guard process.terminationStatus == 0 else { return nil }
-        return BluetoothParser.parseSystemProfiler(data)
     }
 }

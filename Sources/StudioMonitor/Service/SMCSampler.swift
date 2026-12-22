@@ -15,8 +15,8 @@ final class SMCSampler {
         if connection != 0 { IOServiceClose(connection) }
     }
 
-    func sample() -> (fans: [FanReading], power: Double?, rails: PowerRails?) {
-        guard open() else { return ([], nil, nil) }
+    func sample() -> (fans: [FanReading], power: Double?, rails: PowerRails?, dram: Double?) {
+        guard open() else { return ([], nil, nil, nil) }
         if fanCount == nil {
             fanCount = min(SMCKey.maxFans, max(0, Int(read(SMCKey.fanCount) ?? 0)))
         }
@@ -28,7 +28,10 @@ final class SMCSampler {
         }
         let rails = PowerRails(voltage: read(SMCKey.dcInVoltage), current: read(SMCKey.dcInCurrent),
                                power: read(SMCKey.dcInPower))
-        return (fans, read(SMCKey.systemPower).map { max(0, $0) }, rails.isEmpty ? nil : rails)
+        let totals = SMCKey.systemPowerCandidates.compactMap { read($0) }
+        let dram = SMCKey.dramPower.compactMap { read($0) }.filter { $0.isFinite && $0 >= 0 }
+        return (fans, totals.first { $0 > 0 } ?? totals.first.map { max(0, $0) }, rails.isEmpty ? nil : rails,
+                dram.isEmpty ? nil : dram.reduce(0, +))
     }
 
     private func open() -> Bool {

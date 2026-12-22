@@ -24,7 +24,7 @@ public enum UsageLevel: Sendable {
 }
 
 public enum AlertKind: String, CaseIterable, Sendable {
-    case cpu, memory, temperature, disk
+    case cpu, memory, temperature, disk, throttling
 }
 
 public struct AlertThresholds: Codable, Equatable, Sendable {
@@ -64,9 +64,12 @@ public struct AlertInputs: Sendable {
     public let temperature: Double?
     /// Phần trống của ổ khởi động 0…1; nil = không biết.
     public let diskFreeFraction: Double?
-    public init(cpuFraction: Double, memoryFraction: Double, temperature: Double?, diskFreeFraction: Double? = nil) {
+    /// macOS đang giảm tốc máy vì nhiệt.
+    public let throttling: Bool
+    public init(cpuFraction: Double, memoryFraction: Double, temperature: Double?, diskFreeFraction: Double? = nil,
+                throttling: Bool = false) {
         self.cpuFraction = cpuFraction; self.memoryFraction = memoryFraction; self.temperature = temperature
-        self.diskFreeFraction = diskFreeFraction
+        self.diskFreeFraction = diskFreeFraction; self.throttling = throttling
     }
 }
 
@@ -93,6 +96,7 @@ public struct AlertEvaluator: Sendable {
         case .disk:
             guard let free = input.diskFreeFraction else { return false }
             return free * 100 <= t.diskFreePercent
+        case .throttling: return input.throttling
         }
     }
 

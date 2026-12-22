@@ -8,13 +8,15 @@ final class MemorySampler {
     private let pageSize = UInt64(getpagesize())
     private let totalBytes = ProcessInfo.processInfo.physicalMemory
 
-    func sample() -> (usage: MemoryUsage, swapUsed: UInt64, freePercent: Int?) {
-        (readUsage() ?? MemoryUsage(total: totalBytes, used: 0, app: 0, wired: 0, compressed: 0, cached: 0),
-         readSwapUsed(),
-         SystemAPI.sysctlInt("kern.memorystatus_level"))
+    func sample() -> (usage: MemoryUsage, swapUsed: UInt64, freePercent: Int?, swapOut: UInt64?) {
+        let stats = readStats()
+        return (stats.map(usage) ?? MemoryUsage(total: totalBytes, used: 0, app: 0, wired: 0, compressed: 0, cached: 0),
+                readSwapUsed(),
+                SystemAPI.sysctlInt("kern.memorystatus_level"),
+                stats.map { $0.swapouts * pageSize })
     }
 
-    private func readUsage() -> MemoryUsage? {
+    private func readStats() -> vm_statistics64? {
         var stats = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride)
         let result = withUnsafeMutablePointer(to: &stats) { ptr in
@@ -22,7 +24,10 @@ final class MemorySampler {
                 host_statistics64(host, HOST_VM_INFO64, $0, &count)
             }
         }
-        guard result == KERN_SUCCESS else { return nil }
+        return result == KERN_SUCCESS ? stats : nil
+    }
+
+    private func usage(_ stats: vm_statistics64) -> MemoryUsage {
         let pages = MemoryPages(
             internalPages: UInt64(stats.internal_page_count),
             purgeable: UInt64(stats.purgeable_count),

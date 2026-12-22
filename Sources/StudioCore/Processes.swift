@@ -7,10 +7,21 @@ public struct ProcessUsage: Identifiable, Equatable, Sendable {
     public let memoryBytes: UInt64
     /// Byte đọc + ghi ổ đĩa mỗi giây.
     public let diskBytesPerSecond: Double
+    /// Watt phần CPU của tiến trình (macOS không tính phần GPU); 0 nếu không đọc được.
+    public let watts: Double
 
-    public init(pid: Int32, name: String, cpuPercent: Double, memoryBytes: UInt64, diskBytesPerSecond: Double = 0) {
+    public init(pid: Int32, name: String, cpuPercent: Double, memoryBytes: UInt64, diskBytesPerSecond: Double = 0,
+                watts: Double = 0) {
         self.pid = pid; self.name = name; self.cpuPercent = cpuPercent; self.memoryBytes = memoryBytes
-        self.diskBytesPerSecond = diskBytesPerSecond
+        self.diskBytesPerSecond = diskBytesPerSecond; self.watts = watts
+    }
+}
+
+public enum ProcessEnergy {
+    /// Watt giữa hai lần đọc năng lượng cộng dồn (nano Jun / nano giây = Watt).
+    public static func watts(previous: UInt64, current: UInt64, elapsedNanos: UInt64) -> Double {
+        guard elapsedNanos > 0, current >= previous else { return 0 }
+        return Double(current - previous) / Double(elapsedNanos)
     }
 }
 
@@ -31,7 +42,7 @@ public enum ProcessCPU {
 }
 
 public enum ProcessSort: String, CaseIterable, Sendable {
-    case cpu, memory, disk
+    case cpu, memory, disk, power
 }
 
 public enum TopProcesses {
@@ -48,6 +59,9 @@ public enum TopProcesses {
                 if a.cpuPercent != b.cpuPercent { return a.cpuPercent > b.cpuPercent }
             case .disk:
                 if a.diskBytesPerSecond != b.diskBytesPerSecond { return a.diskBytesPerSecond > b.diskBytesPerSecond }
+                if a.cpuPercent != b.cpuPercent { return a.cpuPercent > b.cpuPercent }
+            case .power:
+                if a.watts != b.watts { return a.watts > b.watts }
                 if a.cpuPercent != b.cpuPercent { return a.cpuPercent > b.cpuPercent }
             }
             return a.pid < b.pid

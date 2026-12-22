@@ -7,6 +7,7 @@ import StudioCore
 final class ProcessSampler {
     private var previousCPU: [pid_t: UInt64] = [:]
     private var previousDisk: [pid_t: UInt64] = [:]
+    private var previousEnergy: [pid_t: UInt64] = [:]
     private var previousTime: UInt64 = 0
     private let timebase: (numer: Double, denom: Double) = {
         var info = mach_timebase_info_data_t()
@@ -22,6 +23,7 @@ final class ProcessSampler {
 
         var current: [pid_t: UInt64] = [:]
         var currentDisk: [pid_t: UInt64] = [:]
+        var currentEnergy: [pid_t: UInt64] = [:]
         var items: [ProcessUsage] = []
         for pid in listPids() where pid > 0 {
             guard let info = rusage(pid) else { continue }
@@ -35,11 +37,18 @@ final class ProcessSampler {
             let diskRate = previousDisk[pid].map {
                 ProcessDisk.rate(previous: $0, current: diskBytes, elapsedNanos: elapsed)
             } ?? 0
+            let energy = energyNanojoules(pid)
+            currentEnergy[pid] = energy
+            var watts = 0.0
+            if let energy, let before = previousEnergy[pid] {
+                watts = ProcessEnergy.watts(previous: before, current: energy, elapsedNanos: elapsed)
+            }
             items.append(ProcessUsage(pid: pid, name: "", cpuPercent: percent, memoryBytes: info.ri_phys_footprint,
-                                      diskBytesPerSecond: diskRate))
+                                      diskBytesPerSecond: diskRate, watts: watts))
         }
         previousCPU = current // bỏ tiến trình đã thoát
         previousDisk = currentDisk
+        previousEnergy = currentEnergy
 
         // Chỉ tra tên cho các tiến trình hiển thị.
         return TopProcesses.union(items, limit: limit).map {
@@ -53,6 +62,7 @@ final class ProcessSampler {
     func reset() {
         previousCPU.removeAll()
         previousDisk.removeAll()
+        previousEnergy.removeAll()
         previousTime = 0
     }
 
@@ -77,6 +87,17 @@ final class ProcessSampler {
             }
         }
         return result == 0 ? info : nil
+    }
+
+    /// Năng lượng CPU cộng dồn của tiến trình (nano Jun). Gọi riêng để máy không hỗ trợ v6 vẫn có các số khác.
+    private func energyNanojoules(_ pid: pid_t) -> UInt64? {
+        var info = rusage_info_v6()
+        let result = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V6, $0)
+            }
+        }
+        return result == 0 ? info.ri_energy_nj : nil
     }
 
     private func toNanos(_ ticks: UInt64) -> UInt64 {

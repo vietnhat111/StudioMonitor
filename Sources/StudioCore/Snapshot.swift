@@ -57,6 +57,11 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var diskTotals: ByteTotals?
     public var powerRails: PowerRails?
     public var chip: ChipMetrics?
+    public var thermalPressure: ThermalPressure?
+    public var ssd: SSDHealth?
+    public var ports: PortsSnapshot?
+    /// Dữ liệu đã đẩy ra swap từ lúc bật máy (trước khi nén).
+    public var swapOutBytes: UInt64?
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
@@ -65,7 +70,8 @@ public struct MetricsSnapshot: Equatable, Sendable {
                 cpuLoad: CPULoad? = nil, networkTotals: SessionTotals = SessionTotals(),
                 networkInterface: NetworkInterface? = nil, bluetooth: [BluetoothDevice] = [],
                 loadAverage: [Double] = [], diskTotals: ByteTotals? = nil, powerRails: PowerRails? = nil,
-                chip: ChipMetrics? = nil) {
+                chip: ChipMetrics? = nil, thermalPressure: ThermalPressure? = nil, ssd: SSDHealth? = nil,
+                ports: PortsSnapshot? = nil, swapOutBytes: UInt64? = nil) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
@@ -75,12 +81,14 @@ public struct MetricsSnapshot: Equatable, Sendable {
         self.networkTotals = networkTotals; self.networkInterface = networkInterface
         self.bluetooth = bluetooth
         self.loadAverage = loadAverage; self.diskTotals = diskTotals; self.powerRails = powerRails
-        self.chip = chip
+        self.chip = chip; self.thermalPressure = thermalPressure; self.ssd = ssd; self.ports = ports
+        self.swapOutBytes = swapOutBytes
     }
 
     public var alertInputs: AlertInputs {
         AlertInputs(cpuFraction: cpuTotal, memoryFraction: memory.fraction, temperature: temperatures.primary,
-                    diskFreeFraction: diskSpace.map { 1 - $0.usedFraction })
+                    diskFreeFraction: diskSpace.map { 1 - $0.usedFraction },
+                    throttling: thermalPressure?.isThrottling ?? false)
     }
 }
 
@@ -98,6 +106,8 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
     public let diskRead: Double
     public let diskWrite: Double
     public let power: Double?
+    public let throttled: Double?
+    public let fan: Double?
 
     public init(_ s: MetricsSnapshot) {
         timestamp = s.timestamp
@@ -111,5 +121,7 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
         diskRead = s.disk.inPerSecond
         diskWrite = s.disk.outPerSecond
         power = s.systemPower
+        throttled = s.thermalPressure.map { $0.isThrottling ? 1 : 0 }
+        fan = s.fans.map(\.rpm).max()
     }
 }

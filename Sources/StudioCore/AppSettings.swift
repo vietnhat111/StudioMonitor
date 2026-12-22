@@ -31,6 +31,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var receiveBetaUpdates: Bool
     /// Đọc tần số / điện năng chip qua IOReport (API riêng của Apple). Từ 1.5.0 b20.
     public var chipMetrics: Bool
+    /// Giá điện (đồng / kWh) để quy ra tiền. Từ 1.5.0 b22.
+    public var electricityPrice: Double
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -48,7 +50,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 autoInstallUpdates: Bool = true,
                 menuBarCombined: Bool = false,
                 receiveBetaUpdates: Bool = false,
-                chipMetrics: Bool = true) {
+                chipMetrics: Bool = true,
+                electricityPrice: Double = ElectricityCost.defaultPrice) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -67,6 +70,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.menuBarCombined = menuBarCombined
         self.receiveBetaUpdates = receiveBetaUpdates
         self.chipMetrics = chipMetrics
+        self.electricityPrice = electricityPrice.isFinite
+            ? min(ElectricityCost.priceRange.upperBound, max(0, electricityPrice)) : ElectricityCost.defaultPrice
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -133,7 +138,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
         case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
-        case receiveBetaUpdates, chipMetrics
+        case receiveBetaUpdates, chipMetrics, electricityPrice
     }
 
     public init(from decoder: Decoder) throws {
@@ -159,7 +164,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             autoInstallUpdates: value(Bool.self, .autoInstallUpdates) ?? d.autoInstallUpdates,
             menuBarCombined: value(Bool.self, .menuBarCombined) ?? d.menuBarCombined,
             receiveBetaUpdates: value(Bool.self, .receiveBetaUpdates) ?? d.receiveBetaUpdates,
-            chipMetrics: value(Bool.self, .chipMetrics) ?? d.chipMetrics
+            chipMetrics: value(Bool.self, .chipMetrics) ?? d.chipMetrics,
+            electricityPrice: value(Double.self, .electricityPrice) ?? d.electricityPrice
         )
     }
 

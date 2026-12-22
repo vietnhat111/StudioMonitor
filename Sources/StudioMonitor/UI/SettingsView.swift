@@ -146,6 +146,8 @@ private struct AlertSettings: View {
                     slider("Ổ đĩa còn trống dưới", $settings.thresholds.diskFreePercent, 5...30, "%")
                 }
                 .disabled(!settings.alertsEnabled)
+                Text("Bật mục này thì app cũng báo khi macOS giảm tốc máy vì nóng.")
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
                 Text("Chỉ báo khi vượt ngưỡng \(MonitorDefaults.alertConsecutiveSamples) lần liên tiếp, mỗi loại tối đa 1 lần / \(Int(MonitorDefaults.alertCooldown / 60)) phút.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
@@ -178,6 +180,12 @@ private struct GeneralSettings: View {
     @Binding var settings: AppSettings
     @State private var launchAtLogin = LoginItemService.isEnabled
     @State private var loginError: String?
+    @EnvironmentObject private var model: AppModel
+
+    private var tier: Binding<ElectricityTier?> {
+        Binding(get: { ElectricityTier.allCases.first { $0.price == settings.electricityPrice } },
+                set: { if let t = $0 { settings.electricityPrice = t.price } })
+    }
 
     var body: some View {
         Form {
@@ -203,6 +211,20 @@ private struct GeneralSettings: View {
             Section("Số liệu chip nâng cao") {
                 Toggle("Tần số CPU/GPU, điện năng CPU/GPU/ANE/RAM", isOn: $settings.chipMetrics)
                 Text("Đọc qua IOReport — thư viện riêng của Apple, không cần quyền quản trị. Nếu một bản macOS mới làm sai số liệu, tắt mục này.")
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
+            }
+            Section("Giá điện") {
+                Picker("Bậc điện của nhà", selection: tier) {
+                    ForEach(ElectricityTier.allCases) { Text($0.title).tag(ElectricityTier?.some($0)) }
+                    Text("Tự nhập").tag(ElectricityTier?.none)
+                }
+                TextField("Đồng / kWh", value: $settings.electricityPrice, format: .number.precision(.fractionLength(0)))
+                Text("Chọn bậc cao nhất trong hoá đơn hằng tháng, vì điện của máy tính cộng thêm vào phần đó. Giá EVN từ 1/11/2026, chưa gồm VAT.")
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
+            }
+            Section("Chẩn đoán") {
+                Button("Lưu báo cáo phần cứng vào thư mục Tải về") { model.saveDiagnostics() }
+                Text(model.diagnosticsMessage ?? "Ghi số liệu thô của cảm biến, chip, SSD, cổng USB để kiểm tra app đọc đúng. Không có số sê-ri, địa chỉ IP hay tên app đang chạy.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
         }

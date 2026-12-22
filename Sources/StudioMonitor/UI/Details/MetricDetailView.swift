@@ -12,6 +12,7 @@ struct MetricDetailView: View {
             let ctx = DetailContext(snapshot: s, chart: model.chart, times: model.chartTimes, range: model.settings.range,
                                     info: model.systemInfo, showProcesses: showProcesses,
                                     sampleInterval: model.settings.sampleInterval,
+                                    electricityPrice: model.settings.electricityPrice,
                                     batteryThreshold: model.settings.lowBatteryPercent,
                                     internet: model.internet, publicIP: model.publicIP,
                                     fetchPublicIP: { [model] in model.fetchPublicIP() })
@@ -61,6 +62,7 @@ struct DetailContext {
     let info: SystemInfo
     let showProcesses: Bool
     let sampleInterval: TimeInterval
+    let electricityPrice: Double
     let batteryThreshold: Int
     let internet: InternetStatus
     let publicIP: PublicIPState
@@ -246,6 +248,9 @@ private struct TemperatureDetail: View {
                 InfoRow(label: "Nóng nhất", value: Format.celsius(t.primary), valueColor: Theme.level(lvl))
                 InfoRow(label: "Trung bình nhân", value: Format.celsius(t.cpuAverage))
                 InfoRow(label: ctx.peakCaption, value: Format.celsius(ctx.peak { $0.temperature }))
+                if let p = ctx.snapshot.thermalPressure {
+                    InfoRow(label: "Áp lực nhiệt", value: p.title, valueColor: Theme.level(p.level))
+                }
             }
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.temperature }, color: Theme.accent(.temperature))],
@@ -343,6 +348,10 @@ private struct DiskDetail: View {
                 InfoRow(label: "Đã đọc từ lúc bật máy", value: Format.bytes(t.read))
                 InfoRow(label: "Đã ghi từ lúc bật máy", value: Format.bytes(t.written))
             }
+            if let h = s.ssd {
+                InfoRow(label: "Tuổi thọ SSD còn", value: "\(h.lifeLeftPercent)%",
+                        valueColor: h.needsAttention ? Theme.level(.critical) : nil)
+            }
             if let ssd = s.temperatures.ssd {
                 InfoRow(label: "Nhiệt độ SSD", value: Format.celsius(ssd),
                         valueColor: UsageLevel.forCelsius(ssd) == .normal ? nil : Theme.level(.forCelsius(ssd)))
@@ -421,6 +430,12 @@ private struct PowerDetail: View {
         SparkArea(series: [SparkSeries(values: ctx.values { $0.power }, color: color)],
                   topLabel: Format.watts(peak.map { $0 * 1.15 }), bottomLabel: ctx.ago,
                   hover: ctx.hover { Format.watts($0) })
+        VStack(spacing: Theme.rowSpacing) {
+            InfoRow(label: "Tiền điện trong khoảng này",
+                    value: ElectricityCost.format(ElectricityCost.cost(wattHours: energy, price: ctx.electricityPrice)))
+            InfoRow(label: "Nếu bật cả tháng như vậy",
+                    value: ElectricityCost.format(ElectricityCost.monthly(watts: avg, price: ctx.electricityPrice)))
+        }
         if let chip = ctx.snapshot.chip,
            chip.cpuPower != nil || chip.gpuPower != nil || chip.anePower != nil || chip.dramPower != nil {
             ThinDivider()
@@ -440,6 +455,11 @@ private struct PowerDetail: View {
                 if let a = r.current { InfoRow(label: "Dòng điện", value: String(format: "%.2f A", a)) }
                 if let w = r.power { InfoRow(label: "Công suất", value: String(format: "%.2f W", w)) }
             }
+        }
+        if ctx.showProcesses {
+            ThinDivider()
+            SectionTitle(title: "App tốn điện nhất", trailing: "chỉ tính CPU")
+            ProcessMiniList(processes: ctx.snapshot.processes, sort: .power)
         }
     }
 }

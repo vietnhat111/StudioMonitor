@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Các trang trong thanh bên của dashboard.
 enum DashboardPage: String, CaseIterable, Identifiable {
-    case overview, cpu, memory, gpu, temperature, network, disk, power, battery, all
+    case overview, cpu, memory, gpu, temperature, network, disk, power, battery, ports, all
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
         case .power: return "Điện & Quạt"
         case .battery: return "Pin Bluetooth"
         case .all: return "Tất cả"
+        case .ports: return "Cổng kết nối"
         default: return kinds[0].title
         }
     }
@@ -23,6 +24,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
         switch self {
         case .overview: return "square.grid.2x2"
         case .all: return "rectangle.grid.3x2"
+        case .ports: return "cable.connector"
         default: return kinds[0].systemImage
         }
     }
@@ -30,7 +32,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     /// Các chỉ số hiện trên trang (trang chi tiết).
     var kinds: [MenuBarItemKind] {
         switch self {
-        case .overview, .all: return []
+        case .overview, .all, .ports: return []
         case .cpu: return [.cpu]
         case .memory: return [.memory]
         case .gpu: return [.gpu]
@@ -43,11 +45,11 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     }
 
     /// Trang nào kèm bảng tiến trình.
-    var showsProcessTable: Bool { [.overview, .cpu, .memory, .disk, .all].contains(self) }
+    var showsProcessTable: Bool { [.overview, .cpu, .memory, .disk, .power, .all].contains(self) }
 
     /// Nhóm trong thanh bên: trang chung / từng chỉ số.
     static let primary: [DashboardPage] = [.overview, .all]
-    static let metrics: [DashboardPage] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .battery]
+    static let metrics: [DashboardPage] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .battery, .ports]
 
     /// Trang chi tiết của một chỉ số (bấm thẻ ở Tổng quan).
     static func page(for kind: MenuBarItemKind) -> DashboardPage {
@@ -137,6 +139,8 @@ struct DashboardView: View {
         case .overview, .all:
             return [info.chip, info.coreSummary, Format.bytes(info.memoryBytes), info.osVersion]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
+        case .ports:
+            return "Tốc độ thật của từng thiết bị đang cắm"
         default:
             return state.page.kinds.map { MetricDetailView.subtitle($0, model.snapshot, info) }
                 .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -148,6 +152,7 @@ struct DashboardView: View {
         switch state.page {
         case .overview: OverviewPage(open: { state.page = DashboardPage.page(for: $0) })
         case .all: AllMetricsPage()
+        case .ports: PortsPage()
         default: MetricPage(page: state.page)
         }
     }
@@ -471,6 +476,15 @@ private struct MetricPage: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.sparkHeight, DashLayout.detailChartHeight)
+            if page == .temperature {
+                GlassCard { ThrottleCard(pressure: model.snapshot?.thermalPressure, report: model.throttleReport) }
+            }
+            if page == .disk {
+                GlassCard {
+                    SSDHealthCard(health: model.snapshot?.ssd, dailyWrites: model.dailyWrites,
+                                  swapOutBytes: model.snapshot?.swapOutBytes)
+                }
+            }
             if page == .temperature, let groups = model.snapshot?.temperatures.groups, !groups.isEmpty {
                 GlassCard { AllSensorsView(groups: groups) }
             }

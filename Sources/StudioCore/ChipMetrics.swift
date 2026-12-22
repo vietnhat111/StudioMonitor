@@ -102,21 +102,80 @@ public enum FrequencyTable {
         return s == "IDLE" || s == "OFF" || s == "DOWN"
     }
 
-    /// Tần số trung bình khi đang chạy (MHz): Σ(thời gian × tần số) / Σ thời gian ở các mức hoạt động.
-    /// `residencies` theo thứ tự trạng thái, đã bỏ các mức nghỉ; số mức phải khớp bảng.
-    public static func average(residencies: [Int64], table: [Double]) -> Double? {
-        guard !table.isEmpty, residencies.count == table.count else { return nil }
-        let total = residencies.reduce(0) { $0 + max(0, $1) }
-        guard total > 0 else { return 0 }
-        var sum = 0.0
-        for (r, f) in zip(residencies, table) { sum += Double(max(0, r)) * f }
-        return sum / Double(total)
+    /// Tổng (thời gian, thời gian × MHz) của một nhân ở các mức đang chạy, để cộng dồn nhiều nhân cùng cụm.
+    /// Bỏ các mức nghỉ đứng đầu; số mức còn lại ít hơn bảng nghĩa là sai bảng → nil, không đoán.
+    public static func weighted(states: [(name: String, residency: Int64)], table: [Double])
+        -> (time: Double, sum: Double)? {
+        let active = states.drop { isIdle($0.name) }
+        guard !table.isEmpty, active.count >= table.count else { return nil }
+        var time = 0.0, sum = 0.0
+        for (state, mhz) in zip(active, table) {
+            let r = Double(max(0, state.residency))
+            time += r
+            sum += r * mhz
+        }
+        return (time, sum)
+    }
+}
+
+/// Loại nhân theo tên kênh IOReport: "ECPU0", "MCPU3", "DIE_0_PCPU1_CPU0".
+/// M1–M4: P + E. M5: P (Super) + E. M5 Pro/Max: P (Super) + M (Performance).
+public enum CPUCoreChannel: Sendable {
+    case efficiency, middle, performance
+
+    public init?(_ channel: String) {
+        if channel.contains("PCPU") { self = .performance }
+        else if channel.contains("MCPU") { self = .middle }
+        else if channel.contains("ECPU") { self = .efficiency }
+        else { return nil }
     }
 
-    /// Chọn bảng cho một kênh: ưu tiên khoá quen thuộc nếu số mức khớp, sau đó khoá bất kỳ khớp số mức.
-    public static func pick(stateCount: Int, preferred: [String], tables: [String: [Double]]) -> [Double]? {
-        for key in preferred { if let t = tables[key], t.count == stateCount { return t } }
-        return tables.keys.sorted().compactMap { tables[$0] }.first { $0.count == stateCount }
+    /// Khoá bảng tần số trong "pmgr". Cụm giữa của M5 Pro/Max có bảng riêng, chỉ biết qua "acc-clusters".
+    public func tableKey(accClusters: [UInt8]?, available: Set<String>) -> String? {
+        let fromClusters = accClusters.flatMap(Self.parseClusters)
+        switch self {
+        case .performance: return pick("voltage-states5-sram", fromClusters?.high, available)
+        case .efficiency: return pick("voltage-states1-sram", fromClusters?.low, available)
+        case .middle: return fromClusters.map(\.low).flatMap { available.contains($0) ? $0 : nil }
+        }
+    }
+
+    private func pick(_ known: String, _ discovered: String?, _ available: Set<String>) -> String? {
+        if available.contains(known) { return known }
+        return discovered.flatMap { available.contains($0) ? $0 : nil }
+    }
+
+    /// Mỗi mục 8 byte: byte 0 = số thứ tự bảng, byte 1 = hạng cụm (cao hơn = nhanh hơn). Lấy hai hạng cao nhất.
+    static func parseClusters(_ data: [UInt8]) -> (low: String, high: String)? {
+        let entries = stride(from: 0, to: data.count - data.count % 8, by: 8)
+            .map { (rank: data[$0 + 1], key: "voltage-states\(data[$0])-sram") }
+            .sorted { $0.rank < $1.rank }
+        guard entries.count >= 2 else { return nil }
+        return (entries[entries.count - 2].key, entries[entries.count - 1].key)
+    }
+}
+
+/// Công suất cụm CPU từ biểu đồ phân bố "PMP / Energy" — nguồn dự phòng khi "Energy Model" báo 0 (gặp trên M5).
+public enum PowerHistogram {
+    /// "EACC0", "PACC0", "MACC1", "PACC0 SRAM".
+    public static func isCPUCluster(_ channel: String) -> Bool {
+        let name = channel.hasSuffix(" SRAM") ? String(channel.dropLast(5)) : channel
+        let chars = Array(name)
+        return chars.count >= 4 && chars[0].isUppercase && String(chars[1...3]) == "ACC"
+            && chars[4...].allSatisfy(\.isNumber)
+    }
+
+    /// Trung bình có trọng số các ngăn ("0.250W", "1W"…); ngăn thấp nhất là lúc nghỉ, tính 0.
+    public static func watts(_ states: [(name: String, residency: Int64)]) -> Double? {
+        guard states.count >= 2 else { return nil }
+        var total = 0.0, sum = 0.0
+        for (i, s) in states.enumerated() {
+            let name = s.name.trimmingCharacters(in: .whitespaces)
+            guard name.hasSuffix("W"), let bin = Double(name.dropLast()), bin >= 0, s.residency >= 0 else { return nil }
+            total += Double(s.residency)
+            if i > 0 { sum += bin * Double(s.residency) }
+        }
+        return total > 0 ? sum / total : 0
     }
 }
 

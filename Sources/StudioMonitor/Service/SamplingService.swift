@@ -19,6 +19,10 @@ final class SamplingService {
     private let smc = SMCSampler()
     private let bluetooth = BluetoothSampler()
     private let chip = IOReportSampler()
+    private let pressure = ThermalPressureSampler()
+    private let ssd = SSDHealthSampler()
+    private let ports = PortsSampler()
+    private var lastSnapshot: MetricsSnapshot?
     private var includeProcesses = false
     private var includeChip = true
     // ---------------------------
@@ -59,6 +63,19 @@ final class SamplingService {
         }
     }
 
+    func refreshPorts() {
+        queue.async { [weak self] in self?.ports.refresh() }
+    }
+
+    /// Báo cáo số liệu thô của phần cứng; `completion` gọi trên main thread.
+    func diagnostics(_ completion: @escaping (String) -> Void) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            let text = DiagnosticsReport.make(snapshot: self.lastSnapshot, chipLines: self.chip.diagnostics())
+            DispatchQueue.main.async { completion(text) }
+        }
+    }
+
     private func schedule(interval: TimeInterval) {
         timer?.cancel()
         let t = DispatchSource.makeTimerSource(queue: queue)
@@ -75,6 +92,8 @@ final class SamplingService {
         let mem = memory.sample()
         let diskResult = disk.sample(time: time)
         let smcResult = smc.sample()
+        var chipMetrics = includeChip ? chip.sample(time: time) : nil
+        if (chipMetrics?.dramPower ?? 0) <= 0, let dram = smcResult.dram { chipMetrics?.dramPower = dram }
         let snapshot = MetricsSnapshot(
             timestamp: Date(),
             cpuTotal: cpuResult.load.total,
@@ -99,7 +118,12 @@ final class SamplingService {
             loadAverage: SystemAPI.loadAverage(),
             diskTotals: diskResult.totals,
             powerRails: smcResult.rails,
-            chip: includeChip ? chip.sample(time: time) : nil)
+            chip: chipMetrics,
+            thermalPressure: pressure.sample(),
+            ssd: ssd.sample(time: time),
+            ports: ports.sample(time: time),
+            swapOutBytes: mem.swapOut)
+        lastSnapshot = snapshot
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }
 }
