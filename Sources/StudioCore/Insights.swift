@@ -120,7 +120,7 @@ public enum InsightEngine {
         return f.isEmpty ? nil : f.reduce(0, +) / Double(f.count)
     }
 
-    static func duration(_ minutes: Int) -> String {
+    public static func duration(_ minutes: Int) -> String {
         minutes >= 60 ? "\(minutes / 60) giờ \(minutes % 60) phút" : "\(minutes) phút"
     }
 
