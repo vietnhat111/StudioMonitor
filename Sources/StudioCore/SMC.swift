@@ -118,6 +118,7 @@ public enum SMCKey {
     public static func fanActual(_ i: Int) -> String { "F\(i)Ac" }
     public static func fanMin(_ i: Int) -> String { "F\(i)Mn" }
     public static func fanMax(_ i: Int) -> String { "F\(i)Mx" }
+    public static func fanID(_ i: Int) -> String { "F\(i)ID" }
     public static let maxFans = 4
     /// Nguồn vào (DC In): điện áp, dòng điện, công suất.
     public static let dcInVoltage = "VD0R"
@@ -151,9 +152,12 @@ public struct FanReading: Identifiable, Equatable, Sendable {
     public let rpm: Double
     public let minRPM: Double?
     public let maxRPM: Double?
+    /// Tên hiển thị ("Quạt trái"…).
+    public let name: String
 
-    public init(id: Int, rpm: Double, minRPM: Double?, maxRPM: Double?) {
+    public init(id: Int, rpm: Double, minRPM: Double?, maxRPM: Double?, name: String? = nil) {
         self.id = id; self.rpm = rpm; self.minRPM = minRPM; self.maxRPM = maxRPM
+        self.name = name ?? "Quạt \(id + 1)"
     }
 
     /// Tốc độ so với tốc độ tối đa (0…1), như Stats / iStat hiển thị "27%".

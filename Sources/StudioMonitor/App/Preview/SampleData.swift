@@ -56,7 +56,10 @@ enum SampleData {
             bluetooth: bluetooth,
             loadAverage: [2.27, 2.29, 2.14],
             diskTotals: ByteTotals(read: 242_410_000_000, written: 197_820_000_000),
-            powerRails: PowerRails(voltage: 12.04, current: 1.2, power: 14.45))
+            powerRails: PowerRails(voltage: 12.04, current: 1.2, power: 14.45),
+            chip: ChipMetrics(clusters: [ClusterFrequency(name: "Siêu nhân", mhz: 3_120, maxMHz: 4_600),
+                                         ClusterFrequency(name: "Hiệu năng", mhz: 1_850, maxMHz: 3_900)],
+                              gpuMHz: 980, gpuMaxMHz: 1_600, cpuPower: 6.4, gpuPower: 3.1, anePower: 0, dramPower: 0.9))
     }
 
     static let processes: [ProcessUsage] = [

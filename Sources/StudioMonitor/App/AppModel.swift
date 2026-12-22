@@ -66,6 +66,7 @@ final class AppModel: ObservableObject {
         systemInfo = SystemInfoReader.read()
 
         service.onSnapshot = { [weak self] in self?.handle($0) }
+        service.setChipMetrics(enabled: settings.chipMetrics)
         service.start(interval: settings.sampleInterval)
         historyStore.load { [weak self] buckets in
             guard let self else { return }
@@ -230,6 +231,7 @@ final class AppModel: ObservableObject {
         guard settings != old else { return }
         store?.save(settings)
         if settings.sampleInterval != old.sampleInterval { service?.setInterval(settings.sampleInterval) }
+        if settings.chipMetrics != old.chipMetrics { service?.setChipMetrics(enabled: settings.chipMetrics) }
         if (settings.alertsEnabled && !old.alertsEnabled) || (settings.lowBatteryAlerts && !old.lowBatteryAlerts) {
             notifier.requestAuthorizationIfNeeded()
         }

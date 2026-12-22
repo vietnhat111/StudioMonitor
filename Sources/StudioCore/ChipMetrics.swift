@@ -1,0 +1,159 @@
+import Foundation
+
+// Số liệu chip đọc qua IOReport (API riêng của Apple, không cần quyền root):
+// tần số từng cụm CPU / GPU và điện năng CPU / GPU / ANE / RAM.
+// Phần này chỉ là tính toán thuần để test được; việc gọi API nằm ở service.
+
+/// Tần số trung bình của một cụm nhân trong khoảng lấy mẫu.
+public struct ClusterFrequency: Equatable, Sendable, Identifiable {
+    public var id: String { name }
+    /// Tên hiển thị (vd "Siêu nhân", "Hiệu năng").
+    public let name: String
+    public let mhz: Double
+    /// Tần số tối đa của cụm (để vẽ thanh tỉ lệ).
+    public let maxMHz: Double
+    public init(name: String, mhz: Double, maxMHz: Double) { self.name = name; self.mhz = mhz; self.maxMHz = maxMHz }
+
+    public var fraction: Double { maxMHz > 0 ? min(1, mhz / maxMHz) : 0 }
+}
+
+public struct ChipMetrics: Equatable, Sendable {
+    public var clusters: [ClusterFrequency]
+    public var gpuMHz: Double?
+    public var gpuMaxMHz: Double?
+    /// Watt; nil nếu chip không có kênh tương ứng.
+    public var cpuPower: Double?
+    public var gpuPower: Double?
+    public var anePower: Double?
+    public var dramPower: Double?
+
+    public init(clusters: [ClusterFrequency] = [], gpuMHz: Double? = nil, gpuMaxMHz: Double? = nil,
+                cpuPower: Double? = nil, gpuPower: Double? = nil, anePower: Double? = nil, dramPower: Double? = nil) {
+        self.clusters = clusters; self.gpuMHz = gpuMHz; self.gpuMaxMHz = gpuMaxMHz
+        self.cpuPower = cpuPower; self.gpuPower = gpuPower; self.anePower = anePower; self.dramPower = dramPower
+    }
+
+    public var isEmpty: Bool {
+        clusters.isEmpty && gpuMHz == nil && cpuPower == nil && gpuPower == nil && anePower == nil && dramPower == nil
+    }
+
+    /// Tần số CPU chung: trung bình các cụm có tải (để hiện một con số).
+    public var cpuMHz: Double? {
+        let active = clusters.filter { $0.mhz > 0 }
+        guard !active.isEmpty else { return nil }
+        return active.map(\.mhz).max()
+    }
+}
+
+/// Đổi năng lượng IOReport ra Jun theo nhãn đơn vị.
+public enum EnergyUnit {
+    public static func joules(_ value: Int64, unit: String) -> Double? {
+        let v = Double(value)
+        switch unit.trimmingCharacters(in: .whitespaces) {
+        case "mJ": return v / 1e3
+        case "uJ", "µJ": return v / 1e6
+        case "nJ": return v / 1e9
+        case "J": return v
+        default: return nil
+        }
+    }
+
+    /// Watt trung bình = Jun / giây.
+    public static func watts(joules: Double, seconds: Double) -> Double? {
+        guard seconds > 0, joules >= 0, joules.isFinite else { return nil }
+        return joules / seconds
+    }
+}
+
+/// Phân loại kênh "Energy Model" theo tên.
+public enum EnergyChannel: Equatable, Sendable {
+    case cpu, gpu, ane, dram
+
+    public static func classify(_ name: String) -> EnergyChannel? {
+        if name.hasSuffix("CPU Energy") { return .cpu }
+        if name == "GPU Energy" || name.hasSuffix(" GPU Energy") { return .gpu }
+        if name.hasPrefix("ANE") { return .ane }
+        if name.hasPrefix("DRAM") { return .dram }
+        return nil
+    }
+}
+
+/// Bảng tần số (từ IORegistry "voltage-statesN") và tính tần số trung bình theo thời gian ở từng mức.
+public enum FrequencyTable {
+    /// Giải mã dữ liệu voltage-states: các cặp UInt32 (tần số, điện áp), little-endian.
+    /// Tần số có thể ở Hz (M1–M3) hoặc kHz (M4 trở đi) → đổi về MHz. Bỏ mức 0.
+    public static func parse(_ data: [UInt8]) -> [Double] {
+        var raw: [Double] = []
+        var i = 0
+        while i + 8 <= data.count {
+            let f = UInt32(data[i]) | UInt32(data[i + 1]) << 8 | UInt32(data[i + 2]) << 16 | UInt32(data[i + 3]) << 24
+            raw.append(Double(f))
+            i += 8
+        }
+        let nonZero = raw.filter { $0 > 0 }
+        guard let top = nonZero.max() else { return [] }
+        let divisor = top > 1e8 ? 1e6 : (top > 1e5 ? 1e3 : 1)
+        return nonZero.map { $0 / divisor }
+    }
+
+    /// Mức "không chạy" trong bảng trạng thái hiệu năng.
+    public static func isIdle(_ state: String) -> Bool {
+        let s = state.uppercased()
+        return s == "IDLE" || s == "OFF" || s == "DOWN"
+    }
+
+    /// Tần số trung bình khi đang chạy (MHz): Σ(thời gian × tần số) / Σ thời gian ở các mức hoạt động.
+    /// `residencies` theo thứ tự trạng thái, đã bỏ các mức nghỉ; số mức phải khớp bảng.
+    public static func average(residencies: [Int64], table: [Double]) -> Double? {
+        guard !table.isEmpty, residencies.count == table.count else { return nil }
+        let total = residencies.reduce(0) { $0 + max(0, $1) }
+        guard total > 0 else { return 0 }
+        var sum = 0.0
+        for (r, f) in zip(residencies, table) { sum += Double(max(0, r)) * f }
+        return sum / Double(total)
+    }
+
+    /// Chọn bảng cho một kênh: ưu tiên khoá quen thuộc nếu số mức khớp, sau đó khoá bất kỳ khớp số mức.
+    public static func pick(stateCount: Int, preferred: [String], tables: [String: [Double]]) -> [Double]? {
+        for key in preferred { if let t = tables[key], t.count == stateCount { return t } }
+        return tables.keys.sorted().compactMap { tables[$0] }.first { $0.count == stateCount }
+    }
+}
+
+/// Năng lượng đã dùng tính từ chuỗi công suất theo ô thời gian.
+public enum EnergyEstimate {
+    /// Wh = Σ(W × giây mỗi ô) / 3600; ô trống bỏ qua.
+    public static func wattHours(_ watts: [Double?], slotSeconds: Double) -> Double? {
+        let valid = watts.compactMap { $0 }.filter { $0.isFinite && $0 >= 0 }
+        guard !valid.isEmpty, slotSeconds > 0 else { return nil }
+        return valid.reduce(0, +) * slotSeconds / 3600
+    }
+
+    /// "350 Wh" hoặc "1,24 kWh".
+    public static func format(_ wh: Double?) -> String {
+        guard let wh else { return Format.placeholder }
+        if wh >= 1000 { return String(format: "%.2f kWh", wh / 1000) }
+        return String(format: wh >= 100 ? "%.0f Wh" : "%.1f Wh", wh)
+    }
+}
+
+/// Tên quạt: theo SMC (F0ID) nếu có, không thì Mac có 2 quạt gọi Trái / Phải.
+public enum FanNames {
+    /// F{i}ID: 4 byte (loại, vùng, vị trí, dự phòng) + 12 byte tên ASCII.
+    public static func parseID(_ bytes: [UInt8]) -> String? {
+        guard bytes.count > 4 else { return nil }
+        let chars = bytes.dropFirst(4).prefix { $0 != 0 }.filter { $0 >= 0x20 && $0 < 0x7F }
+        let s = String(decoding: chars, as: UTF8.self).trimmingCharacters(in: .whitespaces)
+        return s.isEmpty ? nil : s
+    }
+
+    public static func title(index: Int, count: Int, smcName: String?) -> String {
+        let lower = smcName?.lowercased() ?? ""
+        if lower.contains("left") { return "Quạt trái" }
+        if lower.contains("right") { return "Quạt phải" }
+        if lower.contains("center") || lower.contains("middle") { return "Quạt giữa" }
+        if count == 2 { return index == 0 ? "Quạt trái" : "Quạt phải" }
+        if count == 1 { return "Quạt" }
+        return "Quạt \(index + 1)"
+    }
+}

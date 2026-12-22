@@ -22,6 +22,10 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
   - Điện: điện áp, dòng điện, công suất nguồn vào (DC In).
   - Quạt: hiện % so với tốc độ tối đa.
 
+- **Số liệu chip nâng cao** (bật/tắt ở Cài đặt → Chung): tần số từng cụm CPU và GPU, điện năng CPU / GPU / Neural Engine / RAM — đọc qua IOReport, không cần quyền quản trị.
+- **Điện năng đã dùng** trong khoảng đang xem (Wh / kWh) ở trang Điện.
+- **Tên quạt**: đọc tên từ SMC; Mac có 2 quạt hiện "Quạt trái / Quạt phải".
+
 ### Cải thiện
 - Thanh menu: nhãn "CPU", "RAM" rõ hơn trên thanh menu trong suốt; biểu đồ cột có khung nền nên luôn thấy được kể cả khi tải thấp.
 - Bộ nhớ chỉ đổi màu cảnh báo từ 85% (đỏ từ 95%): macOS cố ý dùng RAM trống làm bộ đệm, 70% là bình thường.

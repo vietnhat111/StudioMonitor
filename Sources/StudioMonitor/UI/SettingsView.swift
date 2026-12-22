@@ -200,6 +200,11 @@ private struct GeneralSettings: View {
                 Text("Lịch sử được lưu theo phút trong 7 ngày để xem biểu đồ 1 giờ / 1 ngày / 1 tuần.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
+            Section("Số liệu chip nâng cao") {
+                Toggle("Tần số CPU/GPU, điện năng CPU/GPU/ANE/RAM", isOn: $settings.chipMetrics)
+                Text("Đọc qua IOReport — thư viện riêng của Apple, không cần quyền quản trị. Nếu một bản macOS mới làm sai số liệu, tắt mục này.")
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }

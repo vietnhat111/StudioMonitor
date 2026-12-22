@@ -11,6 +11,7 @@ struct MetricDetailView: View {
         if let s = model.snapshot {
             let ctx = DetailContext(snapshot: s, chart: model.chart, times: model.chartTimes, range: model.settings.range,
                                     info: model.systemInfo, showProcesses: showProcesses,
+                                    sampleInterval: model.settings.sampleInterval,
                                     batteryThreshold: model.settings.lowBatteryPercent,
                                     internet: model.internet, publicIP: model.publicIP,
                                     fetchPublicIP: { [model] in model.fetchPublicIP() })
@@ -59,6 +60,7 @@ struct DetailContext {
     let range: HistoryRange
     let info: SystemInfo
     let showProcesses: Bool
+    let sampleInterval: TimeInterval
     let batteryThreshold: Int
     let internet: InternetStatus
     let publicIP: PublicIPState
@@ -113,6 +115,20 @@ private struct CPUDetail: View {
                 }
             }
         }
+        if let chip = s.chip, !chip.clusters.isEmpty || chip.cpuPower != nil {
+            ThinDivider()
+            SectionTitle(title: "Tần số & điện năng")
+            VStack(spacing: Theme.rowSpacing) {
+                ForEach(chip.clusters) { c in
+                    HStack(spacing: 10) {
+                        Text(c.name).font(Theme.labelFont).foregroundStyle(.secondary).frame(width: 82, alignment: .leading)
+                        LevelBar(fraction: c.fraction, color: Theme.tint)
+                        Text(Format.frequency(c.mhz)).font(Theme.valueFont).frame(width: 74, alignment: .trailing)
+                    }
+                }
+                if let w = chip.cpuPower { InfoRow(label: "Điện năng CPU", value: Format.preciseWatts(w)) }
+            }
+        }
         if ctx.showProcesses {
             ThinDivider()
             SectionTitle(title: "Dùng CPU nhiều nhất")
@@ -135,6 +151,11 @@ private struct GPUDetail: View {
                 InfoRow(label: "Render", value: gpu?.renderer.map(Format.percent) ?? Format.placeholder, dot: color)
                 InfoRow(label: "Bộ nhớ GPU", value: gpu?.memoryBytes.map { Format.bytes($0) } ?? Format.placeholder)
                 InfoRow(label: "Số nhân", value: ctx.info.gpuCores.map { "\($0)" } ?? Format.placeholder)
+                if let chip = ctx.snapshot.chip {
+                    if let mhz = chip.gpuMHz { InfoRow(label: "Tần số", value: Format.frequency(mhz)) }
+                    if let w = chip.gpuPower { InfoRow(label: "Điện năng GPU", value: Format.preciseWatts(w)) }
+                    if let w = chip.anePower { InfoRow(label: "Neural Engine (ANE)", value: Format.preciseWatts(w)) }
+                }
             }
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago,
@@ -359,7 +380,7 @@ private struct FanDetail: View {
                                 Text("rpm").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
                             }
                         }
-                        Text("Quạt \(fan.id + 1)" + (fan.percentOfMax.map { " · \(Format.percentRounded($0))" } ?? ""))
+                        Text(fan.name + (fan.percentOfMax.map { " · \(Format.percentRounded($0))" } ?? ""))
                             .font(Theme.captionFont).foregroundStyle(.secondary)
                     }
                 }
@@ -367,7 +388,7 @@ private struct FanDetail: View {
             }
             VStack(spacing: Theme.rowSpacing) {
                 ForEach(fans) { fan in
-                    InfoRow(label: "Quạt \(fan.id + 1) tối thiểu / tối đa",
+                    InfoRow(label: "\(fan.name) tối thiểu / tối đa",
                             value: "\(Format.rpm(fan.minRPM)) / \(Format.rpm(fan.maxRPM))")
                 }
             }
@@ -384,6 +405,8 @@ private struct PowerDetail: View {
         let color = Theme.accent(.power)
         let avg = ctx.average { $0.power }
         let peak = ctx.peak { $0.power }
+        let energy = EnergyEstimate.wattHours(ctx.values { $0.power },
+                                              slotSeconds: ctx.range.slotSeconds(sampleInterval: ctx.sampleInterval))
         HStack(alignment: .bottom, spacing: 12) {
             HeroStat(caption: "Công suất hiện tại", value: Format.watts(ctx.snapshot.systemPower),
                      color: color, symbol: "bolt.fill")
@@ -391,12 +414,24 @@ private struct PowerDetail: View {
             VStack(alignment: .trailing, spacing: Theme.rowSpacing) {
                 InfoRow(label: "Trung bình", value: Format.watts(avg))
                 InfoRow(label: "Đỉnh", value: Format.watts(peak))
+                InfoRow(label: "Đã dùng", value: EnergyEstimate.format(energy))
             }
-            .frame(width: 150)
+            .frame(width: 170)
         }
         SparkArea(series: [SparkSeries(values: ctx.values { $0.power }, color: color)],
                   topLabel: Format.watts(peak.map { $0 * 1.15 }), bottomLabel: ctx.ago,
                   hover: ctx.hover { Format.watts($0) })
+        if let chip = ctx.snapshot.chip,
+           chip.cpuPower != nil || chip.gpuPower != nil || chip.anePower != nil || chip.dramPower != nil {
+            ThinDivider()
+            SectionTitle(title: "Từng phần của chip")
+            VStack(spacing: Theme.rowSpacing) {
+                if let w = chip.cpuPower { InfoRow(label: "CPU", value: Format.preciseWatts(w)) }
+                if let w = chip.gpuPower { InfoRow(label: "GPU", value: Format.preciseWatts(w)) }
+                if let w = chip.anePower { InfoRow(label: "Neural Engine (ANE)", value: Format.preciseWatts(w)) }
+                if let w = chip.dramPower { InfoRow(label: "Bộ nhớ (RAM)", value: Format.preciseWatts(w)) }
+            }
+        }
         if let r = ctx.snapshot.powerRails {
             ThinDivider()
             SectionTitle(title: "Nguồn vào (DC In)")

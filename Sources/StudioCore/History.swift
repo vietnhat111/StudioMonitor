@@ -138,6 +138,11 @@ public enum HistoryRange: String, CaseIterable, Identifiable, Sendable {
 
     /// Khoảng 10 phút dùng mẫu trực tiếp trong bộ nhớ; các khoảng khác dùng bucket đã lưu.
     public var usesLiveSamples: Bool { self == .tenMinutes }
+
+    /// Số giây mỗi điểm trên biểu đồ (để tính điện năng): mẫu trực tiếp theo chu kỳ lấy mẫu, còn lại theo ô.
+    public func slotSeconds(sampleInterval: TimeInterval) -> TimeInterval {
+        usesLiveSamples ? sampleInterval : span / Double(slotCount)
+    }
 }
 
 public enum HistoryDownsampler {

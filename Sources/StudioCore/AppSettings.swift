@@ -29,6 +29,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var menuBarCombined: Bool
     /// Nhận cả bản thử (Pre-release) khi tự cập nhật. Từ 1.5.0 b14.
     public var receiveBetaUpdates: Bool
+    /// Đọc tần số / điện năng chip qua IOReport (API riêng của Apple). Từ 1.5.0 b20.
+    public var chipMetrics: Bool
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -45,7 +47,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 autoCheckUpdates: Bool = true,
                 autoInstallUpdates: Bool = true,
                 menuBarCombined: Bool = false,
-                receiveBetaUpdates: Bool = false) {
+                receiveBetaUpdates: Bool = false,
+                chipMetrics: Bool = true) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -63,6 +66,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.autoInstallUpdates = autoInstallUpdates
         self.menuBarCombined = menuBarCombined
         self.receiveBetaUpdates = receiveBetaUpdates
+        self.chipMetrics = chipMetrics
     }
 
     public static func clampInterval(_ v: TimeInterval) -> TimeInterval {
@@ -129,7 +133,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
         case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
-        case receiveBetaUpdates
+        case receiveBetaUpdates, chipMetrics
     }
 
     public init(from decoder: Decoder) throws {
@@ -154,7 +158,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             autoCheckUpdates: value(Bool.self, .autoCheckUpdates) ?? d.autoCheckUpdates,
             autoInstallUpdates: value(Bool.self, .autoInstallUpdates) ?? d.autoInstallUpdates,
             menuBarCombined: value(Bool.self, .menuBarCombined) ?? d.menuBarCombined,
-            receiveBetaUpdates: value(Bool.self, .receiveBetaUpdates) ?? d.receiveBetaUpdates
+            receiveBetaUpdates: value(Bool.self, .receiveBetaUpdates) ?? d.receiveBetaUpdates,
+            chipMetrics: value(Bool.self, .chipMetrics) ?? d.chipMetrics
         )
     }
 

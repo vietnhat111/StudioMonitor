@@ -73,4 +73,18 @@ public enum Format {
         guard number.contains(where: \.isNumber) else { return (text, "") }
         return (number, text[idx...].trimmingCharacters(in: .whitespaces))
     }
+
+    /// 3850 → "3,85 GHz"; 850 → "850 MHz"; nil → "—".
+    public static func frequency(_ mhz: Double?) -> String {
+        guard let mhz, mhz.isFinite, mhz >= 0 else { return placeholder }
+        if mhz >= 1000 { return String(format: "%.2f GHz", mhz / 1000).replacingOccurrences(of: ".", with: ",") }
+        return String(format: "%.0f MHz", mhz)
+    }
+
+    /// Watt chi tiết cho số nhỏ: 0.42 → "0,42 W", 12.3 → "12,3 W".
+    public static func preciseWatts(_ w: Double?) -> String {
+        guard let w, w.isFinite, w >= 0 else { return placeholder }
+        let s = String(format: w < 10 ? "%.2f W" : "%.1f W", w)
+        return s.replacingOccurrences(of: ".", with: ",")
+    }
 }

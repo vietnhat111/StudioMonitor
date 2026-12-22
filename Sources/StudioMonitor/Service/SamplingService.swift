@@ -18,7 +18,9 @@ final class SamplingService {
     private let processes = ProcessSampler()
     private let smc = SMCSampler()
     private let bluetooth = BluetoothSampler()
+    private let chip = IOReportSampler()
     private var includeProcesses = false
+    private var includeChip = true
     // ---------------------------
 
     /// Gọi trên main thread. Đặt trước khi `start`.
@@ -46,6 +48,14 @@ final class SamplingService {
             guard let self else { return }
             if enabled && !self.includeProcesses { self.processes.reset() }
             self.includeProcesses = enabled
+        }
+    }
+
+    func setChipMetrics(enabled: Bool) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if !enabled { self.chip.reset() }
+            self.includeChip = enabled
         }
     }
 
@@ -88,7 +98,8 @@ final class SamplingService {
             bluetooth: bluetooth.sample(time: time),
             loadAverage: SystemAPI.loadAverage(),
             diskTotals: diskResult.totals,
-            powerRails: smcResult.rails)
+            powerRails: smcResult.rails,
+            chip: includeChip ? chip.sample(time: time) : nil)
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }
 }

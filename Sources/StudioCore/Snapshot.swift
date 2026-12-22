@@ -56,6 +56,7 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var loadAverage: [Double]
     public var diskTotals: ByteTotals?
     public var powerRails: PowerRails?
+    public var chip: ChipMetrics?
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
@@ -63,7 +64,8 @@ public struct MetricsSnapshot: Equatable, Sendable {
                 processes: [ProcessUsage], fans: [FanReading] = [], systemPower: Double? = nil,
                 cpuLoad: CPULoad? = nil, networkTotals: SessionTotals = SessionTotals(),
                 networkInterface: NetworkInterface? = nil, bluetooth: [BluetoothDevice] = [],
-                loadAverage: [Double] = [], diskTotals: ByteTotals? = nil, powerRails: PowerRails? = nil) {
+                loadAverage: [Double] = [], diskTotals: ByteTotals? = nil, powerRails: PowerRails? = nil,
+                chip: ChipMetrics? = nil) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
@@ -73,6 +75,7 @@ public struct MetricsSnapshot: Equatable, Sendable {
         self.networkTotals = networkTotals; self.networkInterface = networkInterface
         self.bluetooth = bluetooth
         self.loadAverage = loadAverage; self.diskTotals = diskTotals; self.powerRails = powerRails
+        self.chip = chip
     }
 
     public var alertInputs: AlertInputs {

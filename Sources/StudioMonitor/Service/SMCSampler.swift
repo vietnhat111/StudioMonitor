@@ -23,7 +23,8 @@ final class SMCSampler {
         let count = fanCount ?? 0
         let fans: [FanReading] = (0..<count).compactMap { i in
             guard let rpm = read(SMCKey.fanActual(i)) else { return nil }
-            return FanReading(id: i, rpm: max(0, rpm), minRPM: read(SMCKey.fanMin(i)), maxRPM: read(SMCKey.fanMax(i)))
+            return FanReading(id: i, rpm: max(0, rpm), minRPM: read(SMCKey.fanMin(i)), maxRPM: read(SMCKey.fanMax(i)),
+                              name: fanName(i, count: count))
         }
         let rails = PowerRails(voltage: read(SMCKey.dcInVoltage), current: read(SMCKey.dcInCurrent),
                                power: read(SMCKey.dcInPower))
@@ -40,7 +41,23 @@ final class SMCSampler {
         return connection != 0
     }
 
+    /// Tên quạt không đổi → đọc một lần rồi nhớ.
+    private var fanNames: [Int: String] = [:]
+
+    private func fanName(_ i: Int, count: Int) -> String {
+        if let cached = fanNames[i] { return cached }
+        let smcName = readBytes(SMCKey.fanID(i)).flatMap { FanNames.parseID($0.bytes) }
+        let name = FanNames.title(index: i, count: count, smcName: smcName)
+        fanNames[i] = name
+        return name
+    }
+
     private func read(_ key: String) -> Double? {
+        guard let raw = readBytes(key) else { return nil }
+        return SMCDecoder.decode(type: raw.type, bytes: raw.bytes)
+    }
+
+    private func readBytes(_ key: String) -> (type: UInt32, bytes: [UInt8])? {
         let code = FourCC.code(key)
         guard !missingKeys.contains(code) else { return nil }
         guard let info = keyInfo(code) else { missingKeys.insert(code); return nil }
@@ -51,7 +68,7 @@ final class SMCSampler {
         input.data8 = SMCCommand.readKey
         guard let output = call(&input) else { return nil }
         let size = min(Int(info.dataSize), SMCParamStruct.byteCapacity)
-        return SMCDecoder.decode(type: info.dataType, bytes: Array(output.byteArray.prefix(size)))
+        return (info.dataType, Array(output.byteArray.prefix(size)))
     }
 
     private func keyInfo(_ code: UInt32) -> SMCKeyInfo? {
