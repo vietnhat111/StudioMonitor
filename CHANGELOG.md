@@ -32,6 +32,9 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - **Tên quạt**: đọc tên từ SMC; Mac có 2 quạt hiện "Quạt trái / Quạt phải".
 
 ### Sửa lỗi
+- **Nhiệt độ thấp hơn thực tế nhiều độ**: trước đây app đọc cảm biến ở đế chip rồi gọi là "Nhân CPU". Nay đọc cảm biến trong từng nhân CPU và GPU (M1–M5), khớp với Stats. Lịch sử cũ vẫn là số đo ở đế chip.
+- Bỏ cảm biến "Hiệu chuẩn" (luôn khoảng 52°C) khỏi danh sách nóng nhất.
+- Thanh nhiệt độ bị lệch khỏi dòng chữ khi danh sách đổi thứ tự.
 - Tần số trên M5 Pro/Max: cụm "Hiệu năng" dùng bảng tần số riêng, bản b20–b21 có thể hiện sai.
 - Điện năng CPU trên M5 có thể luôn là 0 W: thêm nguồn đọc dự phòng.
 

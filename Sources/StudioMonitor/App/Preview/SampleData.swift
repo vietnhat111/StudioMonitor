@@ -28,10 +28,10 @@ enum SampleData {
                                  cached: 9_800_000_000)
         let netIn = max(0, wave(i, 6, 1_200_000, 1_100_000))
         let netOut = max(0, wave(i + 11, 8, 260_000, 240_000))
-        let coreTemps: [(String, Double)] = (1...12).map { ("PMU tdie\($0)", 50.0 + Double(($0 * 7) % 11)) }
+        let dieTemps: [(String, Double)] = (1...12).map { ("PMU tdie\($0)", 40.0 + Double(($0 * 7) % 11)) }
         let otherTemps: [(String, Double)] = [("PMU tdev1", 47.0), ("PMU tdev2", 44.0), ("PMU tdev3", 45.5),
                                               ("NAND CH0 temp", 38.0), ("PMU tcal", 51.0)]
-        let temps = (coreTemps + otherTemps)
+        let temps = (dieTemps + otherTemps)
             .map { TemperatureReading(name: $0.0, celsius: $0.1 + wave(i, 25, 0, 3)) }
         var totals = SessionTotals()
         totals.add(inCounter: 0, outCounter: 0)
@@ -45,7 +45,7 @@ enum SampleData {
             disk: IORates(inPerSecond: max(0, wave(i, 5, 40_000_000, 38_000_000)),
                           outPerSecond: max(0, wave(i + 3, 7, 18_000_000, 17_000_000))),
             diskSpace: DiskSpace(free: 612_000_000_000, total: 1_995_000_000_000),
-            temperatures: TemperatureClassifier.summarize(temps),
+            temperatures: TemperatureClassifier.summarize(temps, cores: coreTemps(cpu)),
             processes: processes,
             fans: [FanReading(id: 0, rpm: 1_040 + wave(i, 30, 0, 40), minRPM: 1_000, maxRPM: 3_800,
                               name: "Quạt trái"),
@@ -74,6 +74,13 @@ enum SampleData {
         ProcessUsage(pid: 505, name: "kernel_task", cpuPercent: 6.2, memoryBytes: 2_100_000_000, diskBytesPerSecond: 2_100_000),
         ProcessUsage(pid: 506, name: "Parallels Desktop", cpuPercent: 3.3, memoryBytes: 8_200_000_000),
     ]
+
+    private static func coreTemps(_ load: Double) -> CoreTemperatures {
+        CoreSensorMap.forChip("Apple M5 Max")?.readings(highTitle: "Siêu nhân", lowTitle: "Hiệu năng") { key in
+            let spread = Double(key.utf8.reduce(0) { $0 + Int($1) } % 17) / 5
+            return (key.hasPrefix("Tg") ? 48 : 54) + spread + load * 12
+        } ?? CoreTemperatures()
+    }
 
     /// SSD mẫu: đã dùng 4%, ghi 38 TB.
     static let ssd: SSDHealth? = {

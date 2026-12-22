@@ -12,6 +12,9 @@ enum DiagnosticsReport {
 
         out.append("[Áp lực nhiệt] \(s.thermalPressure?.title ?? "không đọc được")")
         out.append("[Nhiệt độ] \(s.temperatures.groups.map { "\($0.kind.title): \($0.readings.count) cảm biến, cao nhất \(Format.celsius($0.max))" }.joined(separator: "; "))")
+        for g in s.temperatures.groups {
+            out.append("  \(g.kind.title): " + g.readings.map { "\($0.name)=\(String(format: "%.1f", $0.celsius))" }.joined(separator: ", "))
+        }
         out.append("[Quạt] " + s.fans.map { "\($0.name) \(Int($0.rpm)) rpm, tối đa \(Int($0.maxRPM ?? 0))" }.joined(separator: "; "))
         out.append("[Công suất máy] \(Format.preciseWatts(s.systemPower))")
         if let r = s.powerRails {

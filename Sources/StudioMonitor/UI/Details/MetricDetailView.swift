@@ -246,7 +246,8 @@ private struct TemperatureDetail: View {
             }
             VStack(spacing: Theme.rowSpacing) {
                 InfoRow(label: "Nóng nhất", value: Format.celsius(t.primary), valueColor: Theme.level(lvl))
-                InfoRow(label: "Trung bình nhân", value: Format.celsius(t.cpuAverage))
+                InfoRow(label: "Trung bình nhân CPU", value: Format.celsius(t.cpuAverage))
+                if let gpu = t.gpuMax { InfoRow(label: "GPU", value: Format.celsius(gpu)) }
                 InfoRow(label: ctx.peakCaption, value: Format.celsius(ctx.peak { $0.temperature }))
                 if let p = ctx.snapshot.thermalPressure {
                     InfoRow(label: "Áp lực nhiệt", value: p.title, valueColor: Theme.level(p.level))
@@ -266,7 +267,7 @@ private struct TemperatureDetail: View {
                             .frame(width: 100, alignment: .leading).lineLimit(1)
                         LevelBar(fraction: r.celsius / Theme.temperatureScaleMax,
                                  color: Theme.level(.forCelsius(r.celsius)))
-                        Text(Format.celsius(r.celsius)).font(Theme.valueFont).frame(width: 44, alignment: .trailing)
+                        Text(Format.preciseCelsius(r.celsius)).font(Theme.valueFont).frame(width: 52, alignment: .trailing)
                     }
                 }
             }

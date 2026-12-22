@@ -63,8 +63,8 @@ struct LevelBar: View {
                     .frame(width: max(height, geo.size.width * CGFloat(min(1, max(0, fraction)))))
             }
         }
+        // Không dùng hiệu ứng: khi danh sách đổi thứ tự, thanh sẽ trượt lệch khỏi dòng chữ của nó.
         .frame(height: height)
-        .animation(.easeOut(duration: 0.3), value: fraction)
     }
 }
 

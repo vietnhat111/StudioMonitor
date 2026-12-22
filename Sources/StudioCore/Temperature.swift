@@ -22,21 +22,25 @@ public struct TemperatureSummary: Equatable, Sendable {
         self.hottest = hottest; self.sensorCount = sensorCount; self.top = top; self.groups = groups
     }
 
+    public var gpuMax: Double? { groups.first { $0.kind == .gpu }?.max }
+
     /// Nhiệt độ SSD (nóng nhất trong nhóm SSD).
     public var ssd: Double? { groups.first { $0.kind == .ssd }?.max }
 
     public static let unavailable = TemperatureSummary(cpuAverage: nil, cpuMax: nil, hottest: nil, sensorCount: 0)
 
-    /// Nhiệt độ đại diện hiển thị/cảnh báo: ưu tiên nhân CPU nóng nhất.
-    public var primary: Double? { cpuMax ?? hottest }
+    /// Nhiệt độ đại diện hiển thị/cảnh báo: chỗ nóng nhất trong các nhân CPU và GPU.
+    public var primary: Double? { [cpuMax, gpuMax].compactMap { $0 }.max() ?? hottest }
 }
 
 public enum SensorGroupKind: String, CaseIterable, Sendable {
-    case cpu, soc, ssd, battery, other
+    case cpu, gpu, die, soc, ssd, battery, other
 
     public var title: String {
         switch self {
         case .cpu: return "CPU"
+        case .gpu: return "GPU"
+        case .die: return "Đế chip"
         case .soc: return "SoC"
         case .ssd: return "SSD"
         case .battery: return "Pin"
@@ -59,8 +63,9 @@ public struct SensorGroup: Equatable, Sendable, Identifiable {
 
 /// Dịch tên cảm biến Apple Silicon sang tên dễ hiểu.
 public enum SensorNames {
+    static let cpuTitle = "Nhân CPU"
     private static let rules: [(marker: String, title: String)] = [
-        ("tdie", "Nhân CPU"),
+        ("tdie", cpuTitle),
         ("tdev", "SoC"),
         ("nand", "SSD"),
         ("battery", "Pin"),
@@ -87,52 +92,52 @@ public enum SensorNames {
 }
 
 public enum TemperatureClassifier {
-    /// Cảm biến die của SoC Apple Silicon có tên chứa "tdie" (vd "PMU tdie3").
-    static let cpuMarkers = ["tdie"]
     public static let topCount = 8
 
-    public static func isCPU(_ name: String) -> Bool {
-        let lower = name.lowercased()
-        return cpuMarkers.contains { lower.contains($0) }
+    public static func isValid(_ celsius: Double) -> Bool {
+        celsius.isFinite && celsius >= MonitorDefaults.minValidCelsius && celsius <= MonitorDefaults.maxValidCelsius
     }
 
-    public static func summarize(_ readings: [TemperatureReading]) -> TemperatureSummary {
-        let valid = readings.filter {
-            $0.celsius.isFinite
-                && $0.celsius >= MonitorDefaults.minValidCelsius
-                && $0.celsius <= MonitorDefaults.maxValidCelsius
-        }
-        guard !valid.isEmpty else { return .unavailable }
-        let cpu = valid.filter { isCPU($0.name) }.map(\.celsius)
-        let avg = cpu.isEmpty ? nil : cpu.reduce(0, +) / Double(cpu.count)
-
-        var best: [String: Double] = [:]
-        for r in valid {
-            let name = SensorNames.pretty(r.name)
-            best[name] = max(best[name] ?? -.infinity, r.celsius)
-        }
-        let top = best.map { TemperatureReading(name: $0.key, celsius: $0.value) }
-            .sorted { $0.celsius != $1.celsius ? $0.celsius > $1.celsius : $0.name < $1.name }
-            .prefix(topCount)
-
-        return TemperatureSummary(cpuAverage: avg, cpuMax: cpu.max(),
-                                  hottest: valid.map(\.celsius).max(), sensorCount: valid.count,
-                                  top: Array(top), groups: groups(valid))
-    }
-
-    /// Chia nhóm, gộp tên trùng (lấy nóng nhất), sắp tên theo số tự nhiên ("Nhân CPU 2" trước "Nhân CPU 10").
-    static func groups(_ valid: [TemperatureReading]) -> [SensorGroup] {
+    /// `readings`: cảm biến HID, tên gốc. `cores`: cảm biến trong nhân đọc từ SMC, tên đã đẹp.
+    /// Có cảm biến nhân thì "tdie" được xếp đúng là đế chip; không có thì dùng tạm "tdie" làm nhiệt độ CPU.
+    public static func summarize(_ readings: [TemperatureReading], cores: CoreTemperatures = CoreTemperatures())
+        -> TemperatureSummary {
+        let hasCores = !cores.cpu.isEmpty
         var byGroup: [SensorGroupKind: [String: Double]] = [:]
-        for r in valid {
-            guard let kind = SensorNames.group(r.name) else { continue }
+        var count = 0
+        func add(_ kind: SensorGroupKind, _ name: String, _ celsius: Double) {
+            count += 1
+            byGroup[kind, default: [:]][name] = max(byGroup[kind]?[name] ?? -.infinity, celsius)
+        }
+        for r in cores.cpu where isValid(r.celsius) { add(.cpu, r.name, r.celsius) }
+        for r in cores.gpu where isValid(r.celsius) { add(.gpu, r.name, r.celsius) }
+        var fallbackCPU: [Double] = []
+        for r in readings where isValid(r.celsius) {
+            guard let kind = SensorNames.group(r.name) else { continue } // bỏ cảm biến hiệu chuẩn
             let name = SensorNames.pretty(r.name)
-            byGroup[kind, default: [:]][name] = Swift.max(byGroup[kind]?[name] ?? -.infinity, r.celsius)
+            if kind == .cpu && hasCores {
+                add(.die, name.replacingOccurrences(of: SensorNames.cpuTitle, with: SensorGroupKind.die.title), r.celsius)
+            } else {
+                if kind == .cpu { fallbackCPU.append(r.celsius) }
+                add(kind, name, r.celsius)
+            }
         }
-        return SensorGroupKind.allCases.compactMap { kind in
-            guard let map = byGroup[kind], !map.isEmpty else { return nil }
-            let readings = map.map { TemperatureReading(name: $0.key, celsius: $0.value) }
-                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            return SensorGroup(kind: kind, readings: readings)
+        guard count > 0 else { return .unavailable }
+
+        let cpu = hasCores ? cores.cpu.map(\.celsius).filter(isValid) : fallbackCPU
+        let all = byGroup.values.flatMap { $0 }.map { TemperatureReading(name: $0.key, celsius: $0.value) }
+        let top = all.sorted { $0.celsius != $1.celsius ? $0.celsius > $1.celsius : $0.name < $1.name }.prefix(topCount)
+        // Nhân CPU giữ thứ tự cụm (Siêu nhân rồi Hiệu năng); nhóm khác sắp theo số tự nhiên.
+        let order = Dictionary(cores.cpu.enumerated().map { ($0.element.name, $0.offset) }, uniquingKeysWith: { a, _ in a })
+        let groups = SensorGroupKind.allCases.compactMap { kind -> SensorGroup? in
+            guard let map = byGroup[kind] else { return nil }
+            let list = map.map { TemperatureReading(name: $0.key, celsius: $0.value) }.sorted {
+                if let a = order[$0.name], let b = order[$1.name] { return a < b }
+                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }
+            return SensorGroup(kind: kind, readings: list)
         }
+        return TemperatureSummary(cpuAverage: cpu.isEmpty ? nil : cpu.reduce(0, +) / Double(cpu.count), cpuMax: cpu.max(),
+                                  hottest: all.map(\.celsius).max(), sensorCount: count, top: Array(top), groups: groups)
     }
 }

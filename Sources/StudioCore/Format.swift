@@ -64,6 +64,12 @@ public enum Format {
         return String(format: "%.0f", value) + "°C"
     }
 
+    /// Một chữ số thập phân, cho danh sách cảm biến: "38.9°C".
+    public static func preciseCelsius(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return placeholder }
+        return String(format: "%.1f°C", value)
+    }
+
     /// Tách chuỗi đã định dạng thành số và đơn vị: "42%" → ("42", "%"), "1,2 MB/s" → ("1,2", "MB/s").
     /// Không bắt đầu bằng số (vd "—") → (chuỗi, "").
     public static func splitUnit(_ text: String) -> (number: String, unit: String) {

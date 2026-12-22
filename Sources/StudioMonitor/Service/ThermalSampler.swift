@@ -29,9 +29,9 @@ final class ThermalSampler {
     private var servicesArray: CFArray? // giữ mảng để các service còn sống
     private var loaded = false
 
-    func sample() -> TemperatureSummary {
+    func sample(cores: CoreTemperatures) -> TemperatureSummary {
         if !loaded { loaded = true; load() }
-        guard let api, !sensors.isEmpty else { return .unavailable }
+        guard let api, !sensors.isEmpty else { return TemperatureClassifier.summarize([], cores: cores) }
         var readings: [TemperatureReading] = []
         readings.reserveCapacity(sensors.count)
         for sensor in sensors {
@@ -40,7 +40,7 @@ final class ThermalSampler {
             Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(event)).release()
             readings.append(TemperatureReading(name: sensor.name, celsius: value))
         }
-        return TemperatureClassifier.summarize(readings)
+        return TemperatureClassifier.summarize(readings, cores: cores)
     }
 
     private func symbol<T>(_ name: String, as type: T.Type) -> T? {

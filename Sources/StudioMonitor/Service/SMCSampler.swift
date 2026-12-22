@@ -10,6 +10,9 @@ final class SMCSampler {
     private var keyInfoCache: [UInt32: SMCKeyInfo] = [:]
     private var missingKeys: Set<UInt32> = []
     private var fanCount: Int?
+    private let coreMap = CoreSensorMap.forChip(SystemAPI.sysctlString("machdep.cpu.brand_string") ?? "")
+    private let highTitle = CoreClusterName.title(SystemAPI.sysctlString("hw.perflevel0.name") ?? "Performance")
+    private let lowTitle = CoreClusterName.title(SystemAPI.sysctlString("hw.perflevel1.name") ?? "Efficiency")
 
     deinit {
         if connection != 0 { IOServiceClose(connection) }
@@ -32,6 +35,12 @@ final class SMCSampler {
         let dram = SMCKey.dramPower.compactMap { read($0) }.filter { $0.isFinite && $0 >= 0 }
         return (fans, totals.first { $0 > 0 } ?? totals.first.map { max(0, $0) }, rails.isEmpty ? nil : rails,
                 dram.isEmpty ? nil : dram.reduce(0, +))
+    }
+
+    /// Nhiệt độ trong từng nhân CPU / cụm GPU; rỗng nếu chip chưa có bảng khoá.
+    func coreTemperatures() -> CoreTemperatures {
+        guard let coreMap, open() else { return CoreTemperatures() }
+        return coreMap.readings(highTitle: highTitle, lowTitle: lowTitle, read: read)
     }
 
     private func open() -> Bool {

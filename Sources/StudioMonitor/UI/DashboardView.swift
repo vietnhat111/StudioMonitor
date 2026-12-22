@@ -524,7 +524,7 @@ private struct AllSensorsView: View {
                                     HStack {
                                         Text(reading.name).font(Theme.labelFont).foregroundStyle(.secondary).lineLimit(1)
                                         Spacer(minLength: 6)
-                                        Text(Format.celsius(reading.celsius)).font(Theme.valueFont)
+                                        Text(Format.preciseCelsius(reading.celsius)).font(Theme.valueFont)
                                             .foregroundStyle(UsageLevel.forCelsius(reading.celsius) == .normal
                                                 ? Color.primary : Theme.level(.forCelsius(reading.celsius)))
                                     }

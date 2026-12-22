@@ -105,7 +105,7 @@ final class SamplingService {
             network: net.rates,
             disk: diskResult.rates,
             diskSpace: diskResult.space,
-            temperatures: thermal.sample(),
+            temperatures: thermal.sample(cores: smc.coreTemperatures()),
             processes: includeProcesses
                 ? processes.sample(limit: MonitorDefaults.topProcessCount)
                 : [],
