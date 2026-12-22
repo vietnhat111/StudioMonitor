@@ -417,7 +417,7 @@ private struct PowerDetail: View {
         let energy = EnergyEstimate.wattHours(ctx.values { $0.power },
                                               slotSeconds: ctx.range.slotSeconds(sampleInterval: ctx.sampleInterval))
         HStack(alignment: .bottom, spacing: 12) {
-            HeroStat(caption: "Công suất hiện tại", value: Format.watts(ctx.snapshot.systemPower),
+            HeroStat(caption: "Hiện tại", value: Format.watts(ctx.snapshot.systemPower),
                      color: color, symbol: "bolt.fill")
             Spacer()
             VStack(alignment: .trailing, spacing: Theme.rowSpacing) {
