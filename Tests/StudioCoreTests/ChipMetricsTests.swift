@@ -69,11 +69,11 @@ final class ChipMetricsTests: XCTestCase {
     }
 
     func testFormatFrequencyAndChip() {
-        XCTAssertEqual(Format.frequency(3_850), "3,85 GHz")
+        XCTAssertEqual(Format.frequency(3_850), "3.85 GHz")
         XCTAssertEqual(Format.frequency(850), "850 MHz")
         XCTAssertEqual(Format.frequency(nil), "—")
-        XCTAssertEqual(Format.preciseWatts(0.42), "0,42 W")
-        XCTAssertEqual(Format.preciseWatts(12.34), "12,3 W")
+        XCTAssertEqual(Format.preciseWatts(0.42), "0.42 W")
+        XCTAssertEqual(Format.preciseWatts(12.34), "12.3 W")
         XCTAssertTrue(ChipMetrics().isEmpty)
         let m = ChipMetrics(clusters: [ClusterFrequency(name: "a", mhz: 0, maxMHz: 4000),
                                        ClusterFrequency(name: "b", mhz: 2000, maxMHz: 3000)])
