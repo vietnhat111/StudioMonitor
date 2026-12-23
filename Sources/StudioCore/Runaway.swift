@@ -47,6 +47,9 @@ public struct RunawayDetector: Sendable {
         var lastBusy: TimeInterval
         var cpuSeconds = 0.0
         var covered = 0.0
+        /// Phần tính từ lần bận gần nhất; chỉ cộng vào khi app bận trở lại, để lúc app đã nghỉ không kéo trung bình xuống.
+        var tailCPU = 0.0
+        var tailCovered = 0.0
         var path: String?
         var reached = false
     }
@@ -81,15 +84,20 @@ public struct RunawayDetector: Sendable {
         for (app, old) in streaks {
             var s = old
             let used = cores[app] ?? 0
-            if used >= RunawayRules.minCores { s.lastBusy = now }
+            let busy = used >= RunawayRules.minCores
+            if busy { s.lastBusy = now }
             if app == frontmost || ignored.contains(app) || now - s.lastBusy > RunawayRules.dipTolerance {
                 streaks[app] = nil
                 if s.reached { update.finished.append(Self.record(app, s)) }
                 continue
             }
-            s.cpuSeconds += used * seconds
-            s.covered += seconds
-            if !s.reached, now - s.start >= limit, s.cpuSeconds / s.covered >= RunawayRules.minCores {
+            s.tailCPU += used * seconds
+            s.tailCovered += seconds
+            if busy {
+                s.cpuSeconds += s.tailCPU; s.covered += s.tailCovered
+                s.tailCPU = 0; s.tailCovered = 0
+            }
+            if busy, !s.reached, now - s.start >= limit, s.cpuSeconds / s.covered >= RunawayRules.minCores {
                 s.reached = true
                 if now - (lastNotified[app] ?? -.infinity) >= RunawayRules.notifyCooldown {
                     lastNotified[app] = now

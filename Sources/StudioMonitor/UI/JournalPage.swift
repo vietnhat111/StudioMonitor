@@ -196,10 +196,11 @@ private struct AppUsageCard: View {
 /// Icon theo đường dẫn app; không thuộc app nào thì dùng biểu tượng chung.
 private struct AppIconView: View {
     let path: String?
+    @Environment(\.isStaticRender) private var isStatic
     private static let size: CGFloat = 18
 
     var body: some View {
-        if let path, FileManager.default.fileExists(atPath: path) {
+        if !isStatic, let path, FileManager.default.fileExists(atPath: path) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: Self.size, height: Self.size)
         } else {
             GenericProcessIcon(size: Self.size)

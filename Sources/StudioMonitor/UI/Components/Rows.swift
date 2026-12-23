@@ -104,9 +104,11 @@ struct ThinDivider: View {
 struct ProcessIconView: View {
     let pid: Int32
     var size: CGFloat = 16
+    @Environment(\.isStaticRender) private var isStatic
 
     var body: some View {
-        if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
+        // Icon app thật (HDR) làm cả ảnh chụp tĩnh bị tối.
+        if !isStatic, let icon = NSRunningApplication(processIdentifier: pid)?.icon {
             Image(nsImage: icon).resizable().frame(width: size, height: size)
         } else {
             GenericProcessIcon(size: size)

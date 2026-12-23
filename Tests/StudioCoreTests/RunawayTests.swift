@@ -28,6 +28,7 @@ final class RunawayTests: XCTestCase {
         XCTAssertEqual(d.active.count, 1)
         let done = run(&d, 1_210, 1_400, [app("Chrome", 0.1)])
         XCTAssertEqual(done.finished.count, 1); XCTAssertEqual(done.finished[0].end, 1_200)
+        XCTAssertEqual(done.finished[0].cores, 1.5, accuracy: 0.001, "lúc đã nghỉ không kéo trung bình xuống")
         XCTAssertTrue(d.active.isEmpty)
         XCTAssertTrue(run(&d, 1_410, 2_400, [app("Chrome", 1.5)]).toNotify.isEmpty, "chưa tới 3 giờ thì không nhắc lại")
         XCTAssertEqual(d.active.count, 1, "nhưng vẫn hiện trong app")
