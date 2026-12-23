@@ -15,11 +15,16 @@ final class ProcessSampler {
         return (Double(info.numer), Double(max(1, info.denom)))
     }()
     private static let nameBufferSize = 256
+    /// PROC_PIDPATHINFO_MAXSIZE (macro C không sang được Swift).
+    private static let pathBufferSize = 4 * Int(MAXPATHLEN)
+    /// Số giây mà lần quét gần nhất bao phủ; 0 = lần đầu, chưa tính được %.
+    private(set) var coveredSeconds: TimeInterval = 0
 
     func sample(limit: Int) -> [ProcessUsage] {
         let now = DispatchTime.now().uptimeNanoseconds
         let elapsed = previousTime == 0 ? 0 : now &- previousTime
         previousTime = now
+        coveredSeconds = Double(elapsed) / 1e9
 
         var current: [pid_t: UInt64] = [:]
         var currentDisk: [pid_t: UInt64] = [:]
@@ -54,6 +59,7 @@ final class ProcessSampler {
         return TopProcesses.union(items, limit: limit).map {
             var p = $0
             p.name = name(of: p.pid)
+            p.appPath = AppIdentity.bundlePath(executable: executablePath(of: p.pid))
             return p
         }
     }
@@ -102,6 +108,11 @@ final class ProcessSampler {
 
     private func toNanos(_ ticks: UInt64) -> UInt64 {
         UInt64(Double(ticks) * timebase.numer / timebase.denom)
+    }
+
+    private func executablePath(of pid: pid_t) -> String? {
+        var buf = [CChar](repeating: 0, count: Self.pathBufferSize)
+        return proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 ? String(cString: buf) : nil
     }
 
     private func name(of pid: pid_t) -> String {

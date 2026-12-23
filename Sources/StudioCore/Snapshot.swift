@@ -62,6 +62,8 @@ public struct MetricsSnapshot: Equatable, Sendable {
     public var ports: PortsSnapshot?
     /// Dữ liệu đã đẩy ra swap từ lúc bật máy (trước khi nén).
     public var swapOutBytes: UInt64?
+    /// Khoảng thời gian (giây) mà số liệu tiến trình của mẫu này bao phủ; 0 = mẫu này không quét tiến trình.
+    public var processSeconds: TimeInterval
 
     public init(timestamp: Date, cpuTotal: Double, cores: [CoreUsage], memory: MemoryUsage,
                 swapUsed: UInt64, memoryFreePercent: Int?, gpu: GPUUsage?, network: IORates,
@@ -71,7 +73,7 @@ public struct MetricsSnapshot: Equatable, Sendable {
                 networkInterface: NetworkInterface? = nil, bluetooth: [BluetoothDevice] = [],
                 loadAverage: [Double] = [], diskTotals: ByteTotals? = nil, powerRails: PowerRails? = nil,
                 chip: ChipMetrics? = nil, thermalPressure: ThermalPressure? = nil, ssd: SSDHealth? = nil,
-                ports: PortsSnapshot? = nil, swapOutBytes: UInt64? = nil) {
+                ports: PortsSnapshot? = nil, swapOutBytes: UInt64? = nil, processSeconds: TimeInterval = 0) {
         self.timestamp = timestamp; self.cpuTotal = cpuTotal; self.cores = cores
         self.memory = memory; self.swapUsed = swapUsed; self.memoryFreePercent = memoryFreePercent
         self.gpu = gpu; self.network = network; self.disk = disk; self.diskSpace = diskSpace
@@ -82,7 +84,7 @@ public struct MetricsSnapshot: Equatable, Sendable {
         self.bluetooth = bluetooth
         self.loadAverage = loadAverage; self.diskTotals = diskTotals; self.powerRails = powerRails
         self.chip = chip; self.thermalPressure = thermalPressure; self.ssd = ssd; self.ports = ports
-        self.swapOutBytes = swapOutBytes
+        self.swapOutBytes = swapOutBytes; self.processSeconds = processSeconds
     }
 
     public var alertInputs: AlertInputs {

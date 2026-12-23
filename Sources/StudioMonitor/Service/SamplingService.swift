@@ -24,6 +24,8 @@ final class SamplingService {
     private let ports = PortsSampler()
     private var lastSnapshot: MetricsSnapshot?
     private var includeProcesses = false
+    private var journalProcesses = false
+    private var lastProcessScan: TimeInterval = 0
     private var includeChip = true
     // ---------------------------
 
@@ -50,9 +52,25 @@ final class SamplingService {
     func setProcessTracking(enabled: Bool) {
         queue.async { [weak self] in
             guard let self else { return }
-            if enabled && !self.includeProcesses { self.processes.reset() }
+            if enabled && !self.includeProcesses && !self.journalProcesses { self.processes.reset() }
             self.includeProcesses = enabled
         }
+    }
+
+    /// Quét tiến trình thưa ở chế độ nền cho nhật ký.
+    func setJournal(enabled: Bool) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if enabled && !self.includeProcesses && !self.journalProcesses { self.processes.reset() }
+            self.journalProcesses = enabled
+        }
+    }
+
+    /// Chỉ gọi trên `queue`.
+    private func shouldScanProcesses(time: TimeInterval, cpu: Double) -> Bool {
+        if includeProcesses { return true }
+        return journalProcesses && (cpu >= MonitorDefaults.journalBusyFraction
+            || time - lastProcessScan >= MonitorDefaults.journalProcessInterval)
     }
 
     func setChipMetrics(enabled: Bool) {
@@ -94,6 +112,9 @@ final class SamplingService {
         let smcResult = smc.sample()
         var chipMetrics = includeChip ? chip.sample(time: time) : nil
         if (chipMetrics?.dramPower ?? 0) <= 0, let dram = smcResult.dram { chipMetrics?.dramPower = dram }
+        let scan = shouldScanProcesses(time: time, cpu: cpuResult.load.total)
+        let processList = scan ? processes.sample(limit: MonitorDefaults.topProcessCount) : []
+        if scan { lastProcessScan = time }
         let snapshot = MetricsSnapshot(
             timestamp: Date(),
             cpuTotal: cpuResult.load.total,
@@ -106,9 +127,7 @@ final class SamplingService {
             disk: diskResult.rates,
             diskSpace: diskResult.space,
             temperatures: thermal.sample(cores: smc.coreTemperatures()),
-            processes: includeProcesses
-                ? processes.sample(limit: MonitorDefaults.topProcessCount)
-                : [],
+            processes: processList,
             fans: smcResult.fans,
             systemPower: smcResult.power,
             cpuLoad: cpuResult.load,
@@ -122,7 +141,8 @@ final class SamplingService {
             thermalPressure: pressure.sample(),
             ssd: ssd.sample(time: time),
             ports: ports.sample(time: time),
-            swapOutBytes: mem.swapOut)
+            swapOutBytes: mem.swapOut,
+            processSeconds: scan ? processes.coveredSeconds : 0)
         lastSnapshot = snapshot
         DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
     }

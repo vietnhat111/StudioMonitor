@@ -102,6 +102,33 @@ enum SampleData {
         thunderbolt: [ThunderboltPort(id: "a", number: "1", isConnected: true, speed: "40 Gb/s", devices: ["CalDigit TS4"]),
                       ThunderboltPort(id: "b", number: "2", isConnected: false, speed: "Up to 120 Gb/s", devices: [])])
 
+    static let spikes: [SpikeEpisode] = {
+        let now = latest.timestamp.timeIntervalSince1970
+        return [
+            SpikeEpisode(time: now - 5_400, end: now - 4_980, reasons: [.cpu, .temperature], peakCPU: 0.92, peakTemperature: 88,
+                         peakFanRPM: 1_420, peakPower: 142, apps: [SpikeApp(name: "Xcode", cores: 13.6), SpikeApp(name: "Google Chrome", cores: 0.8)]),
+            SpikeEpisode(time: now - 90_000, end: now - 89_100, reasons: [.gpu, .fan], peakCPU: 0.31, peakGPU: 0.98, peakTemperature: 84,
+                         peakFanRPM: 2_150, peakPower: 176, apps: [SpikeApp(name: "Final Cut Pro", cores: 3.1)]),
+            SpikeEpisode(time: now - 172_000, end: now - 171_940, reasons: [.gpu], peakCPU: 0.12, peakGPU: 0.81, peakTemperature: 66,
+                         peakFanRPM: 1_040, peakPower: 71, apps: [SpikeApp(name: "Ollama", cores: 0.6)]),
+            SpikeEpisode(time: now - 260_000, end: now - 259_970, reasons: [.cpu], peakCPU: 0.58, peakTemperature: 71,
+                         peakFanRPM: 1_050, peakPower: 64),
+        ]
+    }()
+
+    static let appUsage: [AppUsagePeriod: [AppUsageTotal]] = {
+        let today = [("Xcode", 5_400.0, 14.2), ("Google Chrome", 2_900.0, 5.1), ("Final Cut Pro", 1_250.0, 2.6),
+                     ("Parallels Desktop", 760.0, 1.1), ("Zalo", 95.0, 0.1)]
+            .map { AppUsageTotal(name: $0.0, path: nil, cpuSeconds: $0.1, wattHours: $0.2) }
+        return [.today: today, .week: today]
+    }()
+
+    static let aiModel = LocalAIModel(engine: .ollama, key: "gemma3:27b", name: "gemma3:27b", bytes: 17_400_000_000,
+                                      contextLength: 8_192, detail: "27.4B · Q4_K_M")
+    static let aiEngines: [AIEngine: AIEngineState] = [.ollama: .online([aiModel]), .lmStudio: .offline]
+    static let aiResults = [AISpeedResult(time: latest.timestamp.timeIntervalSince1970 - 600, engine: .ollama,
+                                          model: "gemma3:27b", tokensPerSecond: 31.4, tokens: 128)]
+
     static let bluetooth: [BluetoothDevice] = [
         BluetoothDevice(name: "Magic Mouse", kind: .mouse, levels: [BatteryLevel(label: nil, percent: 14)]),
         BluetoothDevice(name: "AirPods Pro của Nhật", kind: .headphones, levels: [

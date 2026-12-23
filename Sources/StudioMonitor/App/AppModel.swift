@@ -31,6 +31,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var throttleReport = ThrottleReport.empty
     @Published private(set) var dailyWrites: Double?
     @Published private(set) var diagnosticsMessage: String?
+    /// Các đợt máy bận trong 7 ngày, mới nhất trước; `ongoingSpike` là đợt đang diễn ra.
+    @Published private(set) var spikes: [SpikeEpisode] = []
+    @Published private(set) var ongoingSpike: SpikeEpisode?
+    @Published private(set) var appUsage: [AppUsagePeriod: [AppUsageTotal]] = [:]
+    @Published private(set) var aiEngines: [AIEngine: AIEngineState] = [:]
+    /// Các lần đo tốc độ AI, mới nhất trước.
+    @Published private(set) var aiResults: [AISpeedResult] = []
+    /// id của model đang đo; nil = không đo.
+    @Published private(set) var aiMeasuring: String?
+    @Published private(set) var aiMessage: String?
     let systemInfo: SystemInfo
 
     /// Phát sau khi snapshot và lịch sử đã cập nhật xong (khác `$snapshot` phát trước khi gán).
@@ -43,7 +53,17 @@ final class AppModel: ObservableObject {
     private var batteryWatcher = LowBatteryWatcher()
     private let service: SamplingService?
     private let store: SettingsStore?
-    private let historyStore: HistoryStore?
+    private let historyStore: RecordStore<HistoryBucket>?
+    private var spikeStore: RecordStore<SpikeEpisode>?
+    private var usageStore: RecordStore<AppUsageSlice>?
+    private var aiStore: RecordStore<AISpeedResult>?
+    private var spikeDetector = SpikeDetector()
+    private var usageRecorder = AppUsageRecorder()
+    private var usageSlices: [AppUsageSlice] = []
+    private let localAI = LocalAIService()
+    private static let appUsageLimit = 10
+    private static let aiResultLimit = 20
+    private static let aiKeep: TimeInterval = 90 * 86_400
     private let updater: UpdateService?
     private let notifier = NotificationService()
     private let widget: WidgetBridge?
@@ -57,7 +77,8 @@ final class AppModel: ObservableObject {
     init() {
         let store = SettingsStore()
         let service = SamplingService()
-        let historyStore = HistoryStore()
+        // Mỗi phút một dòng → ghi gọn lại khoảng nửa ngày một lần.
+        let historyStore = RecordStore<HistoryBucket>(fileName: "history.jsonl", compactEvery: 720)
         let updater = UpdateService()
         self.store = store
         self.service = service
@@ -78,6 +99,9 @@ final class AppModel: ObservableObject {
             self.refreshChart()
             self.refreshInsights()
         }
+        loadJournal()
+        service.setJournal(enabled: settings.journalEnabled)
+        localAI.onState = { [weak self] in self?.aiEngines[$0] = $1 }
         connectivity.onStatus = { [weak self] in self?.internet = $0 }
         connectivity.start()
         updater.onStateChange = { [weak self] in self?.updateState = $0 }
@@ -104,6 +128,14 @@ final class AppModel: ObservableObject {
         updateDerived(now: snapshot.timestamp)
         internet = .online("Ethernet")
         publicIP = .value("113.161.24.87")
+        // Trang AI ở chế độ xem thử vẫn hỏi máy chủ thật trên localhost (máy build chạy máy chủ giả để kiểm).
+        localAI.onState = { [weak self] in self?.aiEngines[$0] = $1 }
+    }
+
+    /// Nhật ký mẫu để chụp ảnh giao diện.
+    func setPreviewJournal(spikes: [SpikeEpisode], usage: [AppUsagePeriod: [AppUsageTotal]],
+                           ai: [AIEngine: AIEngineState], results: [AISpeedResult]) {
+        self.spikes = spikes; appUsage = usage; aiEngines = ai; aiResults = results
     }
 
     deinit {
@@ -126,6 +158,101 @@ final class AppModel: ObservableObject {
         var all = storedBuckets
         if let partial = aggregator.partial { all.append(partial) }
         return HistoryCSV.make(all)
+    }
+
+    // MARK: Nhật ký
+
+    private func loadJournal() {
+        let spikes = RecordStore<SpikeEpisode>(fileName: "spikes.jsonl", compactEvery: 200)
+        let usage = RecordStore<AppUsageSlice>(fileName: "app-usage.jsonl", compactEvery: 144)
+        let ai = RecordStore<AISpeedResult>(fileName: "ai-speed.jsonl", keep: Self.aiKeep, compactEvery: 100)
+        spikeStore = spikes; usageStore = usage; aiStore = ai
+        spikes.load { [weak self] loaded in self?.spikes.append(contentsOf: loaded.reversed()) }
+        usage.load { [weak self] loaded in
+            guard let self else { return }
+            self.usageSlices = loaded + self.usageSlices
+            self.refreshAppUsage()
+        }
+        ai.load { [weak self] loaded in
+            guard let self else { return }
+            self.aiResults = Array((self.aiResults + loaded.reversed()).prefix(Self.aiResultLimit))
+        }
+    }
+
+    private func recordJournal(_ s: MetricsSnapshot) {
+        guard settings.journalEnabled else { return }
+        if let done = spikeDetector.add(s) { finish(done) }
+        let current = spikeDetector.ongoing
+        if current != ongoingSpike { ongoingSpike = current }
+        let time = s.timestamp.timeIntervalSince1970
+        if let slice = usageRecorder.add(s.processes, seconds: s.processSeconds, at: time) {
+            usageSlices.append(slice)
+            usageStore?.append(slice)
+        }
+    }
+
+    private func finish(_ episode: SpikeEpisode) {
+        spikes.insert(episode, at: 0)
+        spikeStore?.append(episode)
+    }
+
+    private func refreshAppUsage(now: Date = Date()) {
+        let all = usageSlices + [usageRecorder.partial].compactMap { $0 }
+        for period in AppUsagePeriod.allCases {
+            appUsage[period] = AppUsageTotal.rank(all, since: period.start(now: now), limit: Self.appUsageLimit)
+        }
+    }
+
+    /// Mỗi phút: bỏ dữ liệu quá 7 ngày và tính lại bảng xếp hạng.
+    private func refreshJournal() {
+        let now = Date().timeIntervalSince1970
+        let keptSpikes = RecordLines.pruned(spikes, now: now, keep: HistoryRetention.keep)
+        if keptSpikes.count != spikes.count { spikes = keptSpikes }
+        usageSlices = RecordLines.pruned(usageSlices, now: now, keep: HistoryRetention.keep)
+        refreshAppUsage()
+    }
+
+    /// Lưu phần đang ghi dở. `beforeQuit`: chờ ghi xong vì app sắp thoát.
+    func flushJournal(beforeQuit: Bool = false) {
+        if let done = spikeDetector.close() {
+            spikes.insert(done, at: 0)
+            if beforeQuit { spikeStore?.appendNow(done) } else { spikeStore?.append(done) }
+        }
+        ongoingSpike = nil
+        if let slice = usageRecorder.flush() {
+            usageSlices.append(slice)
+            if beforeQuit { usageStore?.appendNow(slice) } else { usageStore?.append(slice) }
+        }
+    }
+
+    func clearJournal() {
+        spikeDetector = SpikeDetector()
+        usageRecorder = AppUsageRecorder()
+        spikes = []; ongoingSpike = nil; usageSlices = []; appUsage = [:]
+        spikeStore?.removeAll()
+        usageStore?.removeAll()
+    }
+
+    // MARK: AI trên máy
+
+    func setAIPageVisible(_ visible: Bool) {
+        if visible { localAI.start() } else { localAI.stop() }
+    }
+
+    func measureAI(_ model: LocalAIModel) {
+        guard aiMeasuring == nil else { return }
+        aiMeasuring = model.id
+        aiMessage = nil
+        localAI.benchmark(model) { [weak self] result in
+            guard let self else { return }
+            self.aiMeasuring = nil
+            guard let result else {
+                self.aiMessage = "Không đo được \(model.name). Thử hỏi model một câu trong \(model.engine.title) rồi đo lại."
+                return
+            }
+            self.aiResults = Array(([result] + self.aiResults).prefix(Self.aiResultLimit))
+            self.aiStore?.append(result)
+        }
     }
 
     // MARK: Phần cứng
@@ -192,6 +319,7 @@ final class AppModel: ObservableObject {
     // MARK: Số liệu
 
     private func handle(_ s: MetricsSnapshot) {
+        recordJournal(s)
         // Không còn nơi hiển thị thì bỏ danh sách tiến trình đến muộn.
         var s = s
         if processViewers.isEmpty { s.processes = [] }
@@ -210,7 +338,10 @@ final class AppModel: ObservableObject {
         }
         if settings.range.usesLiveSamples || minuteDone != nil { refreshChart() }
         if minuteDone != nil || !widgetPublished { publishWidget(s) }
-        if minuteDone != nil { refreshInsights() }
+        if minuteDone != nil {
+            refreshInsights()
+            refreshJournal()
+        }
         didUpdate.send()
 
         if settings.alertsEnabled {
@@ -262,6 +393,10 @@ final class AppModel: ObservableObject {
         guard settings != old else { return }
         store?.save(settings)
         if settings.sampleInterval != old.sampleInterval { service?.setInterval(settings.sampleInterval) }
+        if settings.journalEnabled != old.journalEnabled {
+            if !settings.journalEnabled { flushJournal() }
+            service?.setJournal(enabled: settings.journalEnabled)
+        }
         if settings.chipMetrics != old.chipMetrics { service?.setChipMetrics(enabled: settings.chipMetrics) }
         if (settings.alertsEnabled && !old.alertsEnabled) || (settings.lowBatteryAlerts && !old.lowBatteryAlerts) {
             notifier.requestAuthorizationIfNeeded()

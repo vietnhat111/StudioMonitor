@@ -20,7 +20,7 @@ enum PreviewRenderer {
     }
 
     /// Mở cửa sổ thật với số liệu mẫu để máy build chụp màn hình (kính và nút của hệ thống chỉ hiện ở cửa sổ thật):
-    /// `StudioMonitor --demo dashboard|cpu|settings|popover`.
+    /// `StudioMonitor --demo dashboard|cpu|journal|ai|settings|popover`.
     static var demo: String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--demo"), i + 1 < args.count else { return nil }
@@ -28,14 +28,19 @@ enum PreviewRenderer {
     }
 
     static func demoModel() -> AppModel {
-        AppModel(preview: SampleData.latest, history: SampleData.history, buckets: SampleData.buckets,
-                 systemInfo: SampleData.info)
+        let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: SampleData.buckets,
+                             systemInfo: SampleData.info)
+        // Riêng trang AI để trống: nó phải tự hỏi được máy chủ trên localhost.
+        model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage, ai: [:], results: [])
+        return model
     }
 
     private static func renderAll(to dir: URL) {
         let buckets = SampleData.buckets
         let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                              systemInfo: SampleData.info)
+        model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage,
+                                ai: SampleData.aiEngines, results: SampleData.aiResults)
         let dayModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                                 systemInfo: SampleData.info,
                                 settings: AppSettings(historyRange: HistoryRange.day.rawValue))
@@ -112,7 +117,8 @@ enum PreviewRenderer {
                     .background(appearance.popoverBackground)
                 render(view, appearance: appearance, to: dir.appendingPathComponent("popover-\(kind.rawValue)-\(appearance.name).png"))
             }
-            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .power, .disk, .temperature, .ports, .all] : [.overview, .temperature]
+            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .power, .disk, .temperature, .ports, .all, .journal, .ai]
+                : [.overview, .temperature, .journal]
             for page in pages {
                 let dash = DashboardView(state: DashboardState(page: page), scrollable: false)
                     .environmentObject(model)

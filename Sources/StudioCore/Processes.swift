@@ -9,11 +9,16 @@ public struct ProcessUsage: Identifiable, Equatable, Sendable {
     public let diskBytesPerSecond: Double
     /// Watt phần CPU của tiến trình (macOS không tính phần GPU); 0 nếu không đọc được.
     public let watts: Double
+    /// Đường dẫn app chứa tiến trình ("/Applications/Xcode.app"); nil nếu không thuộc app nào.
+    public var appPath: String?
+    /// Tên app để gộp các tiến trình con lại với nhau.
+    public var app: String { AppIdentity.name(bundlePath: appPath, process: name) }
 
     public init(pid: Int32, name: String, cpuPercent: Double, memoryBytes: UInt64, diskBytesPerSecond: Double = 0,
-                watts: Double = 0) {
+                watts: Double = 0, appPath: String? = nil) {
         self.pid = pid; self.name = name; self.cpuPercent = cpuPercent; self.memoryBytes = memoryBytes
         self.diskBytesPerSecond = diskBytesPerSecond; self.watts = watts
+        self.appPath = appPath
     }
 }
 

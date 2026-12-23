@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Các trang trong thanh bên của dashboard.
 enum DashboardPage: String, CaseIterable, Identifiable {
-    case overview, cpu, memory, gpu, temperature, network, disk, power, battery, ports, all
+    case overview, cpu, memory, gpu, temperature, network, disk, power, battery, ports, all, journal, ai
 
     var id: String { rawValue }
 
@@ -16,6 +16,8 @@ enum DashboardPage: String, CaseIterable, Identifiable {
         case .battery: return "Pin Bluetooth"
         case .all: return "Tất cả"
         case .ports: return "Cổng kết nối"
+        case .journal: return "Nhật ký"
+        case .ai: return "AI trên máy"
         default: return kinds[0].title
         }
     }
@@ -25,6 +27,8 @@ enum DashboardPage: String, CaseIterable, Identifiable {
         case .overview: return "square.grid.2x2"
         case .all: return "rectangle.grid.3x2"
         case .ports: return "cable.connector"
+        case .journal: return "list.bullet.clipboard"
+        case .ai: return "brain"
         default: return kinds[0].systemImage
         }
     }
@@ -32,7 +36,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     /// Các chỉ số hiện trên trang (trang chi tiết).
     var kinds: [MenuBarItemKind] {
         switch self {
-        case .overview, .all, .ports: return []
+        case .overview, .all, .ports, .journal, .ai: return []
         case .cpu: return [.cpu]
         case .memory: return [.memory]
         case .gpu: return [.gpu]
@@ -47,9 +51,12 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     /// Trang nào kèm bảng tiến trình.
     var showsProcessTable: Bool { [.overview, .cpu, .memory, .disk, .power, .all].contains(self) }
 
+    /// Trang nào có biểu đồ theo khoảng thời gian (hiện nút chọn khoảng và xuất CSV).
+    var usesRange: Bool { ![.ports, .journal, .ai].contains(self) }
+
     /// Nhóm trong thanh bên: trang chung / từng chỉ số.
-    static let primary: [DashboardPage] = [.overview, .all]
-    static let metrics: [DashboardPage] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .battery, .ports]
+    static let primary: [DashboardPage] = [.overview, .all, .journal]
+    static let metrics: [DashboardPage] = [.cpu, .memory, .gpu, .temperature, .network, .disk, .power, .battery, .ports, .ai]
 
     /// Trang chi tiết của một chỉ số (bấm thẻ ở Tổng quan).
     static func page(for kind: MenuBarItemKind) -> DashboardPage {
@@ -124,16 +131,18 @@ struct DashboardView: View {
                 Text(pageSubtitle).font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            RangePicker(range: model.rangeBinding, compact: false)
-            Button { CSVExporter.export(model.historyCSV()) } label: {
-                Label("Xuất CSV", systemImage: "square.and.arrow.up")
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .glassSurface(Capsule(), interactive: true)
-                    .contentShape(Capsule())
+            if state.page.usesRange {
+                RangePicker(range: model.rangeBinding, compact: false)
+                Button { CSVExporter.export(model.historyCSV()) } label: {
+                    Label("Xuất CSV", systemImage: "square.and.arrow.up")
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .glassSurface(Capsule(), interactive: true)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Lưu lịch sử 7 ngày (theo phút) ra file CSV")
             }
-            .buttonStyle(.plain)
-            .help("Lưu lịch sử 7 ngày (theo phút) ra file CSV")
         }
         .padding(.horizontal, 4)
         .padding(.bottom, DashLayout.gap)
@@ -147,6 +156,10 @@ struct DashboardView: View {
                 .filter { !$0.isEmpty }.joined(separator: " · ")
         case .ports:
             return "Tốc độ đang chạy của từng thiết bị"
+        case .journal:
+            return "Máy bận lúc nào, vì app nào"
+        case .ai:
+            return "Model đang nạp và tốc độ trả lời"
         default:
             return state.page.kinds.map { MetricDetailView.subtitle($0, model.snapshot, info) }
                 .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -159,6 +172,8 @@ struct DashboardView: View {
         case .overview: OverviewPage(open: { state.page = DashboardPage.page(for: $0) })
         case .all: AllMetricsPage()
         case .ports: PortsPage()
+        case .journal: JournalPage()
+        case .ai: LocalAIPage()
         default: MetricPage(page: state.page)
         }
     }

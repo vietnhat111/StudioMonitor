@@ -60,6 +60,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch demo {
         case "dashboard": dashboard.show()
         case "cpu": dashboard.show(page: .cpu)
+        case "journal": dashboard.show(page: .journal)
+        case "ai":
+            dashboard.show(page: .ai)
+            // Chờ trang hỏi xong máy chủ trên localhost rồi đo thử model đầu tiên.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                if let first = AIEngine.allCases.flatMap({ model.aiEngines[$0]?.models ?? [] }).first { model.measureAI(first) }
+            }
         case "settings": dashboard.show(settings: .menuBar)
         case "popover": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.statusBar?.showFirstPopover() }
         default: break
@@ -82,6 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
     }
+
+    func applicationWillTerminate(_ notification: Notification) { model?.flushJournal(beforeQuit: true) }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
@@ -115,7 +124,7 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
             w.setFrameAutosaveName("StudioMonitorDashboard")
             window = w
         }
-        model.setProcessViewer(Self.viewerID, active: true)
+        setVisible(true)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         if let tab {
@@ -124,15 +133,21 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Cửa sổ đóng thì ngừng quét tiến trình và ngừng hỏi máy chủ AI.
+    private func setVisible(_ visible: Bool) {
+        model.setProcessViewer(Self.viewerID, active: visible)
+        model.setAIPageVisible(visible && state.page == .ai)
+    }
+
     func windowWillClose(_ notification: Notification) {
-        model.setProcessViewer(Self.viewerID, active: false)
+        setVisible(false)
     }
 
     func windowDidMiniaturize(_ notification: Notification) {
-        model.setProcessViewer(Self.viewerID, active: false)
+        setVisible(false)
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
-        model.setProcessViewer(Self.viewerID, active: true)
+        setVisible(true)
     }
 }

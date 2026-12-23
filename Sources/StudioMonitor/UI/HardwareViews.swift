@@ -4,7 +4,7 @@ import SwiftUI
 // Các thẻ phần cứng của dashboard: giảm tốc vì nhiệt, sức khoẻ SSD, cổng kết nối.
 
 /// Tiêu đề thẻ: tên + chú thích nhạt.
-private struct CardHeader: View {
+struct CardHeader: View {
     let title: String
     var note = ""
 
@@ -17,7 +17,7 @@ private struct CardHeader: View {
     }
 }
 
-private struct EmptyNote: View {
+struct EmptyNote: View {
     let text: String
     var body: some View {
         Text(text).font(Theme.labelFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

@@ -189,7 +189,7 @@ public enum HistoryDownsampler {
     /// Bỏ bucket quá cũ.
     public static func pruned(_ buckets: [HistoryBucket], now: TimeInterval,
                               keep: TimeInterval = HistoryRetention.keep) -> [HistoryBucket] {
-        buckets.filter { $0.time >= now - keep && $0.time <= now + HistoryRetention.bucketWidth }
+        RecordLines.pruned(buckets, now: now, keep: keep)
     }
 
     /// Đỉnh của một trường trên dãy ô (bỏ ô trống).

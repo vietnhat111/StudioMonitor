@@ -31,6 +31,11 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - **Điện năng đã dùng** trong khoảng đang xem (Wh / kWh) ở trang Điện.
 - **Tên quạt**: đọc tên từ SMC; Mac có 2 quạt hiện "Quạt trái / Quạt phải".
 
+- **Nhật ký** (trang mới):
+  - "Lúc máy bận": ghi lại mỗi lần CPU hoặc GPU tải cao, máy nóng, quạt quay nhanh; lúc nào, bao lâu, app nào gây ra. Giữ 7 ngày.
+  - "App dùng nhiều nhất" hôm nay hoặc 7 ngày: thời gian CPU, điện và tiền điện, gộp tiến trình con về đúng app.
+  - Tắt hoặc xoá ở Cài đặt → Chung. Chỉ lưu trong máy.
+- **AI trên máy** (trang mới): model đang nạp trong Ollama và LM Studio, bộ nhớ chiếm, nút đo tốc độ (token/giây) và lịch sử các lần đo.
 - **Chọn nhiệt độ hiện trên thanh menu**: nóng nhất, CPU nóng nhất, CPU trung bình hoặc GPU.
 - **Băng thông bộ nhớ** (ước tính): tổng, CPU và GPU, trên trang Bộ nhớ. Cần chip có hỗ trợ.
 

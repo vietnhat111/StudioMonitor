@@ -185,6 +185,7 @@ private struct GeneralSettings: View {
     @Binding var settings: AppSettings
     @State private var launchAtLogin = LoginItemService.isEnabled
     @State private var loginError: String?
+    @State private var confirmsClear = false
     @EnvironmentObject private var model: AppModel
 
     private var tier: Binding<ElectricityTier?> {
@@ -212,6 +213,16 @@ private struct GeneralSettings: View {
                 }
                 Text("Lịch sử được lưu theo phút trong 7 ngày để xem biểu đồ 1 giờ / 1 ngày / 1 tuần.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
+            }
+            Section("Nhật ký") {
+                Toggle("Ghi lúc máy bận và app dùng nhiều", isOn: $settings.journalEnabled)
+                Button("Xoá nhật ký", role: .destructive) { confirmsClear = true }
+                    .confirmationDialog("Xoá toàn bộ nhật ký?", isPresented: $confirmsClear) {
+                        Button("Xoá", role: .destructive) { model.clearJournal() }
+                    } message: {
+                        Text("Không khôi phục lại được. Biểu đồ lịch sử vẫn giữ nguyên.")
+                    }
+                Text("Chỉ lưu trong máy này, giữ 7 ngày.").font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Số liệu chip") {
                 Toggle("Đọc tần số, điện năng và băng thông bộ nhớ", isOn: $settings.chipMetrics)

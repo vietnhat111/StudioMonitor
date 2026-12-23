@@ -109,11 +109,19 @@ struct ProcessIconView: View {
         if let icon = NSRunningApplication(processIdentifier: pid)?.icon {
             Image(nsImage: icon).resizable().frame(width: size, height: size)
         } else {
-            Image(systemName: "terminal.fill")
-                .font(.system(size: size * 0.55, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: size, height: size)
-                .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: size * 0.25))
+            GenericProcessIcon(size: size)
         }
+    }
+}
+
+struct GenericProcessIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "terminal.fill")
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: size, height: size)
+            .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: size * 0.25))
     }
 }

@@ -11,6 +11,10 @@ public enum MonitorDefaults {
 
     // Tiến trình
     public static let topProcessCount = 15
+    /// Khi không xem danh sách tiến trình, nhật ký chỉ cần quét thưa để đỡ tốn CPU…
+    public static let journalProcessInterval: TimeInterval = 10
+    /// …trừ khi CPU đã bận từ mức này, lúc đó quét mỗi mẫu để biết đúng app gây ra.
+    public static let journalBusyFraction = 0.4
 
     // Cảnh báo
     public static let cpuAlertPercent: Double = 90
