@@ -4,6 +4,8 @@ Cách đánh số: bản thử giữ nguyên số phiên bản, chỉ tăng số
 Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.5.x, có tính năng → 1.x, làm lại lớn → 2.0.
 
 ## Chưa phát hành
+### Sửa lỗi
+- Tự cập nhật đứng mãi ở "Đang cài, app sẽ tự mở lại…" khi bảng Cài đặt đang mở: app tự đóng bảng rồi thoát, và bước cài buộc đóng bản cũ nếu quá 20 giây.
 
 ## 1.6.0
 ### Mới

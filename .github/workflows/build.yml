@@ -40,6 +40,21 @@ jobs:
           kill $FAKE || true
           ls -la previews
 
+      # Tự cập nhật từng treo vì macOS không cho thoát khi bảng Cài đặt đang mở.
+      - name: Thử thoát khi bảng Cài đặt đang mở
+        run: |
+          APP=dist/StudioMonitor.app/Contents/MacOS/StudioMonitor
+          $APP --demo settings & PID=$!
+          sleep 5
+          osascript -e 'tell application id "com.vietnhat.StudioMonitor" to quit' || true
+          sleep 3
+          if kill -0 $PID 2>/dev/null; then echo "CÁCH CŨ: vẫn chạy (đúng lỗi)"; kill -9 $PID; else echo "CÁCH CŨ: thoát được"; fi
+          START=$(date +%s)
+          $APP --demo quit & PID=$!
+          for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 0.25; done
+          if kill -0 $PID 2>/dev/null; then echo "CÁCH MỚI: không thoát"; kill -9 $PID; exit 1; fi
+          echo "CÁCH MỚI: thoát sau $(( $(date +%s) - START )) giây (gồm 4 giây chờ mở bảng)"
+
       # Chạy app thật, ép CPU bận 30 giây bằng "yes": nhật ký phải ghi được đợt đó kèm tên "yes".
       - name: Thử nhật ký với app thật
         run: |

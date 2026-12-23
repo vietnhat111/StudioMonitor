@@ -47,9 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if case .available = model?.updateState { pendingUpdate = true } else { pendingUpdate = false }
                 dashboard?.show(settings: pendingUpdate ? .update : .menuBar)
             },
-            quit: { NSApp.terminate(nil) })
+            quit: { AppQuit.quit() })
         self.model = model
         self.dashboard = dashboard
+        AppQuit.beforeForcedExit = { [weak model] in model?.flushJournal(beforeQuit: true) }
         model.onOpenJournal = { [weak dashboard] in dashboard?.show(page: .journal) }
         statusBar = StatusBarController(model: model, actions: actions)
         model.$whatsNew
@@ -70,6 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         case "settings": dashboard.show(settings: .menuBar)
         case "alerts": dashboard.show(settings: .alerts)
+        case "quit":
+            // Thoát khi bảng Cài đặt đang mở, đúng tình huống tự cập nhật từng bị treo.
+            dashboard.show(settings: .update)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { AppQuit.quit() }
         case "popover": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.statusBar?.showFirstPopover() }
         default: break
         }

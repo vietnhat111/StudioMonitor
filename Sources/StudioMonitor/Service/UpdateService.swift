@@ -190,7 +190,7 @@ final class UpdateService: NSObject, URLSessionDownloadDelegate {
         }
         UserDefaults.standard.set(release.tag, forKey: UpdateService.justInstalledKey)
         UserDefaults.standard.set(release.notes, forKey: UpdateService.justInstalledNotesKey)
-        DispatchQueue.main.async { NSApp.terminate(nil) }
+        DispatchQueue.main.async { AppQuit.quit() }
     }
 
     /// Tag vừa cài (để lần mở sau hiện "Có gì mới").
@@ -219,6 +219,8 @@ final class UpdateService: NSObject, URLSessionDownloadDelegate {
     PID="$1"; NEW="$2"; DEST="$3"; WORK="$4"
     i=0
     while kill -0 "$PID" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done
+    # App cũ không chịu thoát thì buộc đóng, nếu không lệnh mở bên dưới chỉ gọi lại bản cũ.
+    if kill -0 "$PID" 2>/dev/null; then kill "$PID"; sleep 1; kill -9 "$PID" 2>/dev/null; fi
     BACKUP="$DEST.old-$$"
     if [ -e "$DEST" ]; then mv "$DEST" "$BACKUP" || { open "$DEST"; exit 1; }; fi
     if /usr/bin/ditto "$NEW" "$DEST"; then
