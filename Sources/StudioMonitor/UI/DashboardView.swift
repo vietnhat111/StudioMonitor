@@ -72,8 +72,8 @@ private enum DashLayout {
     static let sidebarWidth: CGFloat = 228
     static let gap: CGFloat = 16
     static let outer: CGFloat = 14
-    /// Chừa chỗ cho 3 nút cửa sổ (thanh tiêu đề trong suốt).
-    static let titlebarInset: CGFloat = 30
+    /// Khoảng hở dưới 3 nút cửa sổ; vùng thanh tiêu đề đã được hệ thống chừa sẵn.
+    static let titlebarGap: CGFloat = 4
     static let activityHeight: CGFloat = 210
     static let detailChartHeight: CGFloat = 150
     static let statSparkHeight: CGFloat = 34
@@ -93,12 +93,12 @@ struct DashboardView: View {
             DashboardSidebar(page: $state.page) { state.showSettings = true }
                 .frame(width: DashLayout.sidebarWidth)
                 .frame(maxHeight: scrollable ? .infinity : nil, alignment: .top)
-                .padding(.top, scrollable ? DashLayout.titlebarInset : DashLayout.outer)
+                .padding(.top, scrollable ? DashLayout.titlebarGap : DashLayout.outer)
                 .padding(.bottom, DashLayout.outer)
             if scrollable {
                 ScrollView { content.padding(.bottom, DashLayout.gap) }
                     .softTopEdge()
-                    .safeAreaInset(edge: .top, spacing: 0) { toolbar.padding(.top, DashLayout.outer) }
+                    .safeAreaInset(edge: .top, spacing: 0) { toolbar.padding(.top, DashLayout.titlebarGap) }
             } else {
                 VStack(spacing: 0) {
                     toolbar
@@ -348,8 +348,10 @@ private struct StatCard: View {
                             .opacity(hovering ? 1 : 0)
                     }
                     HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 30)
-                    Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range))
-                        .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        caption(short: false)
+                        caption(short: true)
+                    }
                     SparkArea(series: [SparkSeries(values: OverviewStats.values(kind, model.chart), color: Theme.tint)],
                               maxValue: OverviewStats.scale(kind), height: DashLayout.statSparkHeight)
                 }
@@ -360,6 +362,11 @@ private struct StatCard: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help("Xem chi tiết \(kind.title)")
+    }
+
+    private func caption(short: Bool) -> some View {
+        Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range, short: short))
+            .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
     }
 }
 
@@ -402,12 +409,13 @@ enum OverviewStats {
         }
     }
 
-    /// "Trung bình 24% · Cao nhất 81%" cho khoảng đang chọn.
-    static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange) -> String {
+    /// "Trung bình 24% · Cao nhất 81%" cho khoảng đang chọn; thẻ hẹp chỉ ghi mức cao nhất.
+    static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange, short: Bool = false) -> String {
         let f = field(kind)
         guard let avg = HistoryDownsampler.average(chart, f), let peak = HistoryDownsampler.peak(chart, f) else {
             return "Chưa có lịch sử \(range.title)"
         }
+        if short { return "Cao nhất \(format(kind, peak))" }
         return "Trung bình \(format(kind, avg)) · Cao nhất \(format(kind, peak))"
     }
 }

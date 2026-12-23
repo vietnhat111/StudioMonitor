@@ -134,3 +134,26 @@ struct LeadNumber: View {
         .frame(width: wide ? 130 : 108, alignment: .leading)
     }
 }
+
+/// Cao đúng bằng nội dung, nhưng không vượt quá `limit`.
+struct CappedHeight: Layout {
+    let limit: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let natural = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? natural.width, height: min(natural.height, limit))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+extension View {
+    /// Áp dụng `apply` trừ khi `condition` đúng (vd bỏ hộp thoại khi chụp ảnh tĩnh, vì macOS 27 phủ mờ cả ảnh).
+    @ViewBuilder
+    func unless<Modified: View>(_ condition: Bool, @ViewBuilder apply: (Self) -> Modified) -> some View {
+        if condition { self } else { apply(self) }
+    }
+}

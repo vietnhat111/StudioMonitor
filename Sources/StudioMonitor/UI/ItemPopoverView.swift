@@ -18,6 +18,7 @@ struct ItemPopoverView: View {
     let actions: AppActions
     @EnvironmentObject private var model: AppModel
     @State private var selected: MenuBarItemKind?
+    @Environment(\.isStaticRender) private var isStatic
 
     init(kinds: [MenuBarItemKind], actions: AppActions, selected: MenuBarItemKind? = nil) {
         self.kinds = kinds.isEmpty ? [.cpu] : kinds
@@ -44,12 +45,30 @@ struct ItemPopoverView: View {
             }
             header
             ThinDivider()
-            MetricDetailView(kind: kind, showProcesses: Self.showsProcesses(kind))
-                .padding(16)
+            CappedHeight(limit: isStatic ? .infinity : Self.detailHeightLimit) {
+                ViewThatFits(in: .vertical) {
+                    detail
+                    ScrollView { detail }
+                }
+            }
             ThinDivider()
             footer
         }
         .frame(width: Theme.popoverWidth)
+    }
+
+    private var detail: some View {
+        MetricDetailView(kind: kind, showProcesses: Self.showsProcesses(kind)).padding(16)
+    }
+
+    /// Phần cao dành cho thẻ, đầu bảng, chân bảng và mũi tên.
+    private static let chromeHeight: CGFloat = 200
+    private static let minDetailHeight: CGFloat = 240
+
+    /// Màn hình thấp: phần giữa cuộn được, đầu và chân bảng luôn nhìn thấy.
+    private static var detailHeightLimit: CGFloat {
+        guard let screen = NSScreen.main else { return .infinity }
+        return max(minDetailHeight, screen.visibleFrame.height - chromeHeight)
     }
 
     /// Thanh thẻ của ô gộp: mỗi chỉ số một biểu tượng kèm số hiện tại.

@@ -112,7 +112,7 @@ private struct MenuBarSettings: View {
             Picker("", selection: Binding(get: { settings.mode(for: kind) }, set: { settings.setMode($0, for: kind) })) {
                 ForEach(kind.supportedModes) { Text($0.title).tag($0) }
             }
-            .labelsHidden().frame(width: 120).disabled(!shown)
+            .labelsHidden().frame(width: 120, alignment: .trailing).disabled(!shown)
             HStack(spacing: 2) {
                 Button { move(kind, by: -1) } label: { Image(systemName: "chevron.up") }
                     .disabled(!shown || order.first == kind)

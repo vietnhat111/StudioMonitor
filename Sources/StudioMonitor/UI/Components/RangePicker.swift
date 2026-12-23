@@ -12,6 +12,7 @@ struct RangePicker: View {
                 Button { range = r } label: {
                     Text(compact ? Self.short(r) : r.title)
                         .font(.system(size: 10.5, weight: r == range ? .semibold : .medium))
+                        .lineLimit(1).fixedSize()
                         .padding(.horizontal, compact ? 7 : 10)
                         .padding(.vertical, 3)
                         .foregroundStyle(r == range ? Color.primary : Color.secondary)
