@@ -155,7 +155,7 @@ enum PreviewRenderer {
                 .environment(\.isStaticRender, true))
             renderer.scale = scale
             // Icon app của macOS 26+ là ảnh HDR, để mặc định thì cả ảnh chụp bị tối đi.
-            if #available(macOS 14.0, *) { renderer.allowedDynamicRange = .standard }
+            if #available(macOS 26.0, *) { renderer.allowedDynamicRange = .standard }
             guard let image = renderer.nsImage else { return }
             write(image, to: url)
         }
