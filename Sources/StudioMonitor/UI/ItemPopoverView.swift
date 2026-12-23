@@ -98,8 +98,8 @@ struct ItemPopoverView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 IconTile(kind: kind, size: 24)
-                Text(kind.title).font(Theme.titleFont)
-                Spacer()
+                Text(kind.title).font(Theme.titleFont).lineLimit(1).fixedSize()
+                Spacer(minLength: 4)
                 if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }
             }
             Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))

@@ -29,7 +29,7 @@ jobs:
         run: |
           STUDIO_CHANGELOG="$PWD/CHANGELOG.md" dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --render-previews "$PWD/previews"
           # Cửa sổ thật (có lớp kính của macOS). Không chụp được thì bỏ qua, không làm hỏng build.
-          for view in dashboard settings popover; do
+          for view in dashboard cpu settings popover; do
             dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --demo $view & PID=$!
             sleep 6
             screencapture -x "$PWD/previews/live-$view.png" || true

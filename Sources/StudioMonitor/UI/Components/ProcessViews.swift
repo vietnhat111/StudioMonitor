@@ -46,7 +46,6 @@ struct ProcessTable: View {
     @Binding var sort: ProcessSort
     let onTerminate: (ProcessUsage) -> Void
     @State private var pending: ProcessUsage?
-    @Environment(\.isStaticRender) private var isStatic
 
     private static let limit = 15
     private static let columnWidth: CGFloat = 92
@@ -75,16 +74,14 @@ struct ProcessTable: View {
                            columnWidth: Self.columnWidth, barWidth: Self.barWidth) { pending = p }
             }
         }
-        .unless(isStatic) { table in
-            table.confirmationDialog(
-                "Tắt \(pending?.name ?? "")?",
-                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                presenting: pending
-            ) { p in
-                Button("Tắt", role: .destructive) { onTerminate(p) }
-            } message: { _ in
-                Text("Việc đang làm dở mà chưa lưu có thể bị mất.")
-            }
+        .confirmationDialog(
+            "Tắt \(pending?.name ?? "")?",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            presenting: pending
+        ) { p in
+            Button("Tắt", role: .destructive) { onTerminate(p) }
+        } message: { _ in
+            Text("Việc đang làm dở mà chưa lưu có thể bị mất.")
         }
     }
 

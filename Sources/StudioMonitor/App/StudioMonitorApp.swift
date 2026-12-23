@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
         switch demo {
         case "dashboard": dashboard.show()
+        case "cpu": dashboard.show(page: .cpu)
         case "settings": dashboard.show(settings: .menuBar)
         case "popover": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.statusBar?.showFirstPopover() }
         default: break
@@ -97,7 +98,8 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
         self.model = model
     }
 
-    func show(settings tab: SettingsTab? = nil) {
+    func show(settings tab: SettingsTab? = nil, page: DashboardPage? = nil) {
+        if let page { state.page = page }
         if window == nil {
             let host = NSHostingController(rootView: DashboardView(state: state).environmentObject(model))
             let w = NSWindow(contentViewController: host)

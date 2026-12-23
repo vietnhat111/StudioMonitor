@@ -125,7 +125,7 @@ struct LeadNumber: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            HeroNumber(text: text, size: wide ? 48 : 38)
+            HeroNumber(text: text, size: wide ? 48 : 38).fixedSize()
             Text(caption).font(Theme.captionFont).foregroundStyle(.secondary)
             if let fraction {
                 LevelBar(fraction: fraction, color: color, height: 6).padding(.top, 5)
@@ -147,13 +147,5 @@ struct CappedHeight: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-    }
-}
-
-extension View {
-    /// Áp dụng `apply` trừ khi `condition` đúng (vd bỏ hộp thoại khi chụp ảnh tĩnh, vì macOS 27 phủ mờ cả ảnh).
-    @ViewBuilder
-    func unless<Modified: View>(_ condition: Bool, @ViewBuilder apply: (Self) -> Modified) -> some View {
-        if condition { self } else { apply(self) }
     }
 }

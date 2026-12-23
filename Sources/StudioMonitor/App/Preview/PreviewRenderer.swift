@@ -20,7 +20,7 @@ enum PreviewRenderer {
     }
 
     /// Mở cửa sổ thật với số liệu mẫu để máy build chụp màn hình (kính và nút của hệ thống chỉ hiện ở cửa sổ thật):
-    /// `StudioMonitor --demo dashboard|settings|popover`.
+    /// `StudioMonitor --demo dashboard|cpu|settings|popover`.
     static var demo: String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--demo"), i + 1 < args.count else { return nil }
@@ -154,6 +154,8 @@ enum PreviewRenderer {
             let renderer = ImageRenderer(content: view.environment(\.colorScheme, appearance.scheme)
                 .environment(\.isStaticRender, true))
             renderer.scale = scale
+            // Icon app của macOS 26+ là ảnh HDR, để mặc định thì cả ảnh chụp bị tối đi.
+            if #available(macOS 14.0, *) { renderer.allowedDynamicRange = .standard }
             guard let image = renderer.nsImage else { return }
             write(image, to: url)
         }

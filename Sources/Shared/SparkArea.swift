@@ -232,7 +232,10 @@ extension EnvironmentValues {
 
 extension HistoryRange {
     /// Định dạng giờ trong chú thích rê chuột: khoảng tuần cần thêm ngày.
-    var hoverTimeStyle: Date.FormatStyle {
+    /// Luôn viết giờ kiểu Việt Nam (24 giờ, ngày/tháng) vì toàn bộ chữ trong app là tiếng Việt.
+    var hoverTimeStyle: Date.FormatStyle { baseTimeStyle.locale(Locale(identifier: "vi_VN")) }
+
+    private var baseTimeStyle: Date.FormatStyle {
         switch self {
         case .tenMinutes: return .dateTime.hour().minute().second()
         case .hour, .day: return .dateTime.hour().minute()
