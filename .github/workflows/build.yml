@@ -30,7 +30,7 @@ jobs:
           STUDIO_CHANGELOG="$PWD/CHANGELOG.md" dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --render-previews "$PWD/previews"
           # Cửa sổ thật (có lớp kính của macOS). Không chụp được thì bỏ qua, không làm hỏng build.
           python3 scripts/fake_ollama.py >/dev/null 2>&1 & FAKE=$!
-          for view in dashboard cpu journal ai settings popover; do
+          for view in dashboard cpu journal ai settings alerts popover; do
             dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --demo $view & PID=$!
             sleep 6
             screencapture -x "$PWD/previews/live-$view.png" || true
@@ -46,7 +46,7 @@ jobs:
           APP=dist/StudioMonitor.app/Contents/MacOS/StudioMonitor
           DATA="$HOME/Library/Application Support/StudioMonitor"
           rm -rf "$DATA"
-          $APP & PID=$!
+          STUDIO_RUNAWAY_SECONDS=15 $APP & PID=$!
           sleep 30
           echo "CPU app đã dùng sau 30 giây (gồm lúc khởi động): $(ps -o time= -p $PID)"
           sleep 60
@@ -60,8 +60,10 @@ jobs:
           kill $PID 2>/dev/null || true
           echo "--- spikes"; cat "$DATA/spikes.jsonl"
           echo "--- app-usage"; cat "$DATA/app-usage.jsonl" || true
+          echo "--- runaways"; cat "$DATA/runaways.jsonl" || true
           echo "--- history"; wc -l "$DATA/history.jsonl"
           grep -q '"name":"yes"' "$DATA/spikes.jsonl"
+          grep -q '"name":"yes"' "$DATA/runaways.jsonl"
 
       - name: Đẩy ảnh giao diện lên nhánh previews
         run: |

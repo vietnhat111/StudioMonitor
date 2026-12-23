@@ -57,8 +57,8 @@ final class SamplingService {
         }
     }
 
-    /// Quét tiến trình thưa ở chế độ nền cho nhật ký.
-    func setJournal(enabled: Bool) {
+    /// Quét tiến trình thưa ở chế độ nền cho nhật ký và cảnh báo app chạy ngầm.
+    func setBackgroundProcessScan(enabled: Bool) {
         queue.async { [weak self] in
             guard let self else { return }
             if enabled && !self.includeProcesses && !self.journalProcesses { self.processes.reset() }

@@ -102,6 +102,12 @@ enum SampleData {
         thunderbolt: [ThunderboltPort(id: "a", number: "1", isConnected: true, speed: "40 Gb/s", devices: ["CalDigit TS4"]),
                       ThunderboltPort(id: "b", number: "2", isConnected: false, speed: "Up to 120 Gb/s", devices: [])])
 
+    static let runaways: (active: [RunawayApp], past: [RunawayApp]) = {
+        let now = latest.timestamp.timeIntervalSince1970
+        return ([RunawayApp(time: now - 2_700, end: now, name: "Google Chrome", path: "/Applications/Google Chrome.app", cores: 1.6)],
+                [RunawayApp(time: now - 95_000, end: now - 90_200, name: "node", path: nil, cores: 1.0)])
+    }()
+
     static let spikes: [SpikeEpisode] = {
         let now = latest.timestamp.timeIntervalSince1970
         return [

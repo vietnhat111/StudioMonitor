@@ -3,9 +3,66 @@ import StudioCore
 import UserNotifications
 
 /// Gửi thông báo macOS khi vượt ngưỡng.
-final class NotificationService {
+final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
+    enum RunawayAction { case open, quit(path: String), ignore(name: String) }
+
+    /// Người dùng bấm vào thông báo app chạy ngầm; gọi trên main thread.
+    var onRunawayAction: ((RunawayAction) -> Void)?
+
+    private enum Runaway {
+        static let category = "runaway", quittableCategory = "runaway.quittable"
+        static let quit = "quit", ignore = "ignore"
+        static let nameKey = "name", pathKey = "path"
+    }
+
     private var authorized = false
     private var requested = false
+
+    /// Đăng ký nút trên thông báo. Gọi sớm lúc mở app để không lỡ lần bấm mở app.
+    func registerActions() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let quit = UNNotificationAction(identifier: Runaway.quit, title: "Thoát app")
+        let ignore = UNNotificationAction(identifier: Runaway.ignore, title: "Đừng báo app này nữa")
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: Runaway.category, actions: [ignore], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Runaway.quittableCategory, actions: [quit, ignore], intentIdentifiers: []),
+        ])
+    }
+
+    func postRunaway(_ app: RunawayApp) {
+        var info = [Runaway.nameKey: app.name]
+        if let path = app.path { info[Runaway.pathKey] = path }
+        send(id: "runaway.\(app.name)", title: "\(app.name) đang chạy ngầm tốn CPU",
+             body: "Trung bình \(app.coresText) suốt \(ThrottleReport.duration(app.duration)) trong khi không mở trước mặt.",
+             category: app.canQuit ? Runaway.quittableCategory : Runaway.category, userInfo: info)
+    }
+
+    /// App đang mở vẫn hiện thông báo.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let content = response.notification.request.content
+        let action = Self.action(response.actionIdentifier, category: content.categoryIdentifier, info: content.userInfo)
+        DispatchQueue.main.async {
+            if let action { self.onRunawayAction?(action) }
+            completionHandler()
+        }
+    }
+
+    private static func action(_ id: String, category: String, info: [AnyHashable: Any]) -> RunawayAction? {
+        guard category == Runaway.category || category == Runaway.quittableCategory else { return nil }
+        switch id {
+        case UNNotificationDefaultActionIdentifier: return .open
+        case Runaway.quit: return (info[Runaway.pathKey] as? String).map { .quit(path: $0) }
+        case Runaway.ignore: return (info[Runaway.nameKey] as? String).map { .ignore(name: $0) }
+        default: return nil
+        }
+    }
 
     func requestAuthorizationIfNeeded() {
         guard !requested else { return }
@@ -30,12 +87,14 @@ final class NotificationService {
         send(id: "update.done", title: "Studio Monitor đã cập nhật", body: "Đang chạy bản \(version). Bấm vào ô trên thanh menu → Cài đặt → Cập nhật để xem có gì mới.")
     }
 
-    private func send(id: String, title: String, body: String) {
+    private func send(id: String, title: String, body: String, category: String = "", userInfo: [String: String] = [:]) {
         guard authorized else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
+        content.categoryIdentifier = category
+        content.userInfo = userInfo
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }

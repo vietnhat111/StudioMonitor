@@ -35,6 +35,7 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
   - "Lúc máy bận": ghi lại mỗi lần CPU hoặc GPU tải cao, máy nóng, quạt quay nhanh; lúc nào, bao lâu, app nào gây ra. Giữ 7 ngày.
   - "App dùng nhiều nhất" hôm nay hoặc 7 ngày: thời gian CPU, điện và tiền điện, gộp tiến trình con về đúng app.
   - Tắt hoặc xoá ở Cài đặt → Chung. Chỉ lưu trong máy.
+- **Báo app chạy ngầm tốn CPU**: app không mở trước mặt mà dùng trung bình từ 0,8 lõi CPU suốt 10, 30 hoặc 60 phút thì có thông báo, kèm nút "Thoát app" và "Đừng báo app này nữa". Lưu 7 ngày ở trang Nhật ký. Chỉnh ở Cài đặt → Cảnh báo.
 - **AI trên máy** (trang mới): model đang nạp trong Ollama và LM Studio, bộ nhớ chiếm, nút đo tốc độ (token/giây) và lịch sử các lần đo.
 - **Chọn nhiệt độ hiện trên thanh menu**: nóng nhất, CPU nóng nhất, CPU trung bình hoặc GPU.
 - **Băng thông bộ nhớ** (ước tính): tổng, CPU và GPU, trên trang Bộ nhớ. Cần chip có hỗ trợ.

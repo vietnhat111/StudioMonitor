@@ -58,15 +58,7 @@ private struct EngineCard: View {
             if let last, !measuring {
                 Text(AISpeedResult.format(last.tokensPerSecond)).font(Theme.titleFont.monospacedDigit())
             }
-            Button { model.measureAI(m) } label: {
-                Text(measuring ? "Đang đo…" : "Đo tốc độ")
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Theme.tint.opacity(0.14), in: Capsule())
-                    .foregroundStyle(Theme.tint)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
+            TintButton(title: measuring ? "Đang đo…" : "Đo tốc độ") { model.measureAI(m) }
             .disabled(model.aiMeasuring != nil)
             .help("Cho model viết một đoạn ngắn rồi tính tốc độ. Mất vài giây.")
         }

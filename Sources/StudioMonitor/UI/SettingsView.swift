@@ -156,6 +156,22 @@ private struct AlertSettings: View {
                 Text("Chỉ báo khi vượt mức liên tục, mỗi loại cách nhau ít nhất \(Int(MonitorDefaults.alertCooldown / 60)) phút.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
+            Section("App chạy ngầm") {
+                Toggle("Báo khi có app chạy ngầm tốn CPU lâu", isOn: $settings.runawayAlerts)
+                Picker("Báo sau", selection: $settings.runawayMinutes) {
+                    ForEach(RunawayRules.minuteChoices, id: \.self) { Text("\($0) phút").tag($0) }
+                }
+                .disabled(!settings.runawayAlerts)
+                ForEach(settings.runawayIgnored, id: \.self) { name in
+                    HStack {
+                        Text("Không báo: \(name)").lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button("Báo lại") { settings.runawayIgnored.removeAll { $0 == name } }
+                    }
+                }
+                Text("Chỉ tính app không mở trước mặt, dùng trung bình từ \(Format.decimal(RunawayRules.minCores, 1)) lõi CPU trở lên.")
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
+            }
             Section("Pin Bluetooth") {
                 Toggle("Thông báo khi pin chuột, bàn phím, tai nghe sắp hết", isOn: $settings.lowBatteryAlerts)
                 Stepper(value: $settings.lowBatteryPercent, in: 5...50, step: 5) {

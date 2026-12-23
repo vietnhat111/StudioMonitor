@@ -31,7 +31,8 @@ enum PreviewRenderer {
         let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: SampleData.buckets,
                              systemInfo: SampleData.info)
         // Riêng trang AI để trống: nó phải tự hỏi được máy chủ trên localhost.
-        model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage, ai: [:], results: [])
+        model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage, ai: [:], results: [],
+                                runaways: SampleData.runaways)
         return model
     }
 
@@ -40,7 +41,7 @@ enum PreviewRenderer {
         let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                              systemInfo: SampleData.info)
         model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage,
-                                ai: SampleData.aiEngines, results: SampleData.aiResults)
+                                ai: SampleData.aiEngines, results: SampleData.aiResults, runaways: SampleData.runaways)
         let dayModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                                 systemInfo: SampleData.info,
                                 settings: AppSettings(historyRange: HistoryRange.day.rawValue))

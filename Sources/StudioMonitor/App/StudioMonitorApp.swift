@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quit: { NSApp.terminate(nil) })
         self.model = model
         self.dashboard = dashboard
+        model.onOpenJournal = { [weak dashboard] in dashboard?.show(page: .journal) }
         statusBar = StatusBarController(model: model, actions: actions)
         model.$whatsNew
             .receive(on: DispatchQueue.main)
@@ -68,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let first = AIEngine.allCases.flatMap({ model.aiEngines[$0]?.models ?? [] }).first { model.measureAI(first) }
             }
         case "settings": dashboard.show(settings: .menuBar)
+        case "alerts": dashboard.show(settings: .alerts)
         case "popover": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.statusBar?.showFirstPopover() }
         default: break
         }

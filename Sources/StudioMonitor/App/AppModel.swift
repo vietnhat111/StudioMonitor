@@ -34,6 +34,11 @@ final class AppModel: ObservableObject {
     /// Các đợt máy bận trong 7 ngày, mới nhất trước; `ongoingSpike` là đợt đang diễn ra.
     @Published private(set) var spikes: [SpikeEpisode] = []
     @Published private(set) var ongoingSpike: SpikeEpisode?
+    /// App chạy ngầm tốn CPU: đang diễn ra, và đã qua trong 7 ngày (mới nhất trước).
+    @Published private(set) var activeRunaways: [RunawayApp] = []
+    @Published private(set) var pastRunaways: [RunawayApp] = []
+    /// Mở trang Nhật ký (bấm vào thông báo).
+    var onOpenJournal: (() -> Void)?
     @Published private(set) var appUsage: [AppUsagePeriod: [AppUsageTotal]] = [:]
     @Published private(set) var aiEngines: [AIEngine: AIEngineState] = [:]
     /// Các lần đo tốc độ AI, mới nhất trước.
@@ -57,6 +62,8 @@ final class AppModel: ObservableObject {
     private var spikeStore: RecordStore<SpikeEpisode>?
     private var usageStore: RecordStore<AppUsageSlice>?
     private var aiStore: RecordStore<AISpeedResult>?
+    private var runawayStore: RecordStore<RunawayApp>?
+    private var runawayDetector = RunawayDetector()
     private var spikeDetector = SpikeDetector()
     private var usageRecorder = AppUsageRecorder()
     private var usageSlices: [AppUsageSlice] = []
@@ -100,13 +107,15 @@ final class AppModel: ObservableObject {
             self.refreshInsights()
         }
         loadJournal()
-        service.setJournal(enabled: settings.journalEnabled)
+        service.setBackgroundProcessScan(enabled: needsProcessScan(settings))
+        notifier.registerActions()
+        notifier.onRunawayAction = { [weak self] in self?.handle($0) }
         localAI.onState = { [weak self] in self?.aiEngines[$0] = $1 }
         connectivity.onStatus = { [weak self] in self?.internet = $0 }
         connectivity.start()
         updater.onStateChange = { [weak self] in self?.updateState = $0 }
         scheduleUpdates()
-        if settings.alertsEnabled || settings.lowBatteryAlerts { notifier.requestAuthorizationIfNeeded() }
+        if settings.alertsEnabled || settings.lowBatteryAlerts || settings.runawayAlerts { notifier.requestAuthorizationIfNeeded() }
         showNotesIfJustUpdated()
     }
 
@@ -134,8 +143,10 @@ final class AppModel: ObservableObject {
 
     /// Nhật ký mẫu để chụp ảnh giao diện.
     func setPreviewJournal(spikes: [SpikeEpisode], usage: [AppUsagePeriod: [AppUsageTotal]],
-                           ai: [AIEngine: AIEngineState], results: [AISpeedResult]) {
+                           ai: [AIEngine: AIEngineState], results: [AISpeedResult],
+                           runaways: (active: [RunawayApp], past: [RunawayApp])) {
         self.spikes = spikes; appUsage = usage; aiEngines = ai; aiResults = results
+        activeRunaways = runaways.active; pastRunaways = runaways.past
     }
 
     deinit {
@@ -166,6 +177,9 @@ final class AppModel: ObservableObject {
         let spikes = RecordStore<SpikeEpisode>(fileName: "spikes.jsonl", compactEvery: 200)
         let usage = RecordStore<AppUsageSlice>(fileName: "app-usage.jsonl", compactEvery: 144)
         let ai = RecordStore<AISpeedResult>(fileName: "ai-speed.jsonl", keep: Self.aiKeep, compactEvery: 100)
+        let runaways = RecordStore<RunawayApp>(fileName: "runaways.jsonl", compactEvery: 100)
+        runawayStore = runaways
+        runaways.load { [weak self] loaded in self?.pastRunaways.append(contentsOf: loaded.reversed()) }
         spikeStore = spikes; usageStore = usage; aiStore = ai
         spikes.load { [weak self] loaded in self?.spikes.append(contentsOf: loaded.reversed()) }
         usage.load { [weak self] loaded in
@@ -191,6 +205,53 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: App chạy ngầm tốn CPU
+
+    /// Máy build đặt biến này để khỏi chờ 30 phút khi thử.
+    private static let runawayLimitOverride = ProcessInfo.processInfo.environment["STUDIO_RUNAWAY_SECONDS"].flatMap(Double.init)
+
+    private func needsProcessScan(_ s: AppSettings) -> Bool { s.journalEnabled || s.runawayAlerts }
+
+    private func watchRunaways(_ s: MetricsSnapshot) {
+        guard settings.runawayAlerts, s.processSeconds > 0 else { return }
+        let update = runawayDetector.add(
+            s.processes, seconds: s.processSeconds, at: s.timestamp.timeIntervalSince1970,
+            frontmost: AppControl.frontmostName, ignored: Set(settings.runawayIgnored),
+            limit: Self.runawayLimitOverride ?? TimeInterval(settings.runawayMinutes * 60))
+        update.finished.forEach { save($0) }
+        update.toNotify.forEach(notifier.postRunaway)
+        let changed = Set(runawayDetector.active.map(\.id)) != Set(activeRunaways.map(\.id))
+        if runawayDetector.active != activeRunaways { activeRunaways = runawayDetector.active }
+        if changed { refreshInsights() }
+    }
+
+    private func save(_ app: RunawayApp, beforeQuit: Bool = false) {
+        pastRunaways.insert(app, at: 0)
+        if beforeQuit { runawayStore?.appendNow(app) } else { runawayStore?.append(app) }
+    }
+
+    private func closeRunaways(beforeQuit: Bool = false) {
+        runawayDetector.closeAll().forEach { save($0, beforeQuit: beforeQuit) }
+        activeRunaways = []
+    }
+
+    private func handle(_ action: NotificationService.RunawayAction) {
+        switch action {
+        case .open: onOpenJournal?()
+        case .quit(let path): AppControl.quit(path: path)
+        case .ignore(let name): ignoreRunaway(name)
+        }
+    }
+
+    func ignoreRunaway(_ name: String) {
+        if !settings.runawayIgnored.contains(name) { settings.runawayIgnored.append(name) }
+        activeRunaways.removeAll { $0.name == name }
+    }
+
+    func quitRunaway(_ app: RunawayApp) {
+        if app.canQuit, let path = app.path { AppControl.quit(path: path) }
+    }
+
     private func finish(_ episode: SpikeEpisode) {
         spikes.insert(episode, at: 0)
         spikeStore?.append(episode)
@@ -208,12 +269,15 @@ final class AppModel: ObservableObject {
         let now = Date().timeIntervalSince1970
         let keptSpikes = RecordLines.pruned(spikes, now: now, keep: HistoryRetention.keep)
         if keptSpikes.count != spikes.count { spikes = keptSpikes }
+        let keptRunaways = RecordLines.pruned(pastRunaways, now: now, keep: HistoryRetention.keep)
+        if keptRunaways.count != pastRunaways.count { pastRunaways = keptRunaways }
         usageSlices = RecordLines.pruned(usageSlices, now: now, keep: HistoryRetention.keep)
         refreshAppUsage()
     }
 
     /// Lưu phần đang ghi dở. `beforeQuit`: chờ ghi xong vì app sắp thoát.
     func flushJournal(beforeQuit: Bool = false) {
+        if beforeQuit { closeRunaways(beforeQuit: true) }
         if let done = spikeDetector.close() {
             spikes.insert(done, at: 0)
             if beforeQuit { spikeStore?.appendNow(done) } else { spikeStore?.append(done) }
@@ -228,7 +292,9 @@ final class AppModel: ObservableObject {
     func clearJournal() {
         spikeDetector = SpikeDetector()
         usageRecorder = AppUsageRecorder()
-        spikes = []; ongoingSpike = nil; usageSlices = []; appUsage = [:]
+        runawayDetector = RunawayDetector()
+        spikes = []; ongoingSpike = nil; usageSlices = []; appUsage = [:]; pastRunaways = []; activeRunaways = []
+        runawayStore?.removeAll()
         spikeStore?.removeAll()
         usageStore?.removeAll()
     }
@@ -320,6 +386,7 @@ final class AppModel: ObservableObject {
 
     private func handle(_ s: MetricsSnapshot) {
         recordJournal(s)
+        watchRunaways(s)
         // Không còn nơi hiển thị thì bỏ danh sách tiến trình đến muộn.
         var s = s
         if processViewers.isEmpty { s.processes = [] }
@@ -366,7 +433,7 @@ final class AppModel: ObservableObject {
     }
 
     private func updateDerived(now: Date) {
-        insights = HardwareInsights.make(ssd: snapshot?.ssd, ports: snapshot?.ports)
+        insights = activeRunaways.map(\.insight) + HardwareInsights.make(ssd: snapshot?.ssd, ports: snapshot?.ports)
             + InsightEngine.insights(storedBuckets, now: now)
         throttleReport = ThrottleReport.make(storedBuckets)
         dailyWrites = SSDLifespan.dailyWrites(storedBuckets)
@@ -395,10 +462,14 @@ final class AppModel: ObservableObject {
         if settings.sampleInterval != old.sampleInterval { service?.setInterval(settings.sampleInterval) }
         if settings.journalEnabled != old.journalEnabled {
             if !settings.journalEnabled { flushJournal() }
-            service?.setJournal(enabled: settings.journalEnabled)
+        }
+        if settings.runawayAlerts != old.runawayAlerts, !settings.runawayAlerts { closeRunaways() }
+        if needsProcessScan(settings) != needsProcessScan(old) {
+            service?.setBackgroundProcessScan(enabled: needsProcessScan(settings))
         }
         if settings.chipMetrics != old.chipMetrics { service?.setChipMetrics(enabled: settings.chipMetrics) }
-        if (settings.alertsEnabled && !old.alertsEnabled) || (settings.lowBatteryAlerts && !old.lowBatteryAlerts) {
+        if (settings.alertsEnabled && !old.alertsEnabled) || (settings.lowBatteryAlerts && !old.lowBatteryAlerts)
+            || (settings.runawayAlerts && !old.runawayAlerts) {
             notifier.requestAuthorizationIfNeeded()
         }
         if settings.thresholds != old.thresholds || settings.alertsEnabled != old.alertsEnabled { alerts.reset() }

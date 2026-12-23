@@ -114,6 +114,24 @@ struct ProcessIconView: View {
     }
 }
 
+/// Nút nhỏ dạng viên thuốc nền nhạt trong thẻ nội dung.
+struct TintButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Theme.tint.opacity(0.14), in: Capsule())
+                .foregroundStyle(Theme.tint)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct GenericProcessIcon: View {
     let size: CGFloat
 

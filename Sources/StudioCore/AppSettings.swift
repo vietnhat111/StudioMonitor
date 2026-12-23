@@ -38,6 +38,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     /// Ghi nhật ký máy bận và lượng dùng theo app. Từ 1.5.0 b31.
     public var journalEnabled: Bool
+    /// Báo khi có app chạy ngầm tốn CPU lâu. Từ 1.5.0 b34.
+    public var runawayAlerts: Bool
+    public var runawayMinutes: Int
+    /// Tên các app không cần báo.
+    public var runawayIgnored: [String]
 
     public var temperatureSource: TemperatureSource {
         get { TemperatureSource(rawValue: menuBarTemperature) ?? .hottest }
@@ -63,7 +68,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 chipMetrics: Bool = true,
                 electricityPrice: Double = ElectricityCost.defaultPrice,
                 menuBarTemperature: String = TemperatureSource.hottest.rawValue,
-                journalEnabled: Bool = true) {
+                journalEnabled: Bool = true,
+                runawayAlerts: Bool = true,
+                runawayMinutes: Int = RunawayRules.defaultMinutes,
+                runawayIgnored: [String] = []) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -84,6 +92,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.chipMetrics = chipMetrics
         self.menuBarTemperature = menuBarTemperature
         self.journalEnabled = journalEnabled
+        self.runawayAlerts = runawayAlerts
+        self.runawayMinutes = RunawayRules.minuteChoices.contains(runawayMinutes) ? runawayMinutes : RunawayRules.defaultMinutes
+        self.runawayIgnored = runawayIgnored
         self.electricityPrice = electricityPrice.isFinite
             ? min(ElectricityCost.priceRange.upperBound, max(0, electricityPrice)) : ElectricityCost.defaultPrice
     }
@@ -153,6 +164,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
         case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
         case receiveBetaUpdates, chipMetrics, electricityPrice, menuBarTemperature, journalEnabled
+        case runawayAlerts, runawayMinutes, runawayIgnored
     }
 
     public init(from decoder: Decoder) throws {
@@ -181,7 +193,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
             chipMetrics: value(Bool.self, .chipMetrics) ?? d.chipMetrics,
             electricityPrice: value(Double.self, .electricityPrice) ?? d.electricityPrice,
             menuBarTemperature: value(String.self, .menuBarTemperature) ?? d.menuBarTemperature,
-            journalEnabled: value(Bool.self, .journalEnabled) ?? d.journalEnabled
+            journalEnabled: value(Bool.self, .journalEnabled) ?? d.journalEnabled,
+            runawayAlerts: value(Bool.self, .runawayAlerts) ?? d.runawayAlerts,
+            runawayMinutes: value(Int.self, .runawayMinutes) ?? d.runawayMinutes,
+            runawayIgnored: value([String].self, .runawayIgnored) ?? d.runawayIgnored
         )
     }
 

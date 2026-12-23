@@ -9,9 +9,57 @@ struct JournalPage: View {
     var body: some View {
         VStack(spacing: 16) {
             GlassCard {
+                RunawayCard(active: model.activeRunaways, past: model.pastRunaways, minutes: model.settings.runawayMinutes,
+                            enabled: model.settings.runawayAlerts, quit: model.quitRunaway) { model.ignoreRunaway($0.name) }
+            }
+            GlassCard {
                 SpikeCard(ongoing: model.ongoingSpike, spikes: model.spikes, enabled: model.settings.journalEnabled)
             }
             GlassCard { AppUsageCard(usage: model.appUsage, price: model.settings.electricityPrice) }
+        }
+    }
+}
+
+private struct RunawayCard: View {
+    let active: [RunawayApp]
+    let past: [RunawayApp]
+    let minutes: Int
+    let enabled: Bool
+    let quit: (RunawayApp) -> Void
+    let ignore: (RunawayApp) -> Void
+    private static let pastLimit = 5
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader(title: "App chạy ngầm tốn CPU", note: "7 ngày qua")
+            if !enabled {
+                EmptyNote(text: "Đang tắt. Bật lại ở Cài đặt, thẻ Cảnh báo.")
+            } else if active.isEmpty, past.isEmpty {
+                EmptyNote(text: "Chưa có app nào. App không mở trước mặt mà tốn CPU suốt \(minutes) phút sẽ hiện ở đây, kèm thông báo.")
+            }
+            ForEach(active) { row($0, isActive: true) }
+            ForEach(past.prefix(Self.pastLimit)) { row($0, isActive: false) }
+        }
+    }
+
+    private func row(_ a: RunawayApp, isActive: Bool) -> some View {
+        HStack(spacing: 12) {
+            AppIconView(path: a.path)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(a.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Text((isActive ? "Đang chạy, từ " : "") + Date(timeIntervalSince1970: a.time)
+                    .formatted(HistoryRange.week.hoverTimeStyle))
+                    .font(Theme.captionFont).foregroundStyle(isActive ? Theme.level(.warning) : Color.secondary)
+            }
+            Spacer(minLength: 12)
+            Text("\(a.coresText) · \(ThrottleReport.duration(a.duration))").font(Theme.labelFont.monospacedDigit())
+                .foregroundStyle(.secondary)
+            if isActive {
+                if a.canQuit {
+                    TintButton(title: "Thoát app") { quit(a) }.help("Như bấm ⌘Q, app vẫn hỏi lưu việc đang dở")
+                }
+                TintButton(title: "Đừng báo nữa") { ignore(a) }.help("Bật lại được ở Cài đặt, thẻ Cảnh báo")
+            }
         }
     }
 }
