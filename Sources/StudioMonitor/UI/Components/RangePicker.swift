@@ -32,10 +32,10 @@ struct RangePicker: View {
 
     static func short(_ r: HistoryRange) -> String {
         switch r {
-        case .tenMinutes: return "10p"
-        case .hour: return "1g"
-        case .day: return "1n"
-        case .week: return "1t"
+        case .tenMinutes: return "10 phút"
+        case .hour: return "1 giờ"
+        case .day: return "Ngày"
+        case .week: return "Tuần"
         }
     }
 }
