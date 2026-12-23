@@ -4,58 +4,32 @@ Cách đánh số: bản thử giữ nguyên số phiên bản, chỉ tăng số
 Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.5.x, có tính năng → 1.x, làm lại lớn → 2.0.
 
 ## Chưa phát hành
+
+## 1.6.0
 ### Mới
-- **Giao diện mới (Liquid Glass)**:
-  - Dashboard có **thanh bên**: Tổng quan, Tất cả, và trang riêng cho CPU, Bộ nhớ, GPU, Nhiệt độ, Mạng, Ổ đĩa, Điện & Quạt, Pin Bluetooth.
-  - **Tổng quan**: 4 thẻ số chính (bấm để mở trang chi tiết), biểu đồ "Hoạt động" gộp CPU/GPU/Bộ nhớ, nhận xét, tiến trình.
-  - **Tất cả**: mọi chỉ số trên một trang như giao diện cũ.
-  - **Rê chuột lên biểu đồ** để xem đúng giá trị và thời điểm.
-  - Một màu nhấn theo Cài đặt hệ thống; xanh/cam/đỏ chỉ để báo mức độ. Thẻ kính bo góc lớn, thanh tiêu đề trong suốt.
-  - Popover có số chính cỡ lớn, nút chân dạng viên thuốc.
-- **Kênh bản thử**: Cài đặt → Cập nhật → "Nhận bản thử (Pre-release)". Mặc định tắt — app chỉ tự cập nhật lên bản chính thức.
-
-- **Học từ Stats**:
-  - CPU: tên cụm nhân đúng theo chip (M5: "Siêu nhân" + "Hiệu năng", dòng máy "6S + 12P"), tải trung bình 1/5/15 phút, thời gian máy đã chạy.
-  - Bộ nhớ: áp lực bộ nhớ kèm % (vd "Thấp · 31%").
-  - Ổ đĩa: tổng đã đọc/ghi từ lúc bật máy, nhiệt độ SSD, tiến trình đọc/ghi nhiều nhất (popover + cột "Ổ đĩa" trong bảng tiến trình).
-  - Nhiệt độ: trang Nhiệt độ có "Tất cả cảm biến" theo nhóm CPU / SoC / SSD, mỗi nhóm có trung bình và nóng nhất.
-  - Điện: điện áp, dòng điện, công suất nguồn vào (DC In).
-  - Quạt: hiện % so với tốc độ tối đa.
-
-- **Theo dõi giảm tốc vì nóng**: mức áp lực nhiệt của macOS, lịch sử 7 ngày từng đợt (lúc nào, bao lâu, nhiệt độ, quạt, CPU hay GPU gây ra) và thông báo khi máy bị giảm tốc.
-- **Sức khoẻ SSD**: tuổi thọ còn lại, dự báo dùng được thêm bao lâu, lượng ghi mỗi ngày, lỗi dữ liệu, số lần tắt đột ngột.
-- **Tiền điện**: quy ra đồng theo biểu giá EVN 5 bậc từ 1/11/2026 hoặc giá tự nhập; bảng "App tốn điện nhất" tính bằng watt (phần CPU).
-- **Trang Cổng kết nối**: tốc độ thật của từng cổng Thunderbolt và thiết bị USB, cảnh báo khi ổ ngoài chỉ chạy USB 2.
-- **Báo cáo phần cứng** (Cài đặt → Chung): lưu số liệu thô vào thư mục Tải về để kiểm tra app đọc đúng.
-- **Số liệu chip nâng cao** (bật/tắt ở Cài đặt → Chung): tần số từng cụm CPU và GPU, điện năng CPU / GPU / Neural Engine / RAM — đọc qua IOReport, không cần quyền quản trị.
-- **Điện năng đã dùng** trong khoảng đang xem (Wh / kWh) ở trang Điện.
-- **Tên quạt**: đọc tên từ SMC; Mac có 2 quạt hiện "Quạt trái / Quạt phải".
-
-- **Nhật ký** (trang mới):
-  - "Lúc máy bận": ghi lại mỗi lần CPU hoặc GPU tải cao, máy nóng, quạt quay nhanh; lúc nào, bao lâu, app nào gây ra. Giữ 7 ngày.
-  - "App dùng nhiều nhất" hôm nay hoặc 7 ngày: thời gian CPU, điện và tiền điện, gộp tiến trình con về đúng app.
-  - Tắt hoặc xoá ở Cài đặt → Chung. Chỉ lưu trong máy.
-- **Báo app chạy ngầm tốn CPU**: app không mở trước mặt mà dùng trung bình từ 0,8 lõi CPU suốt 10, 30 hoặc 60 phút thì có thông báo, kèm nút "Thoát app" và "Đừng báo app này nữa". Lưu 7 ngày ở trang Nhật ký. Chỉnh ở Cài đặt → Cảnh báo.
-- **AI trên máy** (trang mới): model đang nạp trong Ollama và LM Studio, bộ nhớ chiếm, nút đo tốc độ (token/giây) và lịch sử các lần đo.
+- **Giao diện mới**: thanh bên với trang riêng cho từng chỉ số, trang Tổng quan, kính Liquid Glass trên macOS 26 trở lên. Rê chuột lên biểu đồ để xem giá trị và thời điểm.
+- **Nhật ký**: máy bận lúc nào, bao lâu, vì app nào; app nào dùng CPU và điện nhiều nhất hôm nay hoặc 7 ngày. Chỉ lưu trong máy, tắt hoặc xoá ở Cài đặt → Chung.
+- **Báo app chạy ngầm tốn CPU**: app không mở trước mặt mà dùng từ 0,8 lõi CPU suốt 10, 30 hoặc 60 phút thì có thông báo, kèm nút "Thoát app" và "Đừng báo app này nữa".
+- **AI trên máy**: model đang nạp trong Ollama và LM Studio, bộ nhớ chiếm, nút đo tốc độ (token/giây).
+- **Giảm tốc vì nóng**: mức áp lực nhiệt của macOS, lịch sử từng đợt trong 7 ngày và thông báo.
+- **Sức khoẻ SSD**: tuổi thọ còn lại, dự báo thời gian dùng, lượng ghi mỗi ngày, lỗi dữ liệu.
+- **Tiền điện** theo biểu giá EVN từ 1/11/2026 hoặc giá tự nhập; app tốn điện nhất (phần CPU).
+- **Cổng kết nối**: tốc độ đang chạy của từng cổng Thunderbolt và thiết bị USB, cảnh báo khi ổ ngoài chỉ chạy USB 2.
+- **Số liệu chip**: tần số CPU và GPU, điện năng CPU, GPU, Neural Engine, bộ nhớ; băng thông bộ nhớ (ước tính).
 - **Chọn nhiệt độ hiện trên thanh menu**: nóng nhất, CPU nóng nhất, CPU trung bình hoặc GPU.
-- **Băng thông bộ nhớ** (ước tính): tổng, CPU và GPU, trên trang Bộ nhớ. Cần chip có hỗ trợ.
+- Áp lực bộ nhớ, hàng đợi CPU, tất cả cảm biến nhiệt, điện áp và dòng điện vào, tên và % tốc độ từng quạt.
+- **Nhận bản thử** (Cài đặt → Cập nhật, mặc định tắt) và **báo cáo phần cứng** (Cài đặt → Chung).
 
 ### Sửa lỗi
-- Điện năng CPU trên M5 Max hiện 0,00 W: đọc đúng kênh của từng cụm lõi; không đọc được thì ẩn thay vì báo 0.
-- **Nhiệt độ thấp hơn thực tế nhiều độ**: trước đây app đọc cảm biến ở đế chip rồi gọi là "Nhân CPU". Nay đọc cảm biến trong từng nhân CPU và GPU (M1–M5), khớp với Stats. Lịch sử cũ vẫn là số đo ở đế chip.
-- Bỏ cảm biến "Hiệu chuẩn" (luôn khoảng 52°C) khỏi danh sách nóng nhất.
-- Thanh nhiệt độ bị lệch khỏi dòng chữ khi danh sách đổi thứ tự.
-- Tần số trên M5 Pro/Max: cụm "Hiệu năng" dùng bảng tần số riêng, bản b20–b21 có thể hiện sai.
-- Điện năng CPU trên M5 có thể luôn là 0 W: thêm nguồn đọc dự phòng.
+- Nhiệt độ thấp hơn thực tế: đọc cảm biến trong từng lõi CPU và GPU thay vì ở đế chip. Lịch sử cũ vẫn là số đo ở đế chip.
+- Bỏ cảm biến hiệu chuẩn (luôn khoảng 52°C) khỏi danh sách nóng nhất.
+- Bảng chi tiết bị cắt phần đầu trên màn hình thấp.
 
 ### Cải thiện
-- Giao diện: kính thật của macOS 26 trở lên cho thanh bên và thanh công cụ; mỗi bảng chỉ còn một số chính; trang chi tiết chia hai cột; các đường trong một biểu đồ có màu khác hẳn nhau.
-- Bảng tiến trình: bấm tên cột để sắp xếp, nút tắt chỉ hiện khi rê chuột, bỏ các số 0.
-- Chữ: "Siêu nhân" thành "Siêu xử lý" theo cách gọi của Apple Việt Nam, "nhân" thành "lõi", bỏ chữ viết tắt "TB", rút gọn phần Cài đặt, số thập phân dùng dấu phẩy.
-- Thanh menu: nhãn "CPU", "RAM" rõ hơn trên thanh menu trong suốt; biểu đồ cột có khung nền nên luôn thấy được kể cả khi tải thấp.
-- Bộ nhớ chỉ đổi màu cảnh báo từ 85% (đỏ từ 95%): macOS cố ý dùng RAM trống làm bộ đệm, 70% là bình thường.
-- Đánh số phiên bản chậm lại: các lần làm thử chỉ tăng số build; số phiên bản chỉ tăng khi chốt một đợt.
-- Kiểm tra cập nhật đọc danh sách bản phát hành, chọn đúng bản mới nhất theo kênh (chính thức / bản thử).
+- Bảng tiến trình: bấm tên cột để sắp xếp, gọn hơn.
+- Tên lõi theo cách gọi của Apple Việt Nam (lõi siêu xử lý, lõi hiệu năng); số, giờ, ngày viết kiểu Việt Nam.
+- Thanh menu dễ đọc hơn trên nền trong suốt.
+- Bộ nhớ chỉ đổi màu cảnh báo từ 85%: macOS cố ý dùng RAM trống làm bộ đệm.
 
 ## 1.5.0
 ### Mới
