@@ -77,7 +77,7 @@ public struct SpikeEpisode: TimedRecord, Equatable, Identifiable {
     /// Câu giải thích app nào gây ra.
     public var cause: String {
         let main = apps.filter { $0.cores >= Self.minCores }.map { "\($0.name) (\(Format.decimal($0.cores, 1)) lõi)" }
-        if reasons == [.gpu] {
+        if reasons.contains(.gpu), !reasons.contains(.cpu) {
             return "macOS không cho biết app nào dùng GPU."
                 + (main.isEmpty ? "" : " Lúc đó đang chạy: " + main.joined(separator: ", "))
         }

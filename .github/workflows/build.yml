@@ -40,6 +40,29 @@ jobs:
           kill $FAKE || true
           ls -la previews
 
+      # Chạy app thật, ép CPU bận 30 giây bằng "yes": nhật ký phải ghi được đợt đó kèm tên "yes".
+      - name: Thử nhật ký với app thật
+        run: |
+          APP=dist/StudioMonitor.app/Contents/MacOS/StudioMonitor
+          DATA="$HOME/Library/Application Support/StudioMonitor"
+          rm -rf "$DATA"
+          $APP & PID=$!
+          sleep 30
+          echo "CPU app đã dùng sau 30 giây (gồm lúc khởi động): $(ps -o time= -p $PID)"
+          sleep 60
+          echo "CPU app đã dùng sau 90 giây: $(ps -o time= -p $PID)"
+          for i in $(seq "$(sysctl -n hw.ncpu)"); do yes > /dev/null & done
+          sleep 30
+          killall yes
+          sleep 40
+          osascript -e 'tell application id "com.vietnhat.StudioMonitor" to quit' || true
+          sleep 3
+          kill $PID 2>/dev/null || true
+          echo "--- spikes"; cat "$DATA/spikes.jsonl"
+          echo "--- app-usage"; cat "$DATA/app-usage.jsonl" || true
+          echo "--- history"; wc -l "$DATA/history.jsonl"
+          grep -q '"name":"yes"' "$DATA/spikes.jsonl"
+
       - name: Đẩy ảnh giao diện lên nhánh previews
         run: |
           cd previews

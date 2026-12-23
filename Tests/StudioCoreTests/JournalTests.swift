@@ -58,6 +58,11 @@ final class JournalTests: XCTestCase {
         XCTAssertEqual(done?.cause, "Không rõ app, có thể là tiến trình của macOS")
     }
 
+    func testGPUEpisodeDoesNotBlameCPUApp() {
+        let e = SpikeEpisode(time: 0, end: 60, reasons: [.gpu, .fan], peakCPU: 0.3, apps: [SpikeApp(name: "Final Cut Pro", cores: 3)])
+        XCTAssertEqual(e.cause, "macOS không cho biết app nào dùng GPU. Lúc đó đang chạy: Final Cut Pro (3,0 lõi)")
+    }
+
     func testUsageRecorderSlicesAndRank() {
         var r = AppUsageRecorder()
         XCTAssertNil(r.add([xcode], seconds: 0, at: 0), "mẫu đầu chưa có khoảng thời gian")
