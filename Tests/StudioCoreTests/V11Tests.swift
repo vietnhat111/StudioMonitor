@@ -59,7 +59,7 @@ final class MenuBarTests: XCTestCase {
         XCTAssertEqual(bars.count, Sparkline.barCount)
         XCTAssertEqual(bars.last, 0.25)
         let net = MenuBarContentBuilder.content(for: .network, snapshot: snap, history: [], mode: .full)
-        XCTAssertEqual(net.lines, ["↑ 0.3K", "↓ 2.5M"])
+        XCTAssertEqual(net.lines, ["↑ 0,3K", "↓ 2,5M"])
         XCTAssertEqual(net.visual, .none)
         XCTAssertEqual(MenuBarContentBuilder.content(for: .gpu, snapshot: snap, history: [], mode: .value).lines,
                        [Format.placeholder])
@@ -103,7 +103,7 @@ final class CompactFormatTests: XCTestCase {
     func testCompact() {
         XCTAssertEqual(Format.compactRate(0), "0K")
         XCTAssertEqual(Format.compactRate(340_000), "340K")
-        XCTAssertEqual(Format.compactRate(1_200_000), "1.2M")
+        XCTAssertEqual(Format.compactRate(1_200_000), "1,2M")
         XCTAssertEqual(Format.watts(42.4), "42 W")
         XCTAssertEqual(Format.watts(nil), Format.placeholder)
         XCTAssertEqual(Format.rpm(1210.4), "1210 rpm")

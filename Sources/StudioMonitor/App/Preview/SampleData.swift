@@ -59,9 +59,10 @@ enum SampleData {
             loadAverage: [2.27, 2.29, 2.14],
             diskTotals: ByteTotals(read: 242_410_000_000, written: 197_820_000_000),
             powerRails: PowerRails(voltage: 12.04, current: 1.2, power: 14.45),
-            chip: ChipMetrics(clusters: [ClusterFrequency(name: "Siêu nhân", mhz: 3_120, maxMHz: 4_600),
+            chip: ChipMetrics(clusters: [ClusterFrequency(name: "Siêu xử lý", mhz: 3_120, maxMHz: 4_600),
                                          ClusterFrequency(name: "Hiệu năng", mhz: 1_850, maxMHz: 3_900)],
-                              gpuMHz: 980, gpuMaxMHz: 1_600, cpuPower: 6.4, gpuPower: 3.1, anePower: 0, dramPower: 0.9),
+                              gpuMHz: 980, gpuMaxMHz: 1_600, cpuPower: 6.4, gpuPower: 3.1, anePower: 0, dramPower: 0.9,
+                              bandwidth: MemoryBandwidth(total: 41.5, cpu: 12.2, gpu: 24.8)),
             thermalPressure: .nominal, ssd: ssd, ports: ports, swapOutBytes: 3_200_000_000)
     }
 
@@ -76,7 +77,7 @@ enum SampleData {
     ]
 
     private static func coreTemps(_ load: Double) -> CoreTemperatures {
-        CoreSensorMap.forChip("Apple M5 Max")?.readings(highTitle: "Siêu nhân", lowTitle: "Hiệu năng") { key in
+        CoreSensorMap.forChip("Apple M5 Max")?.readings(highTitle: "Siêu xử lý", lowTitle: "Hiệu năng") { key in
             let spread = Double(key.utf8.reduce(0) { $0 + Int($1) } % 17) / 5
             return (key.hasPrefix("Tg") ? 48 : 54) + spread + load * 12
         } ?? CoreTemperatures()

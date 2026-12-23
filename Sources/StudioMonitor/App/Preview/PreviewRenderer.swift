@@ -19,6 +19,19 @@ enum PreviewRenderer {
         return true
     }
 
+    /// Mở cửa sổ thật với số liệu mẫu để máy build chụp màn hình (kính và nút của hệ thống chỉ hiện ở cửa sổ thật):
+    /// `StudioMonitor --demo dashboard|settings|popover`.
+    static var demo: String? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--demo"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    static func demoModel() -> AppModel {
+        AppModel(preview: SampleData.latest, history: SampleData.history, buckets: SampleData.buckets,
+                 systemInfo: SampleData.info)
+    }
+
     private static func renderAll(to dir: URL) {
         let buckets = SampleData.buckets
         let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
@@ -138,7 +151,8 @@ enum PreviewRenderer {
 
     private static func render<V: View>(_ view: V, appearance: Look, to url: URL) {
         appearance.nsAppearance.performAsCurrentDrawingAppearance {
-            let renderer = ImageRenderer(content: view.environment(\.colorScheme, appearance.scheme))
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, appearance.scheme)
+                .environment(\.isStaticRender, true))
             renderer.scale = scale
             guard let image = renderer.nsImage else { return }
             write(image, to: url)

@@ -37,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        let model = AppModel()
+        let demo = PreviewRenderer.demo
+        let model = demo == nil ? AppModel() : PreviewRenderer.demoModel()
         let dashboard = DashboardWindowController(model: model)
         let actions = AppActions(
             openDashboard: { [weak dashboard] in dashboard?.show() },
@@ -56,6 +57,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let note { self?.showWhatsNew(note) }
             }
             .store(in: &cancellables)
+        switch demo {
+        case "dashboard": dashboard.show()
+        case "settings": dashboard.show(settings: .menuBar)
+        case "popover": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.statusBar?.showFirstPopover() }
+        default: break
+        }
     }
 
     private func showWhatsNew(_ note: WhatsNew) {

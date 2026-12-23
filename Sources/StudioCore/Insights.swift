@@ -108,7 +108,7 @@ public enum InsightEngine {
         if powers.count >= minimumBuckets {
             let kWh = powers.reduce(0, +) * minutes / 60 / 1_000
             out.append(Insight(key: "energy", symbol: "bolt",
-                               title: "Đã dùng khoảng \(String(format: "%.2f", kWh)) kWh",
+                               title: "Đã dùng khoảng \(Format.decimal(kWh, 2)) kWh",
                                detail: "Trong 24 giờ qua (tính trên \(duration(Int(Double(powers.count) * minutes))) có số liệu), trung bình \(Format.watts(mean(powers))).",
                                tone: .info))
         }

@@ -3,7 +3,7 @@ import StudioCore
 import SwiftUI
 
 /// Bảng màu cho ảnh vẽ trên thanh menu (chế độ "có màu": mỗi ô một màu để phân biệt nhanh).
-/// Giao diện trong app dùng `Theme`: một màu nhấn của hệ thống + màu mức độ.
+/// Giao diện trong app dùng `Theme`: màu nhấn của hệ thống, thêm màu phụ khi cần phân biệt nhiều đường.
 enum Palette {
     static func accent(_ kind: MenuBarItemKind) -> NSColor {
         switch kind {
@@ -38,17 +38,18 @@ enum Theme {
     static func accent(_ kind: MenuBarItemKind) -> Color { tint }
     static func level(_ level: UsageLevel) -> Color { Color(nsColor: Palette.level(level)) }
 
-    // Chuỗi phụ trong cùng biểu đồ: cùng màu nhấn, nhạt hơn; chuỗi trung tính màu xám.
-    static let secondaryTint = Color.accentColor.opacity(0.45)
+    // Khi một biểu đồ có nhiều đường, mỗi đường một màu khác hẳn để phân biệt được cả ở nền tối.
+    static let second = Color(nsColor: .systemPurple)
+    static let third = Color(nsColor: .systemTeal)
     static let neutral = Color(nsColor: .systemGray)
     static let inbound = tint
-    static let outbound = secondaryTint
-    static let cpuSystem = secondaryTint
+    static let outbound = second
+    static let cpuSystem = second
     static let performance = tint
-    static let efficiency = Color.accentColor.opacity(0.5)
+    static let efficiency = third
     static let memApp = tint
-    static let memWired = Color.accentColor.opacity(0.6)
-    static let memCompressed = Color.accentColor.opacity(0.35)
+    static let memWired = second
+    static let memCompressed = third
     static let memCache = Color(nsColor: .systemGray).opacity(0.5)
 
     static let popoverWidth: CGFloat = 340

@@ -23,7 +23,7 @@ final class MemoryLevelTests: XCTestCase {
 
 final class StatsParityTests: XCTestCase {
     func testClusterNames() {
-        XCTAssertEqual(CoreClusterName.title("Super"), "Siêu nhân")
+        XCTAssertEqual(CoreClusterName.title("Super"), "Siêu xử lý")
         XCTAssertEqual(CoreClusterName.title("Performance"), "Hiệu năng")
         XCTAssertEqual(CoreClusterName.title("Efficiency"), "Tiết kiệm")
         XCTAssertEqual(CoreClusterName.title("Weird"), "Weird")
@@ -47,7 +47,7 @@ final class StatsParityTests: XCTestCase {
             TemperatureReading(name: "PMU tdev1", celsius: 27),
         ])
         XCTAssertEqual(s.groups.map(\.kind), [.cpu, .soc, .ssd])
-        XCTAssertEqual(s.groups[0].readings.map(\.name), ["Nhân CPU 2", "Nhân CPU 10"])
+        XCTAssertEqual(s.groups[0].readings.map(\.name), ["Lõi CPU 2", "Lõi CPU 10"])
         XCTAssertEqual(s.groups[0].readings[0].celsius, 29)
         XCTAssertEqual(s.groups[0].average, 29.5)
         XCTAssertEqual(s.ssd, 25)

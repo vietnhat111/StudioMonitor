@@ -33,6 +33,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var chipMetrics: Bool
     /// Giá điện (đồng / kWh) để quy ra tiền. Từ 1.5.0 b22.
     public var electricityPrice: Double
+    /// Nhiệt độ hiện trên thanh menu (TemperatureSource). Từ 1.5.0 b26.
+    public var menuBarTemperature: String
+
+    public var temperatureSource: TemperatureSource {
+        get { TemperatureSource(rawValue: menuBarTemperature) ?? .hottest }
+        set { menuBarTemperature = newValue.rawValue }
+    }
 
     public init(sampleInterval: TimeInterval = MonitorDefaults.sampleInterval,
                 alertsEnabled: Bool = true,
@@ -51,7 +58,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 menuBarCombined: Bool = false,
                 receiveBetaUpdates: Bool = false,
                 chipMetrics: Bool = true,
-                electricityPrice: Double = ElectricityCost.defaultPrice) {
+                electricityPrice: Double = ElectricityCost.defaultPrice,
+                menuBarTemperature: String = TemperatureSource.hottest.rawValue) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -70,6 +78,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.menuBarCombined = menuBarCombined
         self.receiveBetaUpdates = receiveBetaUpdates
         self.chipMetrics = chipMetrics
+        self.menuBarTemperature = menuBarTemperature
         self.electricityPrice = electricityPrice.isFinite
             ? min(ElectricityCost.priceRange.upperBound, max(0, electricityPrice)) : ElectricityCost.defaultPrice
     }
@@ -138,7 +147,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case sampleInterval, alertsEnabled, thresholds, showTemperatureInMenuBar, processSort
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
         case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
-        case receiveBetaUpdates, chipMetrics, electricityPrice
+        case receiveBetaUpdates, chipMetrics, electricityPrice, menuBarTemperature
     }
 
     public init(from decoder: Decoder) throws {
@@ -165,7 +174,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             menuBarCombined: value(Bool.self, .menuBarCombined) ?? d.menuBarCombined,
             receiveBetaUpdates: value(Bool.self, .receiveBetaUpdates) ?? d.receiveBetaUpdates,
             chipMetrics: value(Bool.self, .chipMetrics) ?? d.chipMetrics,
-            electricityPrice: value(Double.self, .electricityPrice) ?? d.electricityPrice
+            electricityPrice: value(Double.self, .electricityPrice) ?? d.electricityPrice,
+            menuBarTemperature: value(String.self, .menuBarTemperature) ?? d.menuBarTemperature
         )
     }
 

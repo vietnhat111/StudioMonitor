@@ -183,11 +183,11 @@ final class SettingsTests: XCTestCase {
 final class FormatTests: XCTestCase {
     func testFormats() {
         XCTAssertEqual(Format.bytes(UInt64(512)), "512 B")
-        XCTAssertEqual(Format.bytes(1_500_000.0), "1.5 MB")
+        XCTAssertEqual(Format.bytes(1_500_000.0), "1,5 MB")
         XCTAssertEqual(Format.bytes(64_000_000_000.0), "64 GB")
-        XCTAssertEqual(Format.rate(2_000), "2.0 KB/s")
+        XCTAssertEqual(Format.rate(2_000), "2,0 KB/s")
         XCTAssertEqual(Format.percent(0.42), "42%")
-        XCTAssertEqual(Format.percentValue(3.26), "3.3%")
+        XCTAssertEqual(Format.percentValue(3.26), "3,3%")
         XCTAssertEqual(Format.percentValue(0), "0%")
         XCTAssertEqual(Format.celsius(61.6), "62°C")
         XCTAssertEqual(Format.celsius(nil), Format.placeholder)

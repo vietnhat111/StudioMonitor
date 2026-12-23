@@ -60,6 +60,7 @@ struct InfoRow: View {
     let value: String
     var dot: Color? = nil
     var valueColor: Color? = nil
+    @Environment(\.infoRowWidth) private var maxWidth
 
     var body: some View {
         HStack(spacing: 6) {
@@ -68,6 +69,8 @@ struct InfoRow: View {
             Spacer(minLength: 8)
             Text(value).font(Theme.valueFont).foregroundStyle(valueColor ?? .primary)
         }
+        .frame(maxWidth: maxWidth ?? .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

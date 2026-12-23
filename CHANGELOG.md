@@ -31,7 +31,11 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - **Điện năng đã dùng** trong khoảng đang xem (Wh / kWh) ở trang Điện.
 - **Tên quạt**: đọc tên từ SMC; Mac có 2 quạt hiện "Quạt trái / Quạt phải".
 
+- **Chọn nhiệt độ hiện trên thanh menu**: nóng nhất, CPU nóng nhất, CPU trung bình hoặc GPU.
+- **Băng thông bộ nhớ** (ước tính): tổng, CPU và GPU, trên trang Bộ nhớ. Cần chip có hỗ trợ.
+
 ### Sửa lỗi
+- Điện năng CPU trên M5 Max hiện 0,00 W: đọc đúng kênh của từng cụm lõi; không đọc được thì ẩn thay vì báo 0.
 - **Nhiệt độ thấp hơn thực tế nhiều độ**: trước đây app đọc cảm biến ở đế chip rồi gọi là "Nhân CPU". Nay đọc cảm biến trong từng nhân CPU và GPU (M1–M5), khớp với Stats. Lịch sử cũ vẫn là số đo ở đế chip.
 - Bỏ cảm biến "Hiệu chuẩn" (luôn khoảng 52°C) khỏi danh sách nóng nhất.
 - Thanh nhiệt độ bị lệch khỏi dòng chữ khi danh sách đổi thứ tự.
@@ -39,6 +43,9 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - Điện năng CPU trên M5 có thể luôn là 0 W: thêm nguồn đọc dự phòng.
 
 ### Cải thiện
+- Giao diện: kính thật của macOS 26 trở lên cho thanh bên và thanh công cụ; mỗi bảng chỉ còn một số chính; trang chi tiết chia hai cột; các đường trong một biểu đồ có màu khác hẳn nhau.
+- Bảng tiến trình: bấm tên cột để sắp xếp, nút tắt chỉ hiện khi rê chuột, bỏ các số 0.
+- Chữ: "Siêu nhân" thành "Siêu xử lý" theo cách gọi của Apple Việt Nam, "nhân" thành "lõi", bỏ chữ viết tắt "TB", rút gọn phần Cài đặt, số thập phân dùng dấu phẩy.
 - Thanh menu: nhãn "CPU", "RAM" rõ hơn trên thanh menu trong suốt; biểu đồ cột có khung nền nên luôn thấy được kể cả khi tải thấp.
 - Bộ nhớ chỉ đổi màu cảnh báo từ 85% (đỏ từ 95%): macOS cố ý dùng RAM trống làm bộ đệm, 70% là bình thường.
 - Đánh số phiên bản chậm lại: các lần làm thử chỉ tăng số build; số phiên bản chỉ tăng khi chốt một đợt.

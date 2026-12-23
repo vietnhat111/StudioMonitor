@@ -77,7 +77,7 @@ private struct MenuBarSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Bật ô muốn hiện, kéo để đổi thứ tự (trên xuống = trái sang phải), chọn kiểu hiển thị cho từng ô.")
+            Text("Đánh dấu mục muốn hiện. Kéo để đổi thứ tự từ trái sang phải.")
                 .font(Theme.labelFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             List {
                 ForEach(settings.menuBarOrderForEditing) { kind in
@@ -86,9 +86,14 @@ private struct MenuBarSettings: View {
                 .onMove { settings.moveMenuBarItems(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
-            .frame(minHeight: 330)
-            Toggle("Hiển thị có màu (tắt để dùng kiểu đơn sắc của hệ thống)", isOn: $settings.menuBarColored)
-            Toggle("Gộp tất cả vào một ô (tiết kiệm chỗ trên thanh menu, bấm vào có thẻ chuyển)",
+            .frame(minHeight: 300)
+            Picker("Nhiệt độ hiện trên thanh menu", selection: $settings.temperatureSource) {
+                ForEach(TemperatureSource.allCases) { Text($0.title).tag($0) }
+            }
+            .fixedSize()
+            .disabled(!settings.showsMenuBarItem(.temperature))
+            Toggle("Dùng màu", isOn: $settings.menuBarColored)
+            Toggle("Gộp tất cả vào một ô để tiết kiệm chỗ",
                    isOn: $settings.menuBarCombined)
         }
         .padding(16)
@@ -138,7 +143,7 @@ private struct AlertSettings: View {
     var body: some View {
         Form {
             Section("Tải máy") {
-                Toggle("Thông báo khi vượt ngưỡng", isOn: $settings.alertsEnabled)
+                Toggle("Thông báo khi máy quá tải", isOn: $settings.alertsEnabled)
                 Group {
                     slider("CPU", $settings.thresholds.cpuPercent, 50...100, "%")
                     slider("Bộ nhớ", $settings.thresholds.memoryPercent, 50...100, "%")
@@ -146,9 +151,9 @@ private struct AlertSettings: View {
                     slider("Ổ đĩa còn trống dưới", $settings.thresholds.diskFreePercent, 5...30, "%")
                 }
                 .disabled(!settings.alertsEnabled)
-                Text("Bật mục này thì app cũng báo khi macOS giảm tốc máy vì nóng.")
+                Text("Báo cả khi máy bị giảm tốc vì nóng.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
-                Text("Chỉ báo khi vượt ngưỡng \(MonitorDefaults.alertConsecutiveSamples) lần liên tiếp, mỗi loại tối đa 1 lần / \(Int(MonitorDefaults.alertCooldown / 60)) phút.")
+                Text("Chỉ báo khi vượt mức liên tục, mỗi loại cách nhau ít nhất \(Int(MonitorDefaults.alertCooldown / 60)) phút.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Pin Bluetooth") {
@@ -208,9 +213,9 @@ private struct GeneralSettings: View {
                 Text("Lịch sử được lưu theo phút trong 7 ngày để xem biểu đồ 1 giờ / 1 ngày / 1 tuần.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
-            Section("Số liệu chip nâng cao") {
-                Toggle("Tần số CPU/GPU, điện năng CPU/GPU/ANE/RAM", isOn: $settings.chipMetrics)
-                Text("Đọc qua IOReport — thư viện riêng của Apple, không cần quyền quản trị. Nếu một bản macOS mới làm sai số liệu, tắt mục này.")
+            Section("Số liệu chip") {
+                Toggle("Đọc tần số, điện năng và băng thông bộ nhớ", isOn: $settings.chipMetrics)
+                Text("Nếu sau khi cập nhật macOS các số này sai, hãy tắt mục này.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Giá điện") {
@@ -219,12 +224,12 @@ private struct GeneralSettings: View {
                     Text("Tự nhập").tag(ElectricityTier?.none)
                 }
                 TextField("Đồng / kWh", value: $settings.electricityPrice, format: .number.precision(.fractionLength(0)))
-                Text("Chọn bậc cao nhất trong hoá đơn hằng tháng, vì điện của máy tính cộng thêm vào phần đó. Giá EVN từ 1/11/2026, chưa gồm VAT.")
+                Text("Chọn bậc cao nhất trên hoá đơn điện hằng tháng. Giá EVN từ 1/11/2026, chưa gồm VAT.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Chẩn đoán") {
                 Button("Lưu báo cáo phần cứng vào thư mục Tải về") { model.saveDiagnostics() }
-                Text(model.diagnosticsMessage ?? "Ghi số liệu thô của cảm biến, chip, SSD, cổng USB để kiểm tra app đọc đúng. Không có số sê-ri, địa chỉ IP hay tên app đang chạy.")
+                Text(model.diagnosticsMessage ?? "Dùng khi số liệu trông không đúng. Không có số sê-ri, địa chỉ IP hay tên app đang chạy.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
         }
@@ -260,10 +265,10 @@ private struct UpdateSettings: View {
                 Toggle("Tự kiểm tra bản mới (mỗi 6 giờ)", isOn: $model.settings.autoCheckUpdates)
                 Toggle("Tự tải và cài bản mới", isOn: $model.settings.autoInstallUpdates)
                     .disabled(!model.settings.autoCheckUpdates)
-                Toggle("Nhận bản thử (Pre-release)", isOn: $model.settings.receiveBetaUpdates)
-                Text("Tắt: chỉ nhận bản chính thức (số phiên bản tăng khi chốt một đợt). Bật: nhận cả bản thử — cùng số phiên bản, số build cao hơn — để dùng sớm tính năng đang làm.")
+                Toggle("Nhận bản thử", isOn: $model.settings.receiveBetaUpdates)
+                Text("Dùng sớm tính năng mới, có thể còn lỗi.")
                     .font(Theme.captionFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text("Khi cài: app tải bản mới từ GitHub, kiểm tra chữ ký, gỡ bản cũ, cài bản mới vào đúng chỗ rồi tự mở lại — chỉ mất vài giây. Nếu có lỗi, bản cũ được giữ nguyên.")
+                Text("App tự thay bản cũ rồi mở lại sau vài giây. Nếu có lỗi, bản cũ được giữ nguyên.")
                     .font(Theme.captionFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if case .available(let r) = model.updateState {

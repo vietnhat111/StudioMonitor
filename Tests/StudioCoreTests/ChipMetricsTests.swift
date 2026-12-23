@@ -66,9 +66,9 @@ final class ChipMetricsTests: XCTestCase {
         let wh = EnergyEstimate.wattHours(Array(repeating: 60, count: 60) + [nil], slotSeconds: 60)
         XCTAssertEqual(wh ?? 0, 60, accuracy: 1e-9)
         XCTAssertNil(EnergyEstimate.wattHours([nil, nil], slotSeconds: 60))
-        XCTAssertEqual(EnergyEstimate.format(1_240), "1.24 kWh")
+        XCTAssertEqual(EnergyEstimate.format(1_240), "1,24 kWh")
         XCTAssertEqual(EnergyEstimate.format(350), "350 Wh")
-        XCTAssertEqual(EnergyEstimate.format(12.34), "12.3 Wh")
+        XCTAssertEqual(EnergyEstimate.format(12.34), "12,3 Wh")
         XCTAssertEqual(HistoryRange.day.slotSeconds(sampleInterval: 2), HistoryRange.day.span / Double(HistoryRange.day.slotCount))
         XCTAssertEqual(HistoryRange.tenMinutes.slotSeconds(sampleInterval: 2), 2)
     }
@@ -85,11 +85,11 @@ final class ChipMetricsTests: XCTestCase {
     }
 
     func testFormatFrequencyAndChip() {
-        XCTAssertEqual(Format.frequency(3_850), "3.85 GHz")
+        XCTAssertEqual(Format.frequency(3_850), "3,85 GHz")
         XCTAssertEqual(Format.frequency(850), "850 MHz")
         XCTAssertEqual(Format.frequency(nil), "—")
-        XCTAssertEqual(Format.preciseWatts(0.42), "0.42 W")
-        XCTAssertEqual(Format.preciseWatts(12.34), "12.3 W")
+        XCTAssertEqual(Format.preciseWatts(0.42), "0,42 W")
+        XCTAssertEqual(Format.preciseWatts(12.34), "12,3 W")
         XCTAssertTrue(ChipMetrics().isEmpty)
         let m = ChipMetrics(clusters: [ClusterFrequency(name: "a", mhz: 0, maxMHz: 4000),
                                        ClusterFrequency(name: "b", mhz: 2000, maxMHz: 3000)])

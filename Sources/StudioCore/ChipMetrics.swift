@@ -7,7 +7,7 @@ import Foundation
 /// Tần số trung bình của một cụm nhân trong khoảng lấy mẫu.
 public struct ClusterFrequency: Equatable, Sendable, Identifiable {
     public var id: String { name }
-    /// Tên hiển thị (vd "Siêu nhân", "Hiệu năng").
+    /// Tên hiển thị (vd "Siêu xử lý", "Hiệu năng").
     public let name: String
     public let mhz: Double
     /// Tần số tối đa của cụm (để vẽ thanh tỉ lệ).
@@ -26,15 +26,18 @@ public struct ChipMetrics: Equatable, Sendable {
     public var gpuPower: Double?
     public var anePower: Double?
     public var dramPower: Double?
+    /// Băng thông bộ nhớ, ước tính.
+    public var bandwidth: MemoryBandwidth?
 
     public init(clusters: [ClusterFrequency] = [], gpuMHz: Double? = nil, gpuMaxMHz: Double? = nil,
-                cpuPower: Double? = nil, gpuPower: Double? = nil, anePower: Double? = nil, dramPower: Double? = nil) {
+                cpuPower: Double? = nil, gpuPower: Double? = nil, anePower: Double? = nil, dramPower: Double? = nil,
+                bandwidth: MemoryBandwidth? = nil) {
         self.clusters = clusters; self.gpuMHz = gpuMHz; self.gpuMaxMHz = gpuMaxMHz
-        self.cpuPower = cpuPower; self.gpuPower = gpuPower; self.anePower = anePower; self.dramPower = dramPower
+        self.cpuPower = cpuPower; self.gpuPower = gpuPower; self.anePower = anePower; self.dramPower = dramPower; self.bandwidth = bandwidth
     }
 
     public var isEmpty: Bool {
-        clusters.isEmpty && gpuMHz == nil && cpuPower == nil && gpuPower == nil && anePower == nil && dramPower == nil
+        clusters.isEmpty && gpuMHz == nil && cpuPower == nil && gpuPower == nil && anePower == nil && dramPower == nil && bandwidth == nil
     }
 
     /// Tần số CPU chung: trung bình các cụm có tải (để hiện một con số).
@@ -68,12 +71,18 @@ public enum EnergyUnit {
 /// Phân loại kênh "Energy Model" theo tên.
 public enum EnergyChannel: Equatable, Sendable {
     case cpu, gpu, ane, dram
+    /// Tổng của một cụm CPU (M5: "PCPU", "MCPU0", "MCPU1"), dùng khi kênh tổng không chạy.
+    case cpuCluster
 
     public static func classify(_ name: String) -> EnergyChannel? {
         if name.hasSuffix("CPU Energy") { return .cpu }
         if name == "GPU Energy" || name.hasSuffix(" GPU Energy") { return .gpu }
         if name.hasPrefix("ANE") { return .ane }
         if name.hasPrefix("DRAM") { return .dram }
+        let chars = Array(name)
+        if chars.count >= 4, "PME".contains(chars[0]), String(chars[1...3]) == "CPU", chars[4...].allSatisfy(\.isNumber) {
+            return .cpuCluster
+        }
         return nil
     }
 }
@@ -165,18 +174,52 @@ public enum PowerHistogram {
             && chars[4...].allSatisfy(\.isNumber)
     }
 
-    /// Trung bình có trọng số các ngăn ("0.250W", "1W"…); ngăn thấp nhất là lúc nghỉ, tính 0.
     public static func watts(_ states: [(name: String, residency: Int64)]) -> Double? {
+        BinHistogram.average(states, unit: "W")
+    }
+}
+
+/// Trung bình có trọng số của một biểu đồ phân bố ("0.250W", "8GB/s"…); ngăn thấp nhất là lúc nghỉ, tính 0.
+public enum BinHistogram {
+    public static func average(_ states: [(name: String, residency: Int64)], unit: String) -> Double? {
         guard states.count >= 2 else { return nil }
         var total = 0.0, sum = 0.0
         for (i, s) in states.enumerated() {
-            let name = s.name.trimmingCharacters(in: .whitespaces)
-            guard name.hasSuffix("W"), let bin = Double(name.dropLast()), bin >= 0, s.residency >= 0 else { return nil }
+            let name = s.name.replacingOccurrences(of: " ", with: "")
+            guard name.hasSuffix(unit), let bin = Double(name.dropLast(unit.count)), bin >= 0, s.residency >= 0
+            else { return nil }
             total += Double(s.residency)
             if i > 0 { sum += bin * Double(s.residency) }
         }
         return total > 0 ? sum / total : 0
     }
+}
+
+/// Băng thông bộ nhớ hợp nhất (GB/s), ước tính từ biểu đồ phân bố "DCS BW" của chip.
+/// Mỗi kênh chỉ đo tới 32 GB/s nên khi GPU tải nặng số thật có thể cao hơn.
+public struct MemoryBandwidth: Equatable, Sendable {
+    public let total: Double
+    public let cpu: Double
+    public let gpu: Double
+    public init(total: Double, cpu: Double, gpu: Double) { self.total = total; self.cpu = cpu; self.gpu = gpu }
+
+    static let lane = " RD+WR"
+
+    /// `lanes`: (tên kênh, GB/s). Có kênh từng khối thì bỏ kênh gộp "AMCC" để khỏi đếm hai lần;
+    /// chip nhiều đế (Ultra) có từ hai kênh gộp thì tổng lấy từ các kênh gộp.
+    public static func make(_ lanes: [(name: String, gbps: Double)]) -> MemoryBandwidth? {
+        let both = lanes.filter { $0.name.hasSuffix(lane) }
+        let aggregates = both.filter { $0.name.hasPrefix("AMCC") }
+        let parts = both.filter { !$0.name.hasPrefix("AMCC") }
+        guard !both.isEmpty else { return nil }
+        func sum(_ x: [(name: String, gbps: Double)]) -> Double { x.reduce(0) { $0 + $1.gbps } }
+        let cpu = parts.filter { PowerHistogram.isCPUCluster(String($0.name.dropLast(lane.count))) }
+        let gpu = parts.filter { $0.name.hasPrefix("AGX") }
+        let total = aggregates.count >= 2 || parts.isEmpty ? sum(aggregates) : sum(parts)
+        return MemoryBandwidth(total: total, cpu: sum(cpu), gpu: sum(gpu))
+    }
+
+    public static func format(_ gbps: Double) -> String { Format.decimal(gbps, gbps < 10 ? 1 : 0) + " GB/s" }
 }
 
 /// Năng lượng đã dùng tính từ chuỗi công suất theo ô thời gian.
@@ -191,8 +234,8 @@ public enum EnergyEstimate {
     /// "350 Wh" hoặc "1,24 kWh".
     public static func format(_ wh: Double?) -> String {
         guard let wh else { return Format.placeholder }
-        if wh >= 1000 { return String(format: "%.2f kWh", wh / 1000) }
-        return String(format: wh >= 100 ? "%.0f Wh" : "%.1f Wh", wh)
+        if wh >= 1000 { return Format.decimal(wh / 1000, 2) + " kWh" }
+        return Format.decimal(wh, wh >= 100 ? 0 : 1) + " Wh"
     }
 }
 

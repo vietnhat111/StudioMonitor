@@ -76,17 +76,15 @@ struct ItemPopoverView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 IconTile(kind: kind, size: 24)
                 Text(kind.title).font(Theme.titleFont)
                 Spacer()
                 if Self.hasChart(kind) { RangePicker(range: model.rangeBinding) }
             }
-            HeroNumber(text: PopoverTabText.hero(kind, model.snapshot))
             Text(MetricDetailView.subtitle(kind, model.snapshot, model.systemInfo))
-                .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -95,11 +93,11 @@ struct ItemPopoverView: View {
 
     private var footer: some View {
         HStack(spacing: 4) {
-            FooterButton(title: "Dashboard", symbol: "square.grid.2x2", action: actions.openDashboard)
+            FooterButton(title: "Mở app", symbol: "square.grid.2x2", action: actions.openDashboard)
             FooterButton(title: "Cài đặt", symbol: "gearshape", action: actions.openSettings)
             Spacer()
             UpdateBadge(state: model.updateState, action: actions.openSettings)
-            FooterButton(title: "Thoát", symbol: "power", action: actions.quit)
+            FooterButton(title: "", symbol: "power", help: "Thoát Studio Monitor", action: actions.quit)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -127,12 +125,16 @@ struct HeroNumber: View {
 struct FooterButton: View {
     let title: String
     let symbol: String
+    var help: String? = nil
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                if !title.isEmpty { Text(title) }
+            }
                 .font(.system(size: 12, weight: .medium))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
@@ -141,6 +143,8 @@ struct FooterButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .help(help ?? title)
+        .accessibilityLabel(help ?? title)
     }
 }
 
@@ -175,12 +179,6 @@ struct UpdateBadge: View {
 
 /// Số ngắn dưới biểu tượng thẻ / số chính — một chỗ.
 enum PopoverTabText {
-    /// Số chính cỡ lớn: như `value` nhưng luôn kèm đơn vị.
-    static func hero(_ kind: MenuBarItemKind, _ s: MetricsSnapshot?) -> String {
-        let v = value(kind, s)
-        return kind == .fan && v != Format.placeholder ? "\(v) rpm" : v
-    }
-
     static func value(_ kind: MenuBarItemKind, _ s: MetricsSnapshot?) -> String {
         guard let s else { return Format.placeholder }
         switch kind {

@@ -20,9 +20,10 @@ public enum USBSpeed {
     /// 480 → "480 Mb/s (USB 2)", 10000 → "10 Gb/s".
     public static func describe(_ mbps: Double?) -> String {
         guard let mbps else { return Format.placeholder }
-        if mbps >= 1_000 { return String(format: "%g Gb/s", mbps / 1_000) }
-        let text = String(format: "%g Mb/s", mbps)
-        return mbps == usb2 ? "\(text) (USB 2)" : "\(text) (USB 1)"
+        let gigabit = mbps >= 1_000
+        let v = gigabit ? mbps / 1_000 : mbps
+        let text = Format.decimal(v, v == v.rounded() ? 0 : 1) + (gigabit ? " Gb/s" : " Mb/s")
+        return mbps == usb2 ? "\(text) (USB 2)" : text
     }
 }
 

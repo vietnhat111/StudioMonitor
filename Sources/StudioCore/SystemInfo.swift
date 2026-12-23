@@ -29,6 +29,13 @@ public struct SystemInfo: Equatable, Sendable {
     public static let unknown = SystemInfo(computerName: "Mac", chip: "Apple Silicon", model: "Mac", osVersion: "",
                                            performanceCores: 0, efficiencyCores: 0, gpuCores: nil, memoryBytes: 0)
 
+    /// "6 siêu xử lý + 12 hiệu năng" cho giao diện.
+    public var coreText: String {
+        guard performanceCores + efficiencyCores > 0 else { return "" }
+        let high = "\(performanceCores) \(performanceTitle.lowercased())"
+        return efficiencyCores > 0 ? "\(high) + \(efficiencyCores) \(efficiencyTitle.lowercased())" : "\(high)"
+    }
+
     /// "6P + 12E" (M5: "6S + 12P") hoặc rỗng nếu không biết.
     public var coreSummary: String {
         guard performanceCores + efficiencyCores > 0 else { return "" }

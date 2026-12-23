@@ -2,6 +2,11 @@ import Foundation
 
 /// Định dạng hiển thị — chỉ một chỗ xử lý cho toàn app.
 public enum Format {
+    /// Số theo cách viết tiếng Việt: dấu phẩy thập phân. Mọi số hiển thị đều đi qua đây (CSV thì không).
+    public static func decimal(_ value: Double, _ digits: Int) -> String {
+        String(format: "%.\(digits)f", value).replacingOccurrences(of: ".", with: ",")
+    }
+
     static let units = ["B", "KB", "MB", "GB", "TB", "PB"]
     static let unitStep = 1000.0
     public static let placeholder = "—"
@@ -12,7 +17,7 @@ public enum Format {
         var i = 0
         while x >= unitStep && i < units.count - 1 { x /= unitStep; i += 1 }
         if i == 0 { return "\(Int(x)) B" }
-        return String(format: x < 10 ? "%.1f" : "%.0f", x) + " " + units[i]
+        return decimal(x, x < 10 ? 1 : 0) + " " + units[i]
     }
 
     public static func bytes(_ value: UInt64) -> String { bytes(Double(value)) }
@@ -36,7 +41,7 @@ public enum Format {
     public static func percentValue(_ value: Double) -> String {
         guard value.isFinite else { return placeholder }
         let v = max(0, value)
-        return (v < 10 && v > 0 ? String(format: "%.1f", v) : String(format: "%.0f", v)) + "%"
+        return decimal(v, v < 10 && v > 0 ? 1 : 0) + "%"
     }
 
     /// Tốc độ gọn cho thanh menu: "1.2M", "340K", "0K" (byte/giây, bỏ "/s").
@@ -46,7 +51,7 @@ public enum Format {
         var x = bytesPerSecond / unitStep
         var i = 0
         while x >= unitStep && i < compactUnits.count - 1 { x /= unitStep; i += 1 }
-        return (x < 10 && x >= 0.05 ? String(format: "%.1f", x) : String(format: "%.0f", x)) + compactUnits[i]
+        return decimal(x, x < 10 && x >= 0.05 ? 1 : 0) + compactUnits[i]
     }
 
     public static func rpm(_ value: Double?) -> String {
@@ -56,7 +61,7 @@ public enum Format {
 
     public static func watts(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0 else { return placeholder }
-        return String(format: value < 10 ? "%.1f" : "%.0f", value) + " W"
+        return decimal(value, value < 10 ? 1 : 0) + " W"
     }
 
     public static func celsius(_ value: Double?) -> String {
@@ -67,7 +72,7 @@ public enum Format {
     /// Một chữ số thập phân, cho danh sách cảm biến: "38.9°C".
     public static func preciseCelsius(_ value: Double?) -> String {
         guard let value, value.isFinite else { return placeholder }
-        return String(format: "%.1f°C", value)
+        return decimal(value, 1) + "°C"
     }
 
     /// Tách chuỗi đã định dạng thành số và đơn vị: "42%" → ("42", "%"), "1,2 MB/s" → ("1,2", "MB/s").
@@ -83,13 +88,13 @@ public enum Format {
     /// 3850 → "3.85 GHz"; 850 → "850 MHz"; nil → "—".
     public static func frequency(_ mhz: Double?) -> String {
         guard let mhz, mhz.isFinite, mhz >= 0 else { return placeholder }
-        if mhz >= 1000 { return String(format: "%.2f GHz", mhz / 1000) }
+        if mhz >= 1000 { return decimal(mhz / 1000, 2) + " GHz" }
         return String(format: "%.0f MHz", mhz)
     }
 
     /// Watt chi tiết cho số nhỏ: 0.42 → "0.42 W", 12.3 → "12.3 W" (dấu chấm như các số khác).
     public static func preciseWatts(_ w: Double?) -> String {
         guard let w, w.isFinite, w >= 0 else { return placeholder }
-        return String(format: w < 10 ? "%.2f W" : "%.1f W", w)
+        return decimal(w, w < 10 ? 2 : 1) + " W"
     }
 }

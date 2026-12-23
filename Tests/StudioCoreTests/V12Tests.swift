@@ -13,7 +13,7 @@ final class V12Tests: XCTestCase {
     }
 
     func testSensorNames() {
-        XCTAssertEqual(SensorNames.pretty("PMU tdie3"), "Nhân CPU 3")
+        XCTAssertEqual(SensorNames.pretty("PMU tdie3"), "Lõi CPU 3")
         XCTAssertEqual(SensorNames.pretty("PMU tdev1"), "SoC 1")
         XCTAssertEqual(SensorNames.pretty("NAND CH0 temp"), "SSD")
         XCTAssertEqual(SensorNames.pretty("gas gauge battery"), "Pin")
@@ -26,7 +26,7 @@ final class V12Tests: XCTestCase {
             TemperatureReading(name: "PMU2 tdie1", celsius: 45),
             TemperatureReading(name: "NAND CH0 temp", celsius: 30),
         ])
-        XCTAssertEqual(s.top.map(\.name), ["Nhân CPU 1", "SSD"])
+        XCTAssertEqual(s.top.map(\.name), ["Lõi CPU 1", "SSD"])
         XCTAssertEqual(s.top.first?.celsius, 45)
     }
 

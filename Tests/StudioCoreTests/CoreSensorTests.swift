@@ -37,10 +37,10 @@ final class CoreSensorTests: XCTestCase {
     func testMissingKeysAreSkippedAndNumberedInOrder() {
         let map = CoreSensorMap(high: ["A", "B", "C"], low: ["D"], gpu: ["G"])
         let values: [String: Double] = ["A": 40, "B": 0, "C": 42, "D": 38]
-        let r = map.readings(highTitle: "Siêu nhân", lowTitle: "Hiệu năng") { values[$0] }
+        let r = map.readings(highTitle: "Siêu xử lý", lowTitle: "Hiệu năng") { values[$0] }
         XCTAssertEqual(r.cpu.map(\.name), ["Siêu nhân 1", "Siêu nhân 2", "Hiệu năng 1"])
         XCTAssertTrue(r.gpu.isEmpty)
-        XCTAssertEqual(Format.preciseCelsius(38.94), "38.9°C")
+        XCTAssertEqual(Format.preciseCelsius(38.94), "38,9°C")
     }
 
     func testGPUHotterThanCPU() {

@@ -60,10 +60,10 @@ public struct CPULoad: Equatable, Sendable {
 public enum CoreClusterName {
     public static func title(_ raw: String) -> String {
         switch raw.lowercased() {
-        case "super": return "Siêu nhân"
+        case "super": return "Siêu xử lý"
         case "performance": return "Hiệu năng"
         case "efficiency": return "Tiết kiệm"
-        case "": return "Nhân"
+        case "": return "Lõi"
         default: return raw
         }
     }

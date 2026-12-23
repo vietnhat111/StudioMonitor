@@ -91,9 +91,9 @@ public enum MenuBarDisplayMode: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .full: return "Đầy đủ"
         case .graphValue: return "Hình + số"
-        case .value: return "Chỉ số"
-        case .graph: return "Chỉ hình"
-        case .stacked: return "Nhãn chồng"
+        case .value: return "Chỉ có số"
+        case .graph: return "Chỉ có hình"
+        case .stacked: return "Hai dòng"
         }
     }
 }
@@ -156,8 +156,10 @@ public enum MenuBarContentBuilder {
 
     public static func content(for kind: MenuBarItemKind, snapshot s: MetricsSnapshot?,
                                history: [HistoryPoint], mode: MenuBarDisplayMode,
-                               batteryThreshold: Int = MonitorDefaults.lowBatteryPercent) -> MenuBarContent {
-        let base = rawContent(for: kind, snapshot: s, history: history, batteryThreshold: batteryThreshold)
+                               batteryThreshold: Int = MonitorDefaults.lowBatteryPercent,
+                               temperature: TemperatureSource = .hottest) -> MenuBarContent {
+        let base = rawContent(for: kind, snapshot: s, history: history, batteryThreshold: batteryThreshold,
+                              temperature: temperature)
         return apply(mode, to: base, kind: kind)
     }
 
@@ -181,7 +183,8 @@ public enum MenuBarContentBuilder {
     }
 
     static func rawContent(for kind: MenuBarItemKind, snapshot s: MetricsSnapshot?,
-                           history: [HistoryPoint], batteryThreshold: Int) -> MenuBarContent {
+                           history: [HistoryPoint], batteryThreshold: Int,
+                           temperature: TemperatureSource) -> MenuBarContent {
         guard let s else {
             return MenuBarContent(kind: kind, label: kind.shortLabel, lines: [Format.placeholder], visual: .none)
         }
@@ -201,7 +204,7 @@ public enum MenuBarContentBuilder {
             return MenuBarContent(kind: kind, label: "RAM", lines: [Format.percent(f)],
                                   visual: .ring(f), level: .forMemory(f))
         case .temperature:
-            let t = s.temperatures.primary
+            let t = temperature.value(s.temperatures)
             return MenuBarContent(kind: kind, label: nil, lines: [Format.celsius(t)],
                                   visual: .symbol(kind.systemImage), level: .forCelsius(t))
         case .network:

@@ -46,7 +46,7 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(byKey["memory"]?.tone, .warning)
         XCTAssertNotNil(byKey["night"])
         // 720 phút × 60 W = 12 kWh·phút → 0.72 kWh.
-        XCTAssertTrue(byKey["energy"]?.title.contains("0.72 kWh") ?? false)
+        XCTAssertTrue(byKey["energy"]?.title.contains("0,72 kWh") ?? false)
     }
 
     func testCalmDay() {

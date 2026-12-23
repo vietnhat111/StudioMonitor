@@ -37,6 +37,9 @@ final class StatusBarController {
         }
     }
 
+    /// Mở bảng chi tiết của ô đầu tiên (chụp ảnh thử giao diện).
+    func showFirstPopover() { items.last?.show() }
+
     /// Bố cục mong muốn: gộp → một nhóm chứa mọi ô; không gộp → mỗi ô một nhóm.
     private var desiredLayout: [[MenuBarItemKind]] {
         let kinds = model.settings.menuBarKinds
@@ -58,7 +61,8 @@ final class StatusBarController {
         for item in items {
             let contents = item.kinds.map {
                 MenuBarContentBuilder.content(for: $0, snapshot: model.snapshot, history: model.history,
-                                              mode: s.mode(for: $0), batteryThreshold: s.lowBatteryPercent)
+                                              mode: s.mode(for: $0), batteryThreshold: s.lowBatteryPercent,
+                                              temperature: s.temperatureSource)
             }
             item.update(contents, colored: s.menuBarColored, force: force)
         }
@@ -107,6 +111,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         model.setProcessViewer(viewerID, active: false)
         NSStatusBar.system.removeStatusItem(item)
     }
+
+    func show() { if let button = item.button, !popover.isShown { toggle(button) } }
 
     @objc private func toggle(_ sender: NSStatusBarButton) {
         if popover.isShown {

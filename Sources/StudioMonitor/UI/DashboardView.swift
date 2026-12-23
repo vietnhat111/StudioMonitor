@@ -77,6 +77,7 @@ private enum DashLayout {
     static let activityHeight: CGFloat = 210
     static let detailChartHeight: CGFloat = 150
     static let statSparkHeight: CGFloat = 34
+    static let infoRowWidth: CGFloat = 460
     static let minSize = CGSize(width: 1080, height: 680)
 }
 
@@ -92,17 +93,22 @@ struct DashboardView: View {
             DashboardSidebar(page: $state.page) { state.showSettings = true }
                 .frame(width: DashLayout.sidebarWidth)
                 .frame(maxHeight: scrollable ? .infinity : nil, alignment: .top)
-            VStack(spacing: 0) {
-                toolbar
-                if scrollable {
-                    ScrollView { content.padding(.bottom, DashLayout.gap) }
-                } else {
+                .padding(.top, scrollable ? DashLayout.titlebarInset : DashLayout.outer)
+                .padding(.bottom, DashLayout.outer)
+            if scrollable {
+                ScrollView { content.padding(.bottom, DashLayout.gap) }
+                    .softTopEdge()
+                    .safeAreaInset(edge: .top, spacing: 0) { toolbar.padding(.top, DashLayout.outer) }
+            } else {
+                VStack(spacing: 0) {
+                    toolbar
                     content
                 }
+                .padding(.vertical, DashLayout.outer)
             }
         }
-        .padding(DashLayout.outer)
-        .padding(.top, scrollable ? DashLayout.titlebarInset - DashLayout.outer : 0)
+        .padding(.horizontal, DashLayout.outer)
+        .environment(\.infoRowWidth, DashLayout.infoRowWidth)
         .frame(minWidth: DashLayout.minSize.width, minHeight: scrollable ? DashLayout.minSize.height : nil, alignment: .top)
         .background(DashboardBackdrop())
         .sheet(isPresented: $state.showSettings) {
@@ -123,7 +129,7 @@ struct DashboardView: View {
                 Label("Xuất CSV", systemImage: "square.and.arrow.up")
                     .font(.system(size: 12, weight: .medium))
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Color.secondary.opacity(0.12), in: Capsule())
+                    .glassSurface(Capsule(), interactive: true)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -137,10 +143,10 @@ struct DashboardView: View {
         let info = model.systemInfo
         switch state.page {
         case .overview, .all:
-            return [info.chip, info.coreSummary, Format.bytes(info.memoryBytes), info.osVersion]
+            return [info.chip, info.coreText, Format.bytes(info.memoryBytes), info.osVersion]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
         case .ports:
-            return "Tốc độ thật của từng thiết bị đang cắm"
+            return "Tốc độ đang chạy của từng thiết bị"
         default:
             return state.page.kinds.map { MetricDetailView.subtitle($0, model.snapshot, info) }
                 .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -181,14 +187,15 @@ private struct DashboardSidebar: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        GlassCard(padding: 10) {
+        let shape = RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
+        Group {
             VStack(alignment: .leading, spacing: 2) {
                 machine
                     .padding(.horizontal, 8)
                     .padding(.top, 6)
                     .padding(.bottom, 12)
                 ForEach(DashboardPage.primary) { row($0) }
-                Text("CHỈ SỐ")
+                Text("CHI TIẾT")
                     .font(.system(size: 10, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
                 ForEach(DashboardPage.metrics) { row($0) }
@@ -196,6 +203,9 @@ private struct DashboardSidebar: View {
                 footer
             }
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .glassSurface(shape)
     }
 
     private var machine: some View {
@@ -225,7 +235,7 @@ private struct DashboardSidebar: View {
             ThinDivider().padding(.horizontal, 6)
             HStack(spacing: 6) {
                 Image(systemName: "clock").foregroundStyle(.secondary)
-                Text("Đã chạy \(Uptime.describe(ProcessInfo.processInfo.systemUptime))")
+                Text("Máy đã bật \(Uptime.describe(ProcessInfo.processInfo.systemUptime))")
                     .foregroundStyle(.secondary)
             }
             .font(Theme.captionFont)
@@ -337,7 +347,7 @@ private struct StatCard: View {
                             .foregroundStyle(.tertiary)
                             .opacity(hovering ? 1 : 0)
                     }
-                    HeroNumber(text: PopoverTabText.hero(kind, model.snapshot), size: 30)
+                    HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 30)
                     Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range))
                         .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
                     SparkArea(series: [SparkSeries(values: OverviewStats.values(kind, model.chart), color: Theme.tint)],
@@ -392,13 +402,13 @@ enum OverviewStats {
         }
     }
 
-    /// "TB 24% · Đỉnh 81%" cho khoảng đang chọn.
+    /// "Trung bình 24% · Cao nhất 81%" cho khoảng đang chọn.
     static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange) -> String {
         let f = field(kind)
         guard let avg = HistoryDownsampler.average(chart, f), let peak = HistoryDownsampler.peak(chart, f) else {
             return "Chưa có lịch sử \(range.title)"
         }
-        return "TB \(format(kind, avg)) · Đỉnh \(format(kind, peak))"
+        return "Trung bình \(format(kind, avg)) · Cao nhất \(format(kind, peak))"
     }
 }
 
@@ -409,7 +419,7 @@ private struct ActivityCard: View {
     var body: some View {
         let series = [
             SparkSeries(values: OverviewStats.values(.cpu, model.chart), color: Theme.tint, name: "CPU"),
-            SparkSeries(values: OverviewStats.values(.gpu, model.chart), color: Theme.secondaryTint, name: "GPU", fill: false),
+            SparkSeries(values: OverviewStats.values(.gpu, model.chart), color: Theme.second, name: "GPU", fill: false),
             SparkSeries(values: OverviewStats.values(.memory, model.chart), color: Theme.neutral, name: "Bộ nhớ",
                         fill: false, dashed: true),
         ]
@@ -461,12 +471,10 @@ private struct MetricPage: View {
                 ForEach(page.kinds) { kind in
                     GlassCard(padding: 22) {
                         VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
-                            HStack(alignment: .firstTextBaseline) {
-                                HeroNumber(text: PopoverTabText.hero(kind, model.snapshot), size: 48)
-                                Spacer()
-                                if page.kinds.count > 1 {
-                                    Label(kind.title, systemImage: kind.systemImage)
-                                        .font(Theme.sectionFont).foregroundStyle(.secondary)
+                            if page.kinds.count > 1 {
+                                HStack(spacing: 8) {
+                                    IconTile(kind: kind, size: 24)
+                                    Text(kind.title).font(Theme.titleFont)
                                 }
                             }
                             MetricDetailView(kind: kind, showProcesses: false)
@@ -476,6 +484,7 @@ private struct MetricPage: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.sparkHeight, DashLayout.detailChartHeight)
+            .environment(\.isWideDetail, page.kinds.count == 1)
             if page == .temperature {
                 GlassCard { ThrottleCard(pressure: model.snapshot?.thermalPressure, report: model.throttleReport) }
             }
@@ -510,7 +519,7 @@ private struct AllSensorsView: View {
                     HStack(spacing: 10) {
                         Text(g.kind.title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
                             .foregroundStyle(.secondary)
-                        Text("TB \(Format.celsius(g.average)) · Nóng nhất \(Format.celsius(g.max))")
+                        Text("Trung bình \(Format.celsius(g.average)) · Nóng nhất \(Format.celsius(g.max))")
                             .font(Theme.captionFont).foregroundStyle(.secondary)
                         Spacer()
                     }
@@ -608,7 +617,7 @@ struct InsightsCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").foregroundStyle(Theme.tint)
                     Text("Nhận xét").font(Theme.titleFont)
-                    Text("tự rút ra từ lịch sử 7 ngày").font(Theme.captionFont).foregroundStyle(.secondary)
+                    Text("từ lịch sử 7 ngày").font(Theme.captionFont).foregroundStyle(.secondary)
                     Spacer()
                 }
                 let rows = stride(from: 0, to: insights.count, by: 3).map { Array(insights[$0..<min($0 + 3, insights.count)]) }

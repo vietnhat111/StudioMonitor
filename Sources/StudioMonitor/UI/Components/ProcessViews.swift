@@ -9,10 +9,11 @@ struct ProcessMiniList: View {
     var limit = 5
 
     var body: some View {
-        let top = TopProcesses.rank(processes, by: sort, limit: limit)
+        // Chỉ hiện tiến trình thật sự có dùng, không lấp danh sách bằng các dòng 0.
+        let top = TopProcesses.rank(processes, by: sort, limit: limit).filter { ProcessTable.amount($0, sort) > 0 }
         VStack(spacing: 5) {
             if top.isEmpty {
-                Text("Đang thu thập…").font(Theme.labelFont).foregroundStyle(.secondary)
+                Text(processes.isEmpty ? "Đang thu thập…" : "Không có tiến trình nào").font(Theme.labelFont).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             ForEach(top) { p in
@@ -39,7 +40,7 @@ enum ProcessValueText {
     }
 }
 
-/// Bảng tiến trình đầy đủ trong dashboard, có nút tắt.
+/// Bảng tiến trình đầy đủ trong dashboard: bấm tên cột để sắp xếp, có nút tắt.
 struct ProcessTable: View {
     let processes: [ProcessUsage]
     @Binding var sort: ProcessSort
@@ -47,35 +48,30 @@ struct ProcessTable: View {
     @State private var pending: ProcessUsage?
 
     private static let limit = 15
-    private static let meterWidth: CGFloat = 116
+    private static let columnWidth: CGFloat = 92
+    private static let barWidth: CGFloat = 70
+    private static let columns: [(sort: ProcessSort, title: String)] = [
+        (.cpu, "CPU"), (.memory, "Bộ nhớ"), (.disk, "Ổ đĩa"), (.power, "Điện (CPU)"),
+    ]
 
     var body: some View {
         let top = TopProcesses.rank(processes, by: sort, limit: Self.limit)
-        let maxCPU = max(100, top.map(\.cpuPercent).max() ?? 0)
-        let maxMem = Double(max(1, top.map(\.memoryBytes).max() ?? 1))
-        let maxWatts = max(1, top.map(\.watts).max() ?? 0)
-        let maxDisk = max(1_000_000, top.map(\.diskBytesPerSecond).max() ?? 0)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Tiến trình").font(.headline)
-                Spacer()
-                Picker("Sắp xếp", selection: $sort) {
-                    Text("CPU").tag(ProcessSort.cpu)
-                    Text("Bộ nhớ").tag(ProcessSort.memory)
-                    Text("Ổ đĩa").tag(ProcessSort.disk)
-                    Text("Điện").tag(ProcessSort.power)
-                }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 300)
+        let peak = top.map { Self.amount($0, sort) }.max() ?? 0
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Tiến trình").font(Theme.titleFont)
+                Text("bấm tên cột để sắp xếp").font(Theme.captionFont).foregroundStyle(.secondary)
             }
+            .padding(.bottom, 6)
             header
+            ThinDivider()
             if top.isEmpty {
-                Text("Đang thu thập…").foregroundStyle(.secondary).font(Theme.labelFont)
+                Text("Đang thu thập…").foregroundStyle(.secondary).font(Theme.labelFont).padding(.top, 6)
             }
-            ForEach(Array(top.enumerated()), id: \.element.id) { index, p in
-                row(p, maxCPU: maxCPU, maxMem: maxMem, maxDisk: maxDisk, maxWatts: maxWatts)
-                    .padding(.vertical, 4).padding(.horizontal, 6)
-                    .background(index.isMultiple(of: 2) ? Color.secondary.opacity(0.06) : .clear,
-                                in: RoundedRectangle(cornerRadius: 6))
+            ForEach(top) { p in
+                ProcessRow(process: p, columns: Self.columns.map(\.sort), sort: sort,
+                           fraction: peak > 0 ? Self.amount(p, sort) / peak : 0,
+                           columnWidth: Self.columnWidth, barWidth: Self.barWidth) { pending = p }
             }
         }
         .confirmationDialog(
@@ -83,49 +79,78 @@ struct ProcessTable: View {
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             presenting: pending
         ) { p in
-            Button("Tắt tiến trình", role: .destructive) { onTerminate(p) }
-        } message: { p in
-            Text("Gửi tín hiệu dừng tới \(p.name) (pid \(p.pid)). Dữ liệu chưa lưu có thể mất.")
+            Button("Tắt", role: .destructive) { onTerminate(p) }
+        } message: { _ in
+            Text("Việc đang làm dở mà chưa lưu có thể bị mất.")
+        }
+    }
+
+    static func amount(_ p: ProcessUsage, _ sort: ProcessSort) -> Double {
+        switch sort {
+        case .cpu: return p.cpuPercent
+        case .memory: return Double(p.memoryBytes)
+        case .disk: return p.diskBytesPerSecond
+        case .power: return p.watts
         }
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("Tên").frame(maxWidth: .infinity, alignment: .leading)
-            Text("CPU").frame(width: Self.meterWidth, alignment: .leading)
-            Text("Bộ nhớ").frame(width: Self.meterWidth, alignment: .leading)
-            Text("Ổ đĩa").frame(width: Self.meterWidth, alignment: .leading)
-            Text("Điện (CPU)").frame(width: Self.meterWidth, alignment: .leading)
-            Text("PID").frame(width: 56, alignment: .trailing)
-            Spacer().frame(width: 22)
+            Text("Tên").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: Self.barWidth, height: 1)
+            ForEach(Self.columns, id: \.sort) { column in
+                Button { sort = column.sort } label: {
+                    HStack(spacing: 3) {
+                        Text(column.title)
+                        if column.sort == sort { Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold)) }
+                    }
+                    .foregroundStyle(column.sort == sort ? Theme.tint : Color.secondary)
+                    .frame(width: Self.columnWidth, alignment: .trailing)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            Color.clear.frame(width: ProcessRow.closeWidth, height: 1)
         }
-        .font(Theme.captionFont).foregroundStyle(.secondary).padding(.horizontal, 6)
+        .font(Theme.captionFont)
+        .padding(.horizontal, 6).padding(.vertical, 4)
     }
+}
 
-    private func row(_ p: ProcessUsage, maxCPU: Double, maxMem: Double, maxDisk: Double, maxWatts: Double) -> some View {
+private struct ProcessRow: View {
+    let process: ProcessUsage
+    let columns: [ProcessSort]
+    let sort: ProcessSort
+    let fraction: Double
+    let columnWidth: CGFloat
+    let barWidth: CGFloat
+    let onClose: () -> Void
+    @State private var hovering = false
+
+    static let closeWidth: CGFloat = 22
+
+    var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
-                ProcessIconView(pid: p.pid, size: 18)
-                Text(p.name).lineLimit(1).truncationMode(.middle)
+                ProcessIconView(pid: process.pid, size: 18)
+                Text(process.name).font(Theme.labelFont).lineLimit(1).truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            meter(p.cpuPercent / maxCPU, Format.percentValue(p.cpuPercent), Theme.accent(.cpu))
-            meter(Double(p.memoryBytes) / maxMem, Format.bytes(p.memoryBytes), Theme.accent(.memory))
-            meter(p.diskBytesPerSecond / maxDisk, Format.compactRate(p.diskBytesPerSecond) + "/s", Theme.accent(.disk))
-            meter(p.watts / maxWatts, Format.preciseWatts(p.watts), Theme.accent(.power))
-            Text(verbatim: String(p.pid)).foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
-            Button { pending = p } label: { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help("Tắt tiến trình").frame(width: 22)
+            LevelBar(fraction: fraction, color: Theme.tint, height: 4).frame(width: barWidth)
+            ForEach(columns, id: \.self) { c in
+                Text(ProcessTable.amount(process, c) > 0 ? ProcessValueText.text(process, c) : Format.placeholder)
+                    .font(.system(size: 12, weight: c == sort ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(c == sort ? Color.primary : Color.secondary)
+                    .frame(width: columnWidth, alignment: .trailing)
+            }
+            Button(action: onClose) { Image(systemName: "xmark.circle.fill") }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .opacity(hovering ? 1 : 0)
+                .help("Tắt \(process.name) (PID \(String(process.pid)))").accessibilityLabel("Tắt \(process.name)")
+                .frame(width: Self.closeWidth)
         }
-        .font(Theme.valueFont)
-    }
-
-    private func meter(_ fraction: Double, _ text: String, _ color: Color) -> some View {
-        HStack(spacing: 8) {
-            LevelBar(fraction: fraction, color: color).frame(width: 46)
-            Text(text).frame(width: 62, alignment: .trailing)
-        }
-        .frame(width: Self.meterWidth, alignment: .leading)
+        .padding(.vertical, 5).padding(.horizontal, 6)
+        .background(Color.secondary.opacity(hovering ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 7))
+        .onHover { hovering = $0 }
     }
 }

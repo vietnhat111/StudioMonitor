@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +28,14 @@ jobs:
       - name: Chụp ảnh giao diện
         run: |
           STUDIO_CHANGELOG="$PWD/CHANGELOG.md" dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --render-previews "$PWD/previews"
+          # Cửa sổ thật (có lớp kính của macOS). Không chụp được thì bỏ qua, không làm hỏng build.
+          for view in dashboard settings popover; do
+            dist/StudioMonitor.app/Contents/MacOS/StudioMonitor --demo $view & PID=$!
+            sleep 6
+            screencapture -x "$PWD/previews/live-$view.png" || true
+            kill $PID || true
+            sleep 1
+          done
           ls -la previews
 
       - name: Đẩy ảnh giao diện lên nhánh previews

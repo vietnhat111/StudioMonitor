@@ -33,6 +33,32 @@ public struct TemperatureSummary: Equatable, Sendable {
     public var primary: Double? { [cpuMax, gpuMax].compactMap { $0 }.max() ?? hottest }
 }
 
+/// Nhiệt độ nào hiện trên thanh menu.
+public enum TemperatureSource: String, CaseIterable, Identifiable, Sendable {
+    case hottest, cpuHottest, cpuAverage, gpuHottest
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .hottest: return "Nóng nhất (CPU và GPU)"
+        case .cpuHottest: return "CPU nóng nhất"
+        case .cpuAverage: return "CPU trung bình"
+        case .gpuHottest: return "GPU nóng nhất"
+        }
+    }
+
+    /// Máy không có cảm biến đã chọn thì dùng số nóng nhất, không để trống.
+    public func value(_ t: TemperatureSummary) -> Double? {
+        switch self {
+        case .hottest: return t.primary
+        case .cpuHottest: return t.cpuMax ?? t.primary
+        case .cpuAverage: return t.cpuAverage ?? t.primary
+        case .gpuHottest: return t.gpuMax ?? t.primary
+        }
+    }
+}
+
 public enum SensorGroupKind: String, CaseIterable, Sendable {
     case cpu, gpu, die, soc, ssd, battery, other
 
@@ -63,7 +89,7 @@ public struct SensorGroup: Equatable, Sendable, Identifiable {
 
 /// Dịch tên cảm biến Apple Silicon sang tên dễ hiểu.
 public enum SensorNames {
-    static let cpuTitle = "Nhân CPU"
+    static let cpuTitle = "Lõi CPU"
     private static let rules: [(marker: String, title: String)] = [
         ("tdie", cpuTitle),
         ("tdev", "SoC"),

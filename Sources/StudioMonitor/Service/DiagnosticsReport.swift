@@ -7,7 +7,7 @@ enum DiagnosticsReport {
     static func make(snapshot s: MetricsSnapshot?, chipLines: [String]) -> String {
         let info = SystemInfoReader.read()
         var out = ["Studio Monitor \(AppInfo.versionString)", "\(info.model) · \(info.chip) · \(info.coreSummary) · \(info.osVersion)",
-                   "Cụm nhân: \(info.performanceClusterName) / \(info.efficiencyClusterName)", ""]
+                   "Cụm lõi: \(info.performanceClusterName) / \(info.efficiencyClusterName)", ""]
         guard let s else { return (out + ["Chưa có số liệu"] + chipLines).joined(separator: "\n") }
 
         out.append("[Áp lực nhiệt] \(s.thermalPressure?.title ?? "không đọc được")")
@@ -15,6 +15,7 @@ enum DiagnosticsReport {
         for g in s.temperatures.groups {
             out.append("  \(g.kind.title): " + g.readings.map { "\($0.name)=\(String(format: "%.1f", $0.celsius))" }.joined(separator: ", "))
         }
+        out.append("[Tiến trình] tổng điện CPU đọc được: \(Format.preciseWatts(s.processes.map(\.watts).reduce(0, +)))")
         out.append("[Quạt] " + s.fans.map { "\($0.name) \(Int($0.rpm)) rpm, tối đa \(Int($0.maxRPM ?? 0))" }.joined(separator: "; "))
         out.append("[Công suất máy] \(Format.preciseWatts(s.systemPower))")
         if let r = s.powerRails {
@@ -24,6 +25,7 @@ enum DiagnosticsReport {
             out.append("[Tần số] " + (c.clusters.map { "\($0.name) \(Int($0.mhz))/\(Int($0.maxMHz)) MHz" }
                 + ["GPU \(Int(c.gpuMHz ?? -1))/\(Int(c.gpuMaxMHz ?? -1)) MHz"]).joined(separator: "; "))
             out.append("[Điện năng chip] CPU \(Format.preciseWatts(c.cpuPower)), GPU \(Format.preciseWatts(c.gpuPower)), ANE \(Format.preciseWatts(c.anePower)), RAM \(Format.preciseWatts(c.dramPower))")
+            out.append("[Băng thông RAM] " + (c.bandwidth.map { "tổng \($0.total), CPU \($0.cpu), GPU \($0.gpu) GB/s" } ?? "không đọc được"))
         }
         if let h = s.ssd {
             out.append("[SSD] \(h.name): đã dùng \(h.percentageUsed)%, dự phòng \(h.availableSpare)%, ghi \(Format.bytes(h.bytesWritten)), \(h.powerOnHours) giờ, lỗi \(h.mediaErrors)")

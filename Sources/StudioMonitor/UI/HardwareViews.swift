@@ -35,7 +35,7 @@ struct ThrottleCard: View {
         VStack(alignment: .leading, spacing: 12) {
             CardHeader(title: "Giảm tốc vì nhiệt", note: "7 ngày qua")
             if let pressure {
-                InfoRow(label: "Áp lực nhiệt lúc này", value: pressure.title, valueColor: Theme.level(pressure.level))
+                InfoRow(label: "Lúc này", value: pressure.title, valueColor: Theme.level(pressure.level))
             }
             if report.trackedMinutes == 0 {
                 EmptyNote(text: "Bắt đầu ghi từ bản này. Mỗi lần macOS giảm tốc máy vì nóng sẽ hiện ở đây.")
@@ -86,17 +86,17 @@ struct SSDHealthCard: View {
                     VStack(spacing: Theme.rowSpacing) {
                         InfoRow(label: "Dùng được thêm", value: SSDLifespan.describe(SSDLifespan.forecast(h, dailyWrites: dailyWrites)))
                         InfoRow(label: "Ghi trung bình mỗi ngày", value: dailyWrites.map(bytes) ?? "Cần 1 ngày lịch sử")
-                        InfoRow(label: "Đã ghi / đã đọc cả đời ổ", value: "\(bytes(h.bytesWritten)) / \(bytes(h.bytesRead))")
+                        InfoRow(label: "Tổng đã ghi / đã đọc", value: "\(bytes(h.bytesWritten)) / \(bytes(h.bytesRead))")
                         InfoRow(label: "Vùng dự phòng", value: "\(h.availableSpare)%")
                         InfoRow(label: "Lỗi dữ liệu", value: "\(h.mediaErrors)",
                                 valueColor: h.mediaErrors > 0 ? Theme.level(.critical) : nil)
-                        InfoRow(label: "Tắt đột ngột", value: "\(h.unsafeShutdowns) lần")
+                        InfoRow(label: "Mất điện đột ngột", value: "\(h.unsafeShutdowns) lần")
                         if let swapOutBytes {
-                            InfoRow(label: "Đẩy ra swap từ lúc bật máy", value: Format.bytes(swapOutBytes))
+                            InfoRow(label: "Ghi ra bộ nhớ ảo từ lúc bật máy", value: Format.bytes(swapOutBytes))
                         }
                     }
                 }
-                EmptyNote(text: "Tuổi thọ là ước tính, dựa trên % hao mòn ổ tự báo và lượng ghi app theo dõi được. Số swap là trước khi nén, lượng ghi thật thấp hơn.")
+                EmptyNote(text: "Thời gian dùng được là ước tính, tính từ độ hao mòn ổ tự báo và lượng ghi mỗi ngày.")
             } else {
                 EmptyNote(text: "Không đọc được SMART của SSD trong máy này.")
             }
@@ -136,13 +136,18 @@ struct PortsPage: View {
             }
             GlassCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    CardHeader(title: "Thiết bị USB", note: "\(ports.usb.count) thiết bị")
-                    if ports.usb.isEmpty { EmptyNote(text: "Không có thiết bị USB nào.") }
-                    ForEach(ports.usb) { d in
-                        row(symbol: d.isStorage ? "externaldrive" : (d.isHub ? "rectangle.connected.to.line.below" : "cable.connector"),
-                            active: !d.isHub, title: d.name,
-                            detail: [d.vendor, d.isHub ? "Hub" : nil].compactMap { $0 }.joined(separator: " · "),
+                    let devices = ports.usb.filter { !$0.isHub }
+                    let hubs = ports.usb.filter(\.isHub)
+                    CardHeader(title: "Thiết bị USB", note: "\(devices.count) thiết bị")
+                    if devices.isEmpty { EmptyNote(text: "Không có thiết bị USB nào.") }
+                    ForEach(devices) { d in
+                        row(symbol: d.isStorage ? "externaldrive" : "cable.connector",
+                            active: true, title: d.name, detail: d.vendor ?? "",
                             value: USBSpeed.describe(d.mbps), color: d.isSlowStorage ? Theme.level(.warning) : nil)
+                    }
+                    if !hubs.isEmpty {
+                        ThinDivider()
+                        EmptyNote(text: "Đi qua \(hubs.count) bộ chia, nhanh nhất \(USBSpeed.describe(hubs.compactMap(\.mbps).max())). Tính cả bộ chia có sẵn trong màn hình hoặc hộp mở rộng. Chuột, bàn phím, tai nghe chạy 12 Mb/s là bình thường.")
                     }
                 }
             }

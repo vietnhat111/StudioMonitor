@@ -43,7 +43,9 @@ final class IOReportSampler {
         static let gpu = "GPU Stats"
         static let gpuStates = "GPU Performance States"
         static let gpuChannel = "GPUPH"
-        static let pmp = "PMP"
+        /// M5 đổi tên nhóm "PMP" thành "PMP0" (và "PMP1" trên Ultra).
+        static let pmp = ["PMP", "PMP0", "PMP1"]
+        static let bandwidth = "DCS BW"
         static let pmpEnergy = "Energy"
     }
 
@@ -84,6 +86,7 @@ final class IOReportSampler {
         var energy: [EnergyChannel: Double] = [:]
         var high = TierSum(), low = TierSum()
         var histogram: [Double] = []
+        var lanes: [(name: String, gbps: Double)] = []
         var metrics = ChipMetrics()
         let available = Set(tables.keys)
 
@@ -108,16 +111,21 @@ final class IOReportSampler {
                       let part = FrequencyTable.weighted(states: states(ch, api), table: table) else { continue }
                 metrics.gpuMHz = part.time > 0 ? part.sum / part.time : 0
                 metrics.gpuMaxMHz = table.max()
-            case Group.pmp where sub == Group.pmpEnergy && PowerHistogram.isCPUCluster(name):
+            case _ where Group.pmp.contains(group) && sub == Group.pmpEnergy && PowerHistogram.isCPUCluster(name):
                 if let w = PowerHistogram.watts(states(ch, api)) { histogram.append(w) }
+            case _ where Group.pmp.contains(group) && sub == Group.bandwidth && name.hasSuffix(" RD+WR"):
+                if let v = BinHistogram.average(states(ch, api), unit: "GB/s") { lanes.append((name, v)) }
             default:
                 continue
             }
         }
 
-        metrics.cpuPower = energy[.cpu].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
-        // M5: "Energy Model" có thể luôn báo 0 cho CPU → dùng biểu đồ phân bố công suất từng cụm.
-        if (metrics.cpuPower ?? 0) <= 0, !histogram.isEmpty { metrics.cpuPower = histogram.reduce(0, +) }
+        // Kênh tổng "CPU Energy" có thể đứng yên trên M5 → tổng các cụm → biểu đồ phân bố.
+        // Không nguồn nào chạy thì để trống: CPU đang chạy không thể là 0 W.
+        let candidates = [energy[.cpu], energy[.cpuCluster]]
+            .map { $0.flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) } } + [histogram.reduce(0, +)]
+        metrics.cpuPower = candidates.compactMap { $0 }.first { $0 > 0 }
+        metrics.bandwidth = MemoryBandwidth.make(lanes)
         metrics.gpuPower = energy[.gpu].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
         metrics.anePower = energy[.ane].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
         metrics.dramPower = energy[.dram].flatMap { EnergyUnit.watts(joules: $0, seconds: seconds) }
@@ -159,7 +167,8 @@ final class IOReportSampler {
             return false
         }
         // Chỉ đăng ký đúng nhóm con cần dùng để mỗi lần đọc nhẹ nhất.
-        for (group, sub) in [(Group.cpu, Group.cpuCores), (Group.gpu, Group.gpuStates), (Group.pmp, Group.pmpEnergy)] {
+        for (group, sub) in [(Group.cpu, Group.cpuCores), (Group.gpu, Group.gpuStates)]
+            + Group.pmp.flatMap({ [($0, Group.pmpEnergy), ($0, Group.bandwidth)] }) {
             if let extra = api.copyChannels(group as CFString, sub as CFString, 0, 0, 0)?.takeRetainedValue() {
                 api.merge(energy, extra, nil)
             }
@@ -244,6 +253,22 @@ final class IOReportSampler {
             lines.append(path.joined(separator: " / ") + (list.isEmpty ? " = \(api.integer(ch, 0)) \(unit)"
                 : " [\(list.count)]: " + list.map(\.name).joined(separator: " ")))
         }
-        return lines
+        return lines + groupNames()
+    }
+
+    /// Mọi cặp nhóm / nhóm con mà chip này có, để biết còn đọc thêm được gì.
+    private func groupNames() -> [String] {
+        typealias CopyAll = @convention(c) (UInt64, UInt64) -> Unmanaged<CFMutableDictionary>?
+        guard let api, let handle = dlopen("/usr/lib/libIOReport.dylib", RTLD_NOW),
+              let symbol = dlsym(handle, "IOReportCopyAllChannels"),
+              let all = unsafeBitCast(symbol, to: CopyAll.self)(0, 0)?.takeRetainedValue(),
+              let channels = (all as NSDictionary)["IOReportChannels"] as? [NSDictionary] else { return [] }
+        var count: [String: Int] = [:]
+        for item in channels {
+            let ch = item as CFDictionary
+            let path = [api.group(ch), api.subGroup(ch)].map { $0?.takeUnretainedValue() as String? ?? "-" }
+            count[path.joined(separator: " / "), default: 0] += 1
+        }
+        return ["", "[Nhóm IOReport]"] + count.keys.sorted().map { "\($0) (\(count[$0] ?? 0))" }
     }
 }
