@@ -4,6 +4,10 @@ Cách đánh số: bản thử giữ nguyên số phiên bản, chỉ tăng số
 Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.5.x, có tính năng → 1.x, làm lại lớn → 2.0.
 
 ## Chưa phát hành
+### Cải thiện
+- Thanh menu gọn và đều hơn: mặc định mỗi ô hai dòng (nhãn nhỏ, số ở dưới), căn trái, cùng cỡ chữ, làm tròn số. Màu chỉ hiện khi có cảnh báo hoặc ở biểu đồ. Ô đã tự chọn kiểu thì giữ nguyên.
+- Cài đặt → Thanh menu: "Kiểu cho mọi ô" đổi tất cả một lần.
+
 ### Sửa lỗi
 - Tự cập nhật đứng mãi ở "Đang cài, app sẽ tự mở lại…" khi bảng Cài đặt đang mở: app tự đóng bảng rồi thoát, và bước cài buộc đóng bản cũ nếu quá 20 giây.
 

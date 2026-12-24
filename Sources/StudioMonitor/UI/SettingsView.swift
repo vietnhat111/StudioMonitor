@@ -86,13 +86,22 @@ private struct MenuBarSettings: View {
                 .onMove { settings.moveMenuBarItems(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
-            .frame(minHeight: 300)
+            .frame(minHeight: 280)
+            HStack {
+                Text("Kiểu cho mọi ô")
+                Menu("Chọn…") {
+                    ForEach(MenuBarDisplayMode.allCases) { mode in
+                        Button(mode.title) { settings.setModeForAll(mode) }
+                    }
+                }
+                .fixedSize()
+            }
             Picker("Nhiệt độ hiện trên thanh menu", selection: $settings.temperatureSource) {
                 ForEach(TemperatureSource.allCases) { Text($0.title).tag($0) }
             }
             .fixedSize()
             .disabled(!settings.showsMenuBarItem(.temperature))
-            Toggle("Dùng màu", isOn: $settings.menuBarColored)
+            Toggle("Dùng màu cho biểu đồ và khi có cảnh báo", isOn: $settings.menuBarColored)
             Toggle("Gộp tất cả vào một ô để tiết kiệm chỗ",
                    isOn: $settings.menuBarCombined)
         }

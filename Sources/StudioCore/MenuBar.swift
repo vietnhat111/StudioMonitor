@@ -44,27 +44,38 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Nhãn in hoa nhỏ dùng cho kiểu "Nhãn chồng".
+    /// Nhãn nhỏ phía trên số, dùng cho kiểu "Hai dòng".
     public var stackLabel: String {
         switch self {
         case .cpu: return "CPU"
         case .gpu: return "GPU"
         case .memory: return "RAM"
-        case .temperature: return "NHIỆT"
-        case .network: return "MẠNG"
-        case .disk: return "ĐĨA"
-        case .fan: return "QUẠT"
-        case .power: return "ĐIỆN"
-        case .battery: return "PIN"
+        case .temperature: return "Nhiệt"
+        case .network: return "Mạng"
+        case .disk: return "Đĩa"
+        case .fan: return "Quạt"
+        case .power: return "Điện"
+        case .battery: return "Pin"
         }
     }
 
     /// Các kiểu hiển thị ô này hỗ trợ.
     public var supportedModes: [MenuBarDisplayMode] {
         switch self {
-        case .cpu, .gpu, .memory: return [.full, .graphValue, .stacked, .value, .graph]
-        case .temperature, .fan, .power, .battery: return [.full, .stacked, .value, .graph]
+        case .cpu, .gpu, .memory: return [.stacked, .full, .graphValue, .value, .graph]
+        case .temperature, .fan, .power, .battery: return [.stacked, .full, .value, .graph]
         case .network, .disk: return [.full, .value]
+        }
+    }
+
+    /// Chuỗi mẫu để giữ chỗ, cho ô không co giãn khi số đổi giữa 1 và 2 chữ số.
+    public var widthSample: String {
+        switch self {
+        case .cpu, .gpu, .memory, .battery: return "00%"
+        case .temperature: return "00°"
+        case .network, .disk: return "↓ 000K"
+        case .fan: return "0000"
+        case .power: return "00 W"
         }
     }
 
@@ -79,11 +90,11 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
 
 /// Kiểu hiển thị của một ô.
 public enum MenuBarDisplayMode: String, CaseIterable, Identifiable, Sendable {
+    case stacked     // nhãn nhỏ phía trên số (mặc định)
     case full        // nhãn + hình + số
     case graphValue  // hình + số (không nhãn)
     case value       // chỉ số
     case graph       // chỉ hình
-    case stacked     // nhãn nhỏ chồng trên số (như iStat Menus 7)
 
     public var id: String { rawValue }
 
@@ -177,9 +188,14 @@ public enum MenuBarContentBuilder {
             if c.visual == .none { return c }
             return MenuBarContent(kind: kind, label: nil, lines: [], visual: c.visual, level: c.level)
         case .stacked:
-            return MenuBarContent(kind: kind, label: kind.stackLabel, lines: Array(c.lines.prefix(1)), visual: .none,
+            return MenuBarContent(kind: kind, label: kind.stackLabel, lines: c.lines.prefix(1).map(compact), visual: .none,
                                   level: c.level, stacked: true)
         }
+    }
+
+    /// Bỏ đơn vị đã rõ nghĩa nhờ nhãn: "28°C" → "28°", "1210 rpm" → "1210".
+    static func compact(_ text: String) -> String {
+        text.replacingOccurrences(of: "°C", with: "°").replacingOccurrences(of: " rpm", with: "")
     }
 
     static func rawContent(for kind: MenuBarItemKind, snapshot s: MetricsSnapshot?,
@@ -193,15 +209,15 @@ public enum MenuBarContentBuilder {
         }
         switch kind {
         case .cpu:
-            return MenuBarContent(kind: kind, label: "CPU", lines: [Format.percent(s.cpuTotal)],
+            return MenuBarContent(kind: kind, label: "CPU", lines: [Format.percentRounded(s.cpuTotal)],
                                   visual: bars { $0.cpu }, level: .forFraction(s.cpuTotal))
         case .gpu:
             let v = s.gpu?.device
-            return MenuBarContent(kind: kind, label: "GPU", lines: [v.map(Format.percent) ?? Format.placeholder],
+            return MenuBarContent(kind: kind, label: "GPU", lines: [v.map(Format.percentRounded) ?? Format.placeholder],
                                   visual: bars { $0.gpu }, level: .forFraction(v ?? 0))
         case .memory:
             let f = s.memory.fraction
-            return MenuBarContent(kind: kind, label: "RAM", lines: [Format.percent(f)],
+            return MenuBarContent(kind: kind, label: "RAM", lines: [Format.percentRounded(f)],
                                   visual: .ring(f), level: .forMemory(f))
         case .temperature:
             let t = temperature.value(s.temperatures)

@@ -61,11 +61,10 @@ enum PreviewRenderer {
         let stackedModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                                     systemInfo: SampleData.info,
                                     settings: AppSettings(menuBarItems: ["cpu", "memory", "temperature", "power", "battery", "network"],
-                                                          menuBarModes: ["cpu": "stacked", "memory": "stacked",
-                                                                         "temperature": "stacked", "power": "stacked",
-                                                                         "battery": "stacked"]))
-        renderMenuBar(model: stackedModel, appearance: .light, to: dir.appendingPathComponent("menubar-stacked-light.png"))
-        renderMenuBar(model: stackedModel, appearance: .dark, to: dir.appendingPathComponent("menubar-stacked-dark.png"))
+                                                          menuBarModes: Dictionary(uniqueKeysWithValues:
+                                                              MenuBarItemKind.allCases.map { ($0.rawValue, "full") })))
+        renderMenuBar(model: stackedModel, appearance: .light, to: dir.appendingPathComponent("menubar-full-light.png"))
+        renderMenuBar(model: stackedModel, appearance: .dark, to: dir.appendingPathComponent("menubar-full-dark.png"))
         for appearance in [Look.light, Look.dark] {
             render(ItemPopoverView(kinds: [.cpu, .memory, .temperature, .network, .battery], actions: .none,
                                    selected: .temperature)

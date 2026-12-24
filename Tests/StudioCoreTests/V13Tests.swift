@@ -73,11 +73,13 @@ final class MenuBarOrderTests: XCTestCase {
 
     func testModesAndMigration() {
         var s = AppSettings()
-        XCTAssertEqual(s.mode(for: .cpu), .full)
+        XCTAssertEqual(s.mode(for: .cpu), .stacked)
         s.setMode(.graph, for: .cpu)
         XCTAssertEqual(s.mode(for: .cpu), .graph)
         s.setMode(.graph, for: .network)            // không hỗ trợ → về mặc định
         XCTAssertEqual(s.mode(for: .network), .full)
+        var all = AppSettings(); all.setMode(.graph, for: .cpu); all.setModeForAll(.stacked)
+        XCTAssertEqual(all.mode(for: .cpu), .stacked); XCTAssertEqual(all.mode(for: .disk), .full, "ổ đĩa vốn đã hai dòng")
         let old = AppSettings.decode(Data(#"{"menuBarGraphs": false}"#.utf8))
         XCTAssertEqual(old.mode(for: .cpu), .value)
         XCTAssertEqual(AppSettings.decode(s.encoded()), s)

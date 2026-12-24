@@ -93,8 +93,8 @@ final class DiskAlertAndStackedTests: XCTestCase {
             processes: [])
         let c = MenuBarContentBuilder.content(for: .temperature, snapshot: snap, history: [], mode: .stacked)
         XCTAssertTrue(c.stacked)
-        XCTAssertEqual(c.label, "NHIỆT")
-        XCTAssertEqual(c.lines, ["60°C"])
+        XCTAssertEqual(c.label, "Nhiệt")
+        XCTAssertEqual(c.lines, ["60°"])
         XCTAssertEqual(c.visual, .none)
         let net = MenuBarContentBuilder.content(for: .network, snapshot: snap, history: [], mode: .stacked)
         XCTAssertFalse(net.stacked)                  // không hỗ trợ → đầy đủ

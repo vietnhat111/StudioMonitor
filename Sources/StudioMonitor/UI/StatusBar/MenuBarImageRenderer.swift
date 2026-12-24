@@ -7,7 +7,10 @@ import StudioCore
 enum MenuBarImageRenderer {
     private enum Layout {
         static let height: CGFloat = 22
-        static let padding: CGFloat = 3
+        static let padding: CGFloat = 1
+        static let lowerBaseline: CGFloat = 2.5
+        static let upperBaseline: CGFloat = 12.5
+        static let labelBaseline: CGFloat = 13.5
         static let gap: CGFloat = 4
         static let barWidth: CGFloat = 2
         static let barGap: CGFloat = 1
@@ -21,8 +24,8 @@ enum MenuBarImageRenderer {
     }
 
     private static let labelFont = NSFont.systemFont(ofSize: 8.5, weight: .bold)
-    private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
-    private static let twoLineFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
+    private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
+    private static let twoLineFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium)
 
     private struct Colors {
         let text: NSColor
@@ -35,7 +38,7 @@ enum MenuBarImageRenderer {
             if colored {
                 text = .labelColor
                 // secondaryLabelColor quá mờ trên thanh menu trong suốt (nền ảnh hình nền) → dùng chữ chính, giảm nhẹ.
-                label = NSColor.labelColor.withAlphaComponent(0.72)
+                label = NSColor.labelColor.withAlphaComponent(0.85)
                 // Nhiệt độ luôn theo mức; pin chỉ đổi màu khi yếu; còn lại theo màu chủ đề.
                 switch c.kind {
                 case .temperature: accent = Palette.level(c.level)
@@ -46,7 +49,7 @@ enum MenuBarImageRenderer {
                 track = NSColor.labelColor.withAlphaComponent(0.18)
             } else {
                 text = .black
-                label = NSColor.black.withAlphaComponent(0.75)
+                label = NSColor.black.withAlphaComponent(0.85)
                 accent = .black
                 value = .black
                 track = NSColor.black.withAlphaComponent(0.25)
@@ -54,56 +57,69 @@ enum MenuBarImageRenderer {
         }
     }
 
-    private static let stackLabelFont = NSFont.systemFont(ofSize: 7.5, weight: .bold)
-    private static let stackValueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-    private static let combinedGap: CGFloat = 6
+    private static let stackLabelFont = NSFont.systemFont(ofSize: 8, weight: .medium)
+    private static let stackValueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+    private static let combinedGap: CGFloat = 11
 
     /// Gộp nhiều ô thành một ảnh (chế độ "Gộp ô").
     static func combined(_ contents: [MenuBarContent], colored: Bool) -> NSImage {
+        // Có ô cần màu thì cả ảnh phải vẽ màu, vì macOS chỉ tự tô được khi toàn ảnh một màu.
+        let needsColor = colored && contents.contains { $0.level != .normal || $0.visual != .none }
         let images = contents.map { image(for: $0, colored: colored) }
         let width = images.reduce(0) { $0 + $1.size.width } + combinedGap * CGFloat(max(0, images.count - 1))
         let result = NSImage(size: NSSize(width: max(1, width), height: Layout.height), flipped: false) { _ in
             var x: CGFloat = 0
             for img in images {
-                img.draw(in: NSRect(x: x, y: 0, width: img.size.width, height: img.size.height))
+                let source = needsColor && img.isTemplate ? tinted(img, .labelColor) : img
+                source.draw(in: NSRect(x: x, y: 0, width: img.size.width, height: img.size.height))
                 x += img.size.width + combinedGap
             }
             return true
         }
-        result.isTemplate = !colored
+        result.isTemplate = !needsColor
         result.accessibilityDescription = images.compactMap(\.accessibilityDescription).joined(separator: ", ")
         return result
     }
 
-    /// Kiểu "Nhãn chồng": nhãn nhỏ in hoa phía trên, số phía dưới.
-    private static func stackedImage(for content: MenuBarContent, colored: Bool) -> NSImage {
-        let measure = Colors(content, colored: colored)
-        let value = content.lines.first ?? Format.placeholder
-        let label = content.label ?? ""
-        let valueWidth = max(attributed(value, font: stackValueFont, color: measure.value).size().width,
-                             attributed(String(repeating: "0", count: value.count), font: stackValueFont,
-                                        color: measure.value).size().width)
-        let labelWidth = attributed(label, font: stackLabelFont, color: measure.label).size().width
-        let inner = ceil(max(valueWidth, labelWidth))
-        let image = NSImage(size: NSSize(width: inner + Layout.padding * 2, height: Layout.height), flipped: false) { _ in
-            let colors = Colors(content, colored: colored)
-            let top = attributed(label, font: stackLabelFont, color: colors.label)
-            let bottom = attributed(value, font: stackValueFont, color: colors.value)
-            let total = top.size().height + bottom.size().height - 3
-            var y = (Layout.height + total) / 2 - top.size().height
-            top.draw(at: NSPoint(x: Layout.padding + (inner - top.size().width) / 2, y: y))
-            y -= bottom.size().height - 3
-            bottom.draw(at: NSPoint(x: Layout.padding + (inner - bottom.size().width) / 2, y: y))
+    /// Tô ảnh một màu bằng màu cho trước.
+    private static func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
+        NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
             return true
         }
-        image.isTemplate = !colored
-        image.accessibilityDescription = "\(content.kind.title) \(value)"
+    }
+
+    /// Hai dòng căn trái: nhãn nhỏ trên số, hoặc hai số (mạng, ổ đĩa). Đặt theo đường chân chữ
+    /// để mọi ô thẳng hàng nhau tuyệt đối.
+    private static func twoRowImage(for content: MenuBarContent, colored: Bool) -> NSImage {
+        let first = content.stacked ? (content.label ?? "") : content.lines[0]
+        let second = content.stacked ? (content.lines.first ?? Format.placeholder) : content.lines[1]
+        let topFont = content.stacked ? stackLabelFont : twoLineFont
+        let bottomFont = content.stacked ? stackValueFont : twoLineFont
+        func width(_ s: String, _ font: NSFont) -> CGFloat { attributed(s, font: font, color: .black).size().width }
+        let inner = ceil(max(width(first, topFont), width(second, bottomFont), width(content.kind.widthSample, bottomFont)))
+        // Không có gì cần tô màu → để macOS tự chọn trắng/đen theo nền thanh menu.
+        let template = !colored || content.level == .normal
+        let image = NSImage(size: NSSize(width: inner + Layout.padding * 2, height: Layout.height), flipped: false) { _ in
+            let colors = Colors(content, colored: !template)
+            func draw(_ s: String, _ font: NSFont, _ color: NSColor, baseline: CGFloat) {
+                attributed(s, font: font, color: color).draw(at: NSPoint(x: Layout.padding, y: baseline + font.descender))
+            }
+            draw(first, topFont, content.stacked ? colors.label : colors.value,
+                 baseline: content.stacked ? Layout.labelBaseline : Layout.upperBaseline)
+            draw(second, bottomFont, colors.value, baseline: Layout.lowerBaseline)
+            return true
+        }
+        image.isTemplate = template
+        image.accessibilityDescription = ([content.kind.title] + content.lines).joined(separator: " ")
         return image
     }
 
     static func image(for content: MenuBarContent, colored: Bool) -> NSImage {
-        if content.stacked { return stackedImage(for: content, colored: colored) }
-        let font = content.lines.count > 1 ? twoLineFont : valueFont
+        if content.stacked || content.lines.count == 2 { return twoRowImage(for: content, colored: colored) }
+        let font = valueFont
         let measure = Colors(content, colored: colored)
         let lines = content.lines.map { attributed($0, font: font, color: measure.value) }
         // Độ rộng theo chuỗi "0" cùng số ký tự để ô không nhảy qua lại khi số thay đổi.

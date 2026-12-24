@@ -150,7 +150,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public func mode(for kind: MenuBarItemKind) -> MenuBarDisplayMode {
         if let raw = menuBarModes[kind.rawValue], let m = MenuBarDisplayMode(rawValue: raw),
            kind.supportedModes.contains(m) { return m }
-        return menuBarGraphs ? .full : .value
+        let fallback: MenuBarDisplayMode = menuBarGraphs ? .stacked : .value
+        return kind.supportedModes.contains(fallback) ? fallback : .full
+    }
+
+    /// Đặt một kiểu cho mọi ô; ô không có kiểu đó thì về mặc định.
+    public mutating func setModeForAll(_ mode: MenuBarDisplayMode) {
+        for kind in MenuBarItemKind.allCases {
+            menuBarModes[kind.rawValue] = kind.supportedModes.contains(mode) ? mode.rawValue : nil
+        }
     }
 
     public mutating func setMode(_ mode: MenuBarDisplayMode, for kind: MenuBarItemKind) {
