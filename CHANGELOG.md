@@ -8,6 +8,8 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - **GPU theo từng app**: bảng GPU, bảng tiến trình và Nhật ký cho biết app nào dùng GPU.
 - **Tiến trình của hệ thống** (WindowServer, mds…) có trong bảng tiến trình và Nhật ký.
 - Bảng chi tiết: vòng nhiều màu, biểu đồ cao hơn và tô đậm.
+- **Cỡ chữ thanh menu** Nhỏ, Vừa, Lớn (Cài đặt → Thanh menu). Mặc định to hơn trước, hai dòng cách xa nhau hơn.
+- Trang CPU ghi % của từng lõi.
 - App nhẹ hơn: chỉ dựng bảng và cửa sổ khi mở, icon chỉ đọc một lần.
 
 ### Sửa lỗi

@@ -109,6 +109,30 @@ public enum MenuBarDisplayMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Cỡ chữ trên thanh menu (điểm).
+public enum MenuBarTextSize: String, CaseIterable, Identifiable, Sendable {
+    case small, medium, large
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .small: return "Nhỏ"
+        case .medium: return "Vừa"
+        case .large: return "Lớn"
+        }
+    }
+
+    /// Nhãn nhỏ phía trên số.
+    public var label: Double { [.small: 8, .medium: 9, .large: 9.5][self]! }
+    /// Số dưới nhãn, và số của kiểu một dòng.
+    public var value: Double { [.small: 12, .medium: 14, .large: 15.5][self]! }
+    /// Hai dòng số ngang nhau (mạng, ổ đĩa).
+    public var pair: Double { [.small: 9.5, .medium: 10.5, .large: 11.5][self]! }
+    /// Khe giữa hai dòng, tính từ chân chữ dòng trên tới đỉnh số dòng dưới.
+    public var rowGap: Double { self == .small ? 3 : 3.8 }
+}
+
 /// Phần hình bên cạnh chữ trong ô.
 public enum MenuBarVisual: Equatable, Sendable {
     case none

@@ -64,7 +64,7 @@ final class StatusBarController {
                                               mode: s.mode(for: $0), batteryThreshold: s.lowBatteryPercent,
                                               temperature: s.temperatureSource)
             }
-            item.update(contents, colored: s.menuBarColored, force: force)
+            item.update(contents, colored: s.menuBarColored, size: s.textSize, force: force)
         }
     }
 }
@@ -76,7 +76,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let actions: AppActions
     private let item: NSStatusItem
     private let popover = NSPopover()
-    private var last: (contents: [MenuBarContent], colored: Bool)?
+    private var last: (contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize)?
 
     private var viewerID: String { "popover." + kinds.map(\.rawValue).joined(separator: "+") }
 
@@ -97,12 +97,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.delegate = self
     }
 
-    func update(_ contents: [MenuBarContent], colored: Bool, force: Bool = false) {
-        if !force, let last, last.contents == contents, last.colored == colored { return }
-        last = (contents, colored)
+    func update(_ contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize, force: Bool = false) {
+        if !force, let last, last.contents == contents, last.colored == colored, last.size == size { return }
+        last = (contents, colored, size)
         item.button?.image = contents.count == 1
-            ? MenuBarImageRenderer.image(for: contents[0], colored: colored)
-            : MenuBarImageRenderer.combined(contents, colored: colored)
+            ? MenuBarImageRenderer.image(for: contents[0], colored: colored, size: size)
+            : MenuBarImageRenderer.combined(contents, colored: colored, size: size)
     }
 
     func remove() {

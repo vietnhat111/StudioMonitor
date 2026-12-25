@@ -9,6 +9,18 @@ final class CompareTests: XCTestCase {
         XCTAssertEqual(Format.memory(0), "0 B")
     }
 
+    func testMenuBarTextSizeFitsAndDecodes() {
+        let capRatio = 0.71   // chiều cao chữ hoa của SF so với cỡ chữ
+        for size in MenuBarTextSize.allCases {
+            XCTAssertLessThanOrEqual((size.label + size.value) * capRatio + size.rowGap, 24, "\(size) phải vừa thanh menu")
+            XCTAssertLessThanOrEqual(size.pair * 2 * capRatio + size.rowGap, 24)
+        }
+        XCTAssertEqual(AppSettings.decode(Data("{}".utf8)).textSize, .medium)
+        XCTAssertEqual(AppSettings.decode(Data(#"{"menuBarTextSize":"lạ"}"#.utf8)).textSize, .medium)
+        var s = AppSettings(); s.textSize = .large
+        XCTAssertEqual(AppSettings.decode(s.encoded()).textSize, .large)
+    }
+
     func testGPUActiveFraction() {
         let states: [(name: String, residency: Int64)] = [("OFF", 750), ("P1", 200), ("P2", 50)]
         XCTAssertEqual(FrequencyTable.activeFraction(states) ?? -1, 0.25, accuracy: 0.0001)

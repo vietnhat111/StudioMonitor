@@ -6,11 +6,8 @@ import StudioCore
 /// - Đơn sắc: ảnh "template", macOS tự tô màu theo thanh menu.
 enum MenuBarImageRenderer {
     private enum Layout {
-        static let height: CGFloat = 22
-        static let padding: CGFloat = 1
-        static let lowerBaseline: CGFloat = 2.5
-        static let upperBaseline: CGFloat = 12.5
-        static let labelBaseline: CGFloat = 13.5
+        static let height: CGFloat = 24
+        static let padding: CGFloat = 2
         static let gap: CGFloat = 4
         static let barWidth: CGFloat = 2
         static let barGap: CGFloat = 1
@@ -24,8 +21,7 @@ enum MenuBarImageRenderer {
     }
 
     private static let labelFont = NSFont.systemFont(ofSize: 8.5, weight: .bold)
-    private static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
-    private static let twoLineFont = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium)
+    private static func numberFont(_ size: Double) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .medium) }
 
     private struct Colors {
         let text: NSColor
@@ -57,15 +53,13 @@ enum MenuBarImageRenderer {
         }
     }
 
-    private static let stackLabelFont = NSFont.systemFont(ofSize: 8, weight: .medium)
-    private static let stackValueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     private static let combinedGap: CGFloat = 11
 
     /// Gộp nhiều ô thành một ảnh (chế độ "Gộp ô").
-    static func combined(_ contents: [MenuBarContent], colored: Bool) -> NSImage {
+    static func combined(_ contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize = .medium) -> NSImage {
         // Có ô cần màu thì cả ảnh phải vẽ màu, vì macOS chỉ tự tô được khi toàn ảnh một màu.
         let needsColor = colored && contents.contains { $0.level != .normal || $0.visual != .none }
-        let images = contents.map { image(for: $0, colored: colored) }
+        let images = contents.map { image(for: $0, colored: colored, size: size) }
         let width = images.reduce(0) { $0 + $1.size.width } + combinedGap * CGFloat(max(0, images.count - 1))
         let result = NSImage(size: NSSize(width: max(1, width), height: Layout.height), flipped: false) { _ in
             var x: CGFloat = 0
@@ -93,11 +87,15 @@ enum MenuBarImageRenderer {
 
     /// Hai dòng căn trái: nhãn nhỏ trên số, hoặc hai số (mạng, ổ đĩa). Đặt theo đường chân chữ
     /// để mọi ô thẳng hàng nhau tuyệt đối.
-    private static func twoRowImage(for content: MenuBarContent, colored: Bool) -> NSImage {
+    private static func twoRowImage(for content: MenuBarContent, colored: Bool, size: MenuBarTextSize) -> NSImage {
         let first = content.stacked ? (content.label ?? "") : content.lines[0]
         let second = content.stacked ? (content.lines.first ?? Format.placeholder) : content.lines[1]
-        let topFont = content.stacked ? stackLabelFont : twoLineFont
-        let bottomFont = content.stacked ? stackValueFont : twoLineFont
+        let topFont = content.stacked ? NSFont.systemFont(ofSize: size.label, weight: .medium) : numberFont(size.pair)
+        let bottomFont = numberFont(content.stacked ? size.value : size.pair)
+        // Hai dòng nằm giữa thanh menu, tính theo chiều cao chữ hoa.
+        let rows = topFont.capHeight + size.rowGap + bottomFont.capHeight
+        let lowerBaseline = (Layout.height - rows) / 2
+        let upperBaseline = lowerBaseline + bottomFont.capHeight + size.rowGap
         func width(_ s: String, _ font: NSFont) -> CGFloat { attributed(s, font: font, color: .black).size().width }
         let inner = ceil(max(width(first, topFont), width(second, bottomFont), width(content.kind.widthSample, bottomFont)))
         // Không có gì cần tô màu → để macOS tự chọn trắng/đen theo nền thanh menu.
@@ -107,9 +105,8 @@ enum MenuBarImageRenderer {
             func draw(_ s: String, _ font: NSFont, _ color: NSColor, baseline: CGFloat) {
                 attributed(s, font: font, color: color).draw(at: NSPoint(x: Layout.padding, y: baseline + font.descender))
             }
-            draw(first, topFont, content.stacked ? colors.label : colors.value,
-                 baseline: content.stacked ? Layout.labelBaseline : Layout.upperBaseline)
-            draw(second, bottomFont, colors.value, baseline: Layout.lowerBaseline)
+            draw(first, topFont, content.stacked ? colors.label : colors.value, baseline: upperBaseline)
+            draw(second, bottomFont, colors.value, baseline: lowerBaseline)
             return true
         }
         image.isTemplate = template
@@ -117,9 +114,9 @@ enum MenuBarImageRenderer {
         return image
     }
 
-    static func image(for content: MenuBarContent, colored: Bool) -> NSImage {
-        if content.stacked || content.lines.count == 2 { return twoRowImage(for: content, colored: colored) }
-        let font = valueFont
+    static func image(for content: MenuBarContent, colored: Bool, size: MenuBarTextSize = .medium) -> NSImage {
+        if content.stacked || content.lines.count == 2 { return twoRowImage(for: content, colored: colored, size: size) }
+        let font = numberFont(size.value)
         let measure = Colors(content, colored: colored)
         let lines = content.lines.map { attributed($0, font: font, color: measure.value) }
         // Độ rộng theo chuỗi "0" cùng số ký tự để ô không nhảy qua lại khi số thay đổi.

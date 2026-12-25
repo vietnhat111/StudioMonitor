@@ -180,7 +180,7 @@ enum PreviewRenderer {
 
     /// Ghép các ô thanh menu (có màu + đơn sắc) thành một dải để xem.
     private static func renderMenuBar(model: AppModel, appearance: Look, to url: URL) {
-        let rowHeight: CGFloat = 26
+        let rowHeight: CGFloat = 30
         let gap: CGFloat = 10
         var rows: [[NSImage]] = []
         for colored in [true, false] {
@@ -195,6 +195,14 @@ enum PreviewRenderer {
             MenuBarContentBuilder.content(for: $0, snapshot: model.snapshot, history: model.history,
                                           mode: model.settings.mode(for: $0))
         }, colored: true)])
+        // Cỡ nhỏ và lớn để so.
+        for size in [MenuBarTextSize.small, .large] {
+            rows.append(model.settings.menuBarOrderForEditing.map {
+                MenuBarImageRenderer.image(for: MenuBarContentBuilder.content(
+                    for: $0, snapshot: model.snapshot, history: model.history, mode: model.settings.mode(for: $0)),
+                    colored: true, size: size)
+            })
+        }
         let width = (rows.map { $0.reduce(0) { $0 + $1.size.width + gap } }.max() ?? 0) + gap
         let height = rowHeight * CGFloat(rows.count)
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width * scale),
@@ -209,7 +217,7 @@ enum PreviewRenderer {
             NSRect(x: 0, y: 0, width: width, height: height).fill()
             for (r, images) in rows.enumerated() {
                 var x = gap
-                let y = height - rowHeight * CGFloat(r + 1) + (rowHeight - 22) / 2
+                let y = height - rowHeight * CGFloat(r + 1) + (rowHeight - 24) / 2
                 for img in images {
                     if img.isTemplate {
                         tinted(img, color: appearance.name == "dark" ? .white : .black)

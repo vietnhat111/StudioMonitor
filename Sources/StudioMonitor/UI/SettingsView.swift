@@ -86,7 +86,12 @@ private struct MenuBarSettings: View {
                 .onMove { settings.moveMenuBarItems(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
-            .frame(minHeight: 280)
+            .frame(minHeight: 250)
+            Picker("Cỡ chữ", selection: $settings.textSize) {
+                ForEach(MenuBarTextSize.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 280)
             HStack {
                 Text("Kiểu cho mọi ô")
                 Menu("Chọn…") {
