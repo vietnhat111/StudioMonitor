@@ -48,35 +48,14 @@ final class NetworkSampler {
     }
 
     private func readCounters() -> (UInt64, UInt64)? {
-        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
-        var length = 0
-        guard sysctl(&mib, u_int(mib.count), nil, &length, nil, 0) == 0, length > 0 else { return nil }
-        var buffer = [UInt8](repeating: 0, count: length)
-        guard sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) == 0 else { return nil }
-
         var totalIn: UInt64 = 0
         var totalOut: UInt64 = 0
-        var nameBuf = [CChar](repeating: 0, count: Int(IF_NAMESIZE) + 1)
-        buffer.withUnsafeBytes { raw in
-            var offset = 0
-            while offset + MemoryLayout<if_msghdr>.size <= length {
-                let header = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
-                let msgLen = Int(header.ifm_msglen)
-                guard msgLen > 0 else { break }
-                if Int32(header.ifm_type) == RTM_IFINFO2,
-                   offset + MemoryLayout<if_msghdr2>.size <= length {
-                    let msg = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
-                    if (msg.ifm_flags & IFF_LOOPBACK) == 0,
-                       if_indextoname(UInt32(msg.ifm_index), &nameBuf) != nil,
-                       String(cString: nameBuf).hasPrefix("en") {
-                        totalIn &+= msg.ifm_data.ifi_ibytes
-                        totalOut &+= msg.ifm_data.ifi_obytes
-                    }
-                }
-                offset += msgLen
-            }
+        let ok = SystemAPI.forEachInterface { name, data in
+            guard name.hasPrefix("en") else { return }
+            totalIn &+= data.ifi_ibytes
+            totalOut &+= data.ifi_obytes
         }
-        return (totalIn, totalOut)
+        return ok ? (totalIn, totalOut) : nil
     }
 }
 

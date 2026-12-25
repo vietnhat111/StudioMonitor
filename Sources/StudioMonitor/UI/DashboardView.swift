@@ -60,7 +60,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
 
     /// Trang chi tiết của một chỉ số (bấm thẻ ở Tổng quan).
     static func page(for kind: MenuBarItemKind) -> DashboardPage {
-        metrics.first { $0.kinds.contains(kind) } ?? .overview
+        metrics.first { $0.kinds.contains(kind) } ?? (kind == .storage ? .disk : .overview)
     }
 }
 
@@ -398,7 +398,7 @@ enum OverviewStats {
         case .power: return { $0.power }
         case .network: return { $0.networkIn + $0.networkOut }
         case .disk: return { $0.diskRead + $0.diskWrite }
-        case .fan, .battery: return { _ in nil }
+        case .storage, .fan, .battery: return { _ in nil }
         }
     }
 
@@ -422,7 +422,7 @@ enum OverviewStats {
         case .temperature: return Format.celsius(v)
         case .power: return Format.watts(v)
         case .network, .disk: return Format.compactRate(v) + "/s"
-        case .fan, .battery: return Format.placeholder
+        case .storage, .fan, .battery: return Format.placeholder
         }
     }
 

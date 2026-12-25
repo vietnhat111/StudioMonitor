@@ -9,6 +9,16 @@ struct WhatsNew: Identifiable, Equatable {
     let notes: String
 }
 
+/// Mọi thứ trang Mạng cần ngoài tốc độ: độ trễ, các lần mất mạng, chi tiết kết nối.
+struct NetworkHealth: Equatable {
+    /// Các lần đo gần nhất, cũ → mới.
+    var probes: [NetworkProbe] = []
+    var ongoing: NetworkOutage?
+    /// Các lần mất mạng trong 7 ngày, mới nhất trước.
+    var outages: [NetworkOutage] = []
+    var details: NetworkDetails?
+}
+
 /// Điều phối: nối service ↔ data ↔ ui. Chỉ dùng trên main thread.
 final class AppModel: ObservableObject {
     @Published private(set) var snapshot: MetricsSnapshot?
@@ -23,6 +33,7 @@ final class AppModel: ObservableObject {
     @Published var whatsNew: WhatsNew?
     @Published private(set) var insights: [Insight] = []
     @Published private(set) var internet: InternetStatus = .unknown
+    @Published private(set) var network = NetworkHealth()
     @Published private(set) var publicIP: PublicIPState = .hidden
     @Published var settings: AppSettings {
         didSet { applySettings(old: oldValue) }
@@ -75,6 +86,9 @@ final class AppModel: ObservableObject {
     private let notifier = NotificationService()
     private let widget: WidgetBridge?
     private let connectivity: ConnectivityService?
+    private let probes: NetworkProbeService?
+    private var outageDetector = OutageDetector()
+    private var outageStore: RecordStore<NetworkOutage>?
     private var widgetPublished = false
     /// Những nơi đang hiển thị danh sách tiến trình (dashboard, popover CPU/RAM).
     private var processViewers = Set<String>()
@@ -94,6 +108,8 @@ final class AppModel: ObservableObject {
         self.widget = WidgetBridge()
         let connectivity = ConnectivityService()
         self.connectivity = connectivity
+        let probes = NetworkProbeService(isLinkUp: { [weak connectivity] in connectivity?.isLinkUp ?? true })
+        self.probes = probes
         settings = store.load()
         systemInfo = SystemInfoReader.read()
 
@@ -113,6 +129,12 @@ final class AppModel: ObservableObject {
         localAI.onState = { [weak self] in self?.aiEngines[$0] = $1 }
         connectivity.onStatus = { [weak self] in self?.internet = $0 }
         connectivity.start()
+        probes.onProbe = { [weak self] in self?.handle($0) }
+        probes.onDetails = { [weak self] in
+            guard let self, self.network.details != $0 else { return }
+            self.network.details = $0
+        }
+        probes.setEnabled(settings.networkCheck)
         updater.onStateChange = { [weak self] in self?.updateState = $0 }
         scheduleUpdates()
         if settings.alertsEnabled || settings.lowBatteryAlerts || settings.runawayAlerts { notifier.requestAuthorizationIfNeeded() }
@@ -128,6 +150,7 @@ final class AppModel: ObservableObject {
         updater = nil
         widget = nil
         connectivity = nil
+        probes = nil
         self.settings = settings
         self.systemInfo = systemInfo
         self.snapshot = snapshot
@@ -144,7 +167,8 @@ final class AppModel: ObservableObject {
     /// Nhật ký mẫu để chụp ảnh giao diện.
     func setPreviewJournal(spikes: [SpikeEpisode], usage: [AppUsagePeriod: [AppUsageTotal]],
                            ai: [AIEngine: AIEngineState], results: [AISpeedResult],
-                           runaways: (active: [RunawayApp], past: [RunawayApp])) {
+                           runaways: (active: [RunawayApp], past: [RunawayApp]), network: NetworkHealth) {
+        self.network = network
         self.spikes = spikes; appUsage = usage; aiEngines = ai; aiResults = results
         activeRunaways = runaways.active; pastRunaways = runaways.past
     }
@@ -152,6 +176,7 @@ final class AppModel: ObservableObject {
     deinit {
         service?.stop()
         connectivity?.stop()
+        probes?.stop()
     }
 
     // MARK: Mạng
@@ -160,6 +185,26 @@ final class AppModel: ObservableObject {
         guard let connectivity, publicIP != .loading else { return }
         publicIP = .loading
         connectivity.fetchPublicIP { [weak self] in self?.publicIP = $0 }
+    }
+
+    /// Trang Mạng gọi vài giây một lần khi đang hiện, để đo dày hơn và đọc chi tiết kết nối.
+    func renewNetworkViewer() { probes?.renewViewer() }
+
+    private func handle(_ probe: NetworkProbe) {
+        guard settings.networkCheck else { return }
+        network.probes = Array((network.probes + [probe]).suffix(ConnectionRules.recentProbes))
+        if let done = outageDetector.add(probe) { save(done) }
+        if network.ongoing != outageDetector.ongoing { network.ongoing = outageDetector.ongoing }
+    }
+
+    private func save(_ outage: NetworkOutage, beforeQuit: Bool = false) {
+        network.outages.insert(outage, at: 0)
+        if beforeQuit { outageStore?.appendNow(outage) } else { outageStore?.append(outage) }
+    }
+
+    private func closeOutage(beforeQuit: Bool = false) {
+        if let done = outageDetector.close() { save(done, beforeQuit: beforeQuit) }
+        network.ongoing = nil
     }
 
     // MARK: Xuất dữ liệu
@@ -178,6 +223,9 @@ final class AppModel: ObservableObject {
         let usage = RecordStore<AppUsageSlice>(fileName: "app-usage.jsonl", compactEvery: 144)
         let ai = RecordStore<AISpeedResult>(fileName: "ai-speed.jsonl", keep: Self.aiKeep, compactEvery: 100)
         let runaways = RecordStore<RunawayApp>(fileName: "runaways.jsonl", compactEvery: 100)
+        let outages = RecordStore<NetworkOutage>(fileName: "outages.jsonl", compactEvery: 100)
+        outageStore = outages
+        outages.load { [weak self] loaded in self?.network.outages.append(contentsOf: loaded.reversed()) }
         runawayStore = runaways
         runaways.load { [weak self] loaded in self?.pastRunaways.append(contentsOf: loaded.reversed()) }
         spikeStore = spikes; usageStore = usage; aiStore = ai
@@ -271,13 +319,15 @@ final class AppModel: ObservableObject {
         if keptSpikes.count != spikes.count { spikes = keptSpikes }
         let keptRunaways = RecordLines.pruned(pastRunaways, now: now, keep: HistoryRetention.keep)
         if keptRunaways.count != pastRunaways.count { pastRunaways = keptRunaways }
+        let keptOutages = RecordLines.pruned(network.outages, now: now, keep: HistoryRetention.keep)
+        if keptOutages.count != network.outages.count { network.outages = keptOutages }
         usageSlices = RecordLines.pruned(usageSlices, now: now, keep: HistoryRetention.keep)
         refreshAppUsage()
     }
 
     /// Lưu phần đang ghi dở. `beforeQuit`: chờ ghi xong vì app sắp thoát.
     func flushJournal(beforeQuit: Bool = false) {
-        if beforeQuit { closeRunaways(beforeQuit: true) }
+        if beforeQuit { closeRunaways(beforeQuit: true); closeOutage(beforeQuit: true) }
         if let done = spikeDetector.close() {
             spikes.insert(done, at: 0)
             if beforeQuit { spikeStore?.appendNow(done) } else { spikeStore?.append(done) }
@@ -294,6 +344,8 @@ final class AppModel: ObservableObject {
         usageRecorder = AppUsageRecorder()
         runawayDetector = RunawayDetector()
         spikes = []; ongoingSpike = nil; usageSlices = []; appUsage = [:]; pastRunaways = []; activeRunaways = []
+        network.outages = []
+        outageStore?.removeAll()
         runawayStore?.removeAll()
         spikeStore?.removeAll()
         usageStore?.removeAll()
@@ -391,7 +443,11 @@ final class AppModel: ObservableObject {
         var s = s
         if processViewers.isEmpty { s.processes = [] }
         snapshot = s
-        let point = HistoryPoint(s)
+        var point = HistoryPoint(s)
+        if settings.networkCheck {
+            point.offline = outageDetector.offlineFraction(at: s.timestamp.timeIntervalSince1970)
+            if point.offline != nil { point.latency = network.probes.last?.latency }
+        }
         buffer.append(point)
         history = buffer.elements
 
@@ -466,6 +522,10 @@ final class AppModel: ObservableObject {
         if settings.runawayAlerts != old.runawayAlerts, !settings.runawayAlerts { closeRunaways() }
         if needsProcessScan(settings) != needsProcessScan(old) {
             service?.setBackgroundProcessScan(enabled: needsProcessScan(settings))
+        }
+        if settings.networkCheck != old.networkCheck {
+            if !settings.networkCheck { closeOutage(); outageDetector = OutageDetector(); network.probes = [] }
+            probes?.setEnabled(settings.networkCheck)
         }
         if settings.chipMetrics != old.chipMetrics { service?.setChipMetrics(enabled: settings.chipMetrics) }
         if (settings.alertsEnabled && !old.alertsEnabled) || (settings.lowBatteryAlerts && !old.lowBatteryAlerts)

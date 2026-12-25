@@ -38,7 +38,8 @@ enum SampleData {
         totals.add(inCounter: 3_400_000_000, outCounter: 820_000_000)
         return MetricsSnapshot(
             timestamp: base.addingTimeInterval(Double(i) * MonitorDefaults.sampleInterval),
-            cpuTotal: cpu, cores: cores, memory: memory, swapUsed: 0, memoryFreePercent: 58,
+            cpuTotal: cpu, cores: cores, memory: memory, swapUsed: UInt64(max(0, wave(i, 70, 900_000_000, 500_000_000))),
+            memoryFreePercent: Int(wave(i, 40, 62, 8)),
             gpu: GPUUsage(device: min(1, max(0, wave(i, 14, 0.35, 0.25))), renderer: 0.28,
                           memoryBytes: 4_200_000_000),
             network: IORates(inPerSecond: netIn, outPerSecond: netOut),
@@ -137,6 +138,18 @@ enum SampleData {
     static let aiResults = [AISpeedResult(time: latest.timestamp.timeIntervalSince1970 - 600, engine: .ollama,
                                           model: "gemma3:27b", tokensPerSecond: 31.4, tokens: 128)]
 
+    static let network: NetworkHealth = {
+        let now = latest.timestamp.timeIntervalSince1970
+        return NetworkHealth(
+            probes: (0..<30).map { NetworkProbe(time: now - Double(30 - $0) * 10, latency: 11 + 3 * sin(Double($0) * 1.7)) },
+            outages: [NetworkOutage(time: now - 364, end: now - 348, cause: .internet),
+                      NetworkOutage(time: now - 114_000, end: now - 113_280, cause: .internet),
+                      NetworkOutage(time: now - 301_000, end: now - 300_955, cause: .link)],
+            details: NetworkDetails(router: "192.168.1.1", dns: ["192.168.1.1", "1.1.1.1"], wiredSpeed: 10_000_000_000,
+                                    wifi: WiFiInfo(rssi: -52, noise: -92, channel: 149, bandCode: 2, widthCode: 4, megabits: 1_200,
+                                                   securityCode: 13, phyCode: 6)))
+    }()
+
     static let bluetooth: [BluetoothDevice] = [
         BluetoothDevice(name: "Magic Mouse", kind: .mouse, levels: [BatteryLevel(label: nil, percent: 14)]),
         BluetoothDevice(name: "AirPods Pro của Nhật", kind: .headphones, levels: [
@@ -166,12 +179,20 @@ enum SampleData {
                                  gpu: min(1, max(0, 0.3 + 0.25 * sin(Double(k) / 90))),
                                  temperature: throttled ? 103 : 50 + 9 * day + 3 * sin(Double(k) / 23),
                                  power: max(8, 40 + 20 * day + 8 * sin(Double(k) / 31)),
-                                 throttled: throttled ? 0.8 : 0, fan: throttled ? 3_600 : 1_050)
+                                 throttled: throttled ? 0.8 : 0, fan: throttled ? 3_600 : 1_050,
+                                 memoryPressure: 0.38 + 0.12 * day, swap: 900_000_000 + 700_000_000 * day,
+                                 latency: 11 + 4 * sin(Double(k) / 17), offline: (1_900..<1_912).contains(ago) ? 1 : 0)
         }
     }
 
     static var history: [HistoryPoint] {
-        (0..<historyCount).map { HistoryPoint(snapshot(at: $0)) }
+        (0..<historyCount).map { i in
+            var p = HistoryPoint(snapshot(at: i))
+            let lost = (118..<126).contains(i)
+            p.offline = lost ? 1 : 0
+            p.latency = lost ? nil : (i == 210 ? 180 : max(3, wave(i, 5, 11, 3)))
+            return p
+        }
     }
 
     static var latest: MetricsSnapshot { snapshot(at: historyCount - 1) }

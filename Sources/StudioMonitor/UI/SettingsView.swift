@@ -254,9 +254,14 @@ private struct GeneralSettings: View {
                     .confirmationDialog("Xoá toàn bộ nhật ký?", isPresented: $confirmsClear) {
                         Button("Xoá", role: .destructive) { model.clearJournal() }
                     } message: {
-                        Text("Không khôi phục lại được. Biểu đồ lịch sử vẫn giữ nguyên.")
+                        Text("Gồm cả các lần mất mạng. Không khôi phục lại được. Biểu đồ lịch sử vẫn giữ nguyên.")
                     }
                 Text("Chỉ lưu trong máy này, giữ 7 ngày.").font(Theme.captionFont).foregroundStyle(.secondary)
+            }
+            Section("Mạng") {
+                Toggle("Đo độ trễ và ghi lại lúc mất mạng", isOn: $settings.networkCheck)
+                Text("Nối thử tới 1.1.1.1 (Cloudflare) mỗi 10 giây, không kèm dữ liệu nào. Không trả lời thì thử 8.8.8.8 (Google).")
+                    .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Số liệu chip") {
                 Toggle("Đọc tần số, điện năng và băng thông bộ nhớ", isOn: $settings.chipMetrics)

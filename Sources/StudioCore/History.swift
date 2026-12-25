@@ -20,28 +20,37 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
     public var fan: Double?
     /// Nhiệt độ cao nhất trong khoảng, khi khác mức trung bình. Từ 1.6.0 b42.
     public var maxTemperature: Double?
+    /// Từ 1.6.0 b48: áp lực bộ nhớ (0…1), swap (byte), độ trễ (ms), phần thời gian mất mạng (0…1).
+    public var memoryPressure: Double?
+    public var swap: Double?
+    public var latency: Double?
+    public var offline: Double?
     public var peakTemperature: Double? { maxTemperature ?? temperature }
 
     public init(time: TimeInterval, cpu: Double, cpuSystem: Double, memory: Double, networkIn: Double,
                 networkOut: Double, diskRead: Double, diskWrite: Double, gpu: Double?, temperature: Double?,
                 power: Double?, throttled: Double? = nil, fan: Double? = nil,
-                maxTemperature: Double? = nil) {
+                maxTemperature: Double? = nil, memoryPressure: Double? = nil, swap: Double? = nil,
+                latency: Double? = nil, offline: Double? = nil) {
         self.time = time; self.cpu = cpu; self.cpuSystem = cpuSystem; self.memory = memory
         self.networkIn = networkIn; self.networkOut = networkOut; self.diskRead = diskRead
         self.diskWrite = diskWrite; self.gpu = gpu; self.temperature = temperature; self.power = power
         self.throttled = throttled; self.fan = fan; self.maxTemperature = maxTemperature
+        self.memoryPressure = memoryPressure; self.swap = swap; self.latency = latency; self.offline = offline
     }
 
     public init(_ p: HistoryPoint) {
         self.init(time: p.timestamp.timeIntervalSince1970, cpu: p.cpu, cpuSystem: p.cpuSystem, memory: p.memory,
                   networkIn: p.networkIn, networkOut: p.networkOut, diskRead: p.diskRead, diskWrite: p.diskWrite,
-                  gpu: p.gpu, temperature: p.temperature, power: p.power, throttled: p.throttled, fan: p.fan)
+                  gpu: p.gpu, temperature: p.temperature, power: p.power, throttled: p.throttled, fan: p.fan,
+                  memoryPressure: p.memoryPressure, swap: p.swap, latency: p.latency, offline: p.offline)
     }
 
     enum CodingKeys: String, CodingKey {
         case time = "t", cpu = "c", cpuSystem = "cs", memory = "m", networkIn = "ni", networkOut = "no"
         case diskRead = "dr", diskWrite = "dw", gpu = "g", temperature = "tp", power = "p"
         case throttled = "th", fan = "f", maxTemperature = "tx"
+        case memoryPressure = "mp", swap = "sw", latency = "la", offline = "of"
     }
 
     public init(from decoder: Decoder) throws {
@@ -54,7 +63,8 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
         self.init(time: t, cpu: num(.cpu), cpuSystem: num(.cpuSystem), memory: num(.memory),
                   networkIn: num(.networkIn), networkOut: num(.networkOut), diskRead: num(.diskRead),
                   diskWrite: num(.diskWrite), gpu: opt(.gpu), temperature: opt(.temperature), power: opt(.power),
-                  throttled: opt(.throttled), fan: opt(.fan), maxTemperature: opt(.maxTemperature))
+                  throttled: opt(.throttled), fan: opt(.fan), maxTemperature: opt(.maxTemperature),
+                  memoryPressure: opt(.memoryPressure), swap: opt(.swap), latency: opt(.latency), offline: opt(.offline))
     }
 
     /// Trung bình các bucket; trường tuỳ chọn chỉ tính trên giá trị có mặt.
@@ -71,7 +81,9 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
                              networkIn: avg(\.networkIn), networkOut: avg(\.networkOut),
                              diskRead: avg(\.diskRead), diskWrite: avg(\.diskWrite),
                              gpu: avgOpt(\.gpu), temperature: mean, power: avgOpt(\.power),
-                             throttled: avgOpt(\.throttled), fan: avgOpt(\.fan), maxTemperature: top == mean ? nil : top)
+                             throttled: avgOpt(\.throttled), fan: avgOpt(\.fan), maxTemperature: top == mean ? nil : top,
+                             memoryPressure: avgOpt(\.memoryPressure), swap: avgOpt(\.swap),
+                             latency: avgOpt(\.latency), offline: avgOpt(\.offline))
     }
 }
 

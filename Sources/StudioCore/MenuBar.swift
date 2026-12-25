@@ -2,7 +2,7 @@ import Foundation
 
 /// Các ô có thể đặt trên thanh menu.
 public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
-    case cpu, gpu, memory, temperature, network, disk, fan, power, battery
+    case cpu, gpu, memory, temperature, network, disk, storage, fan, power, battery
 
     public var id: String { rawValue }
 
@@ -14,6 +14,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .temperature: return "Nhiệt độ"
         case .network: return "Mạng"
         case .disk: return "Ổ đĩa"
+        case .storage: return "Dung lượng SSD"
         case .fan: return "Quạt"
         case .power: return "Điện năng"
         case .battery: return "Pin Bluetooth"
@@ -28,6 +29,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .temperature: return "thermometer.medium"
         case .network: return "network"
         case .disk: return "internaldrive"
+        case .storage: return "chart.pie"
         case .fan: return "fan"
         case .power: return "bolt.fill"
         case .battery: return "battery.75percent"
@@ -40,6 +42,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .cpu: return "CPU"
         case .gpu: return "GPU"
         case .memory: return "RAM"
+        case .storage: return "SSD"
         default: return nil
         }
     }
@@ -53,6 +56,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .temperature: return "Nhiệt"
         case .network: return "Mạng"
         case .disk: return "Đĩa"
+        case .storage: return "SSD"
         case .fan: return "Quạt"
         case .power: return "Điện"
         case .battery: return "Pin"
@@ -63,7 +67,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
     public var supportedModes: [MenuBarDisplayMode] {
         switch self {
         case .cpu, .gpu, .memory: return [.stacked, .full, .graphValue, .value, .graph]
-        case .temperature, .fan, .power, .battery: return [.stacked, .full, .value, .graph]
+        case .temperature, .storage, .fan, .power, .battery: return [.stacked, .full, .value, .graph]
         case .network, .disk: return [.full, .value]
         }
     }
@@ -71,7 +75,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
     /// Chuỗi mẫu để giữ chỗ, cho ô không co giãn khi số đổi giữa 1 và 2 chữ số.
     public var widthSample: String {
         switch self {
-        case .cpu, .gpu, .memory, .battery: return "00%"
+        case .cpu, .gpu, .memory, .storage, .battery: return "00%"
         case .temperature: return "00°"
         case .network, .disk: return "↓ 000K"
         case .fan: return "0000"
@@ -255,6 +259,11 @@ public enum MenuBarContentBuilder {
             return MenuBarContent(kind: kind, label: nil,
                                   lines: ["R " + Format.compactRate(s.disk.inPerSecond),
                                           "W " + Format.compactRate(s.disk.outPerSecond)], visual: .none)
+        case .storage:
+            let used = s.diskSpace?.usedFraction
+            return MenuBarContent(kind: kind, label: kind.shortLabel,
+                                  lines: [used.map(Format.percentRounded) ?? Format.placeholder],
+                                  visual: .ring(used ?? 0), level: .forDiskUsed(used))
         case .fan:
             return MenuBarContent(kind: kind, label: nil, lines: [Format.rpm(s.fans.map(\.rpm).max())],
                                   visual: .symbol(kind.systemImage))

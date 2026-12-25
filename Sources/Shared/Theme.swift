@@ -12,7 +12,7 @@ enum Palette {
         case .memory: return .systemGreen
         case .temperature: return .systemOrange
         case .network: return .systemCyan
-        case .disk: return .systemIndigo
+        case .disk, .storage: return .systemIndigo
         case .fan: return .systemTeal
         case .power: return .systemYellow
         case .battery: return .systemMint
@@ -51,6 +51,9 @@ enum Theme {
     static let memWired = second
     static let memCompressed = third
     static let memCache = Color(nsColor: .systemGray).opacity(0.5)
+
+    /// Vùng phụ dưới biểu đồ chính của trang chi tiết.
+    static let sectionChartHeight: CGFloat = 92
 
     static let popoverWidth: CGFloat = 340
     static let sectionSpacing: CGFloat = 14

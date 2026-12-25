@@ -20,7 +20,7 @@ enum PreviewRenderer {
     }
 
     /// Mở cửa sổ thật với số liệu mẫu để máy build chụp màn hình (kính và nút của hệ thống chỉ hiện ở cửa sổ thật):
-    /// `StudioMonitor --demo dashboard|cpu|journal|ai|settings|popover`.
+    /// `StudioMonitor --demo dashboard|cpu|network|memory|journal|ai|settings|popover`.
     static var demo: String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--demo"), i + 1 < args.count else { return nil }
@@ -32,7 +32,7 @@ enum PreviewRenderer {
                              systemInfo: SampleData.info)
         // Riêng trang AI để trống: nó phải tự hỏi được máy chủ trên localhost.
         model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage, ai: [:], results: [],
-                                runaways: SampleData.runaways)
+                                runaways: SampleData.runaways, network: SampleData.network)
         return model
     }
 
@@ -41,7 +41,7 @@ enum PreviewRenderer {
         let model = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                              systemInfo: SampleData.info)
         model.setPreviewJournal(spikes: SampleData.spikes, usage: SampleData.appUsage,
-                                ai: SampleData.aiEngines, results: SampleData.aiResults, runaways: SampleData.runaways)
+                                ai: SampleData.aiEngines, results: SampleData.aiResults, runaways: SampleData.runaways, network: SampleData.network)
         let dayModel = AppModel(preview: SampleData.latest, history: SampleData.history, buckets: buckets,
                                 systemInfo: SampleData.info,
                                 settings: AppSettings(historyRange: HistoryRange.day.rawValue))
@@ -51,6 +51,9 @@ enum PreviewRenderer {
                                                                       "battery", "power"],
                                                        menuBarModes: ["gpu": "graph", "power": "value"],
                                                        historyRange: HistoryRange.week.rawValue))
+        for m in [dayModel, weekModel] {
+            m.setPreviewJournal(spikes: [], usage: [:], ai: [:], results: [], runaways: ([], []), network: SampleData.network)
+        }
         for (name, m) in [("day", dayModel), ("week", weekModel)] {
             for kind in [MenuBarItemKind.cpu, .network, .temperature] {
                 render(ItemPopoverView(kind: kind, actions: .none).environmentObject(m).background(Look.light.popoverBackground),
@@ -117,7 +120,7 @@ enum PreviewRenderer {
                     .background(appearance.popoverBackground)
                 render(view, appearance: appearance, to: dir.appendingPathComponent("popover-\(kind.rawValue)-\(appearance.name).png"))
             }
-            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .power, .disk, .temperature, .ports, .all, .journal, .ai]
+            let pages: [DashboardPage] = appearance.name == "light" ? [.overview, .cpu, .memory, .network, .power, .disk, .temperature, .ports, .all, .journal, .ai]
                 : [.overview, .temperature, .journal]
             for page in pages {
                 let dash = DashboardView(state: DashboardState(page: page), scrollable: false)

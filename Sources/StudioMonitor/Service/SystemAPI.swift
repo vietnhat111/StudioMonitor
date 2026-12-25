@@ -66,6 +66,33 @@ enum SystemAPI {
         (dict[key] as? NSNumber)?.uint64Value
     }
 
+    /// Duyệt bộ đếm 64-bit của mọi giao diện mạng (trừ loopback). false nếu hệ thống không trả số liệu.
+    @discardableResult
+    static func forEachInterface(_ body: (String, if_data64) -> Void) -> Bool {
+        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
+        var length = 0
+        guard sysctl(&mib, u_int(mib.count), nil, &length, nil, 0) == 0, length > 0 else { return false }
+        var buffer = [UInt8](repeating: 0, count: length)
+        guard sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) == 0 else { return false }
+        var nameBuf = [CChar](repeating: 0, count: Int(IF_NAMESIZE) + 1)
+        buffer.withUnsafeBytes { raw in
+            var offset = 0
+            while offset + MemoryLayout<if_msghdr>.size <= length {
+                let header = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
+                let msgLen = Int(header.ifm_msglen)
+                guard msgLen > 0 else { break }
+                if Int32(header.ifm_type) == RTM_IFINFO2, offset + MemoryLayout<if_msghdr2>.size <= length {
+                    let msg = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
+                    if (msg.ifm_flags & IFF_LOOPBACK) == 0, if_indextoname(UInt32(msg.ifm_index), &nameBuf) != nil {
+                        body(String(cString: nameBuf), msg.ifm_data)
+                    }
+                }
+                offset += msgLen
+            }
+        }
+        return true
+    }
+
     /// Thời gian đơn điệu (giây), không bị ảnh hưởng khi đổi giờ hệ thống.
     static func monotonicSeconds() -> TimeInterval {
         Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000

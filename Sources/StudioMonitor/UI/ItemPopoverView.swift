@@ -33,7 +33,7 @@ struct ItemPopoverView: View {
     private var kind: MenuBarItemKind { selected.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds[0] }
 
     /// Ô nào hiện danh sách tiến trình trong popover.
-    static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { [.cpu, .gpu, .memory, .disk, .power].contains(kind) }
+    static func showsProcesses(_ kind: MenuBarItemKind) -> Bool { [.cpu, .gpu, .memory, .disk, .storage, .power].contains(kind) }
     /// Ô nào có biểu đồ lịch sử (hiện nút chọn khoảng thời gian).
     static func hasChart(_ kind: MenuBarItemKind) -> Bool { kind != .fan && kind != .battery }
 
@@ -206,7 +206,7 @@ enum PopoverTabText {
         case .memory: return Format.percentRounded(s.memory.fraction)
         case .temperature: return Format.celsius(s.temperatures.primary)
         case .network: return Format.compactRate(s.network.inPerSecond)
-        case .disk: return s.diskSpace.map { Format.percentRounded($0.usedFraction) } ?? Format.placeholder
+        case .disk, .storage: return s.diskSpace.map { Format.percentRounded($0.usedFraction) } ?? Format.placeholder
         case .fan: return s.fans.map(\.rpm).max().map { String(format: "%.0f", $0) } ?? Format.placeholder
         case .power: return Format.watts(s.systemPower)
         case .battery: return s.bluetooth.compactMap(\.lowest).min().map { "\($0)%" } ?? Format.placeholder

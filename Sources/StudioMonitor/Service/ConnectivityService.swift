@@ -62,6 +62,9 @@ final class ConnectivityService {
 
     func stop() { monitor.cancel() }
 
+    /// Đọc được từ mọi luồng.
+    var isLinkUp: Bool { monitor.currentPath.status == .satisfied }
+
     func fetchPublicIP(completion: @escaping (PublicIPState) -> Void) {
         var request = URLRequest(url: Self.publicIPURL, timeoutInterval: 10)
         request.cachePolicy = .reloadIgnoringLocalCacheData

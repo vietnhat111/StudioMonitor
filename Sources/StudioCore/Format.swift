@@ -59,6 +59,21 @@ public enum Format {
         return decimal(x, x < 10 && x >= 0.05 ? 1 : 0) + compactUnits[i]
     }
 
+    /// 8.42 → "8,4 ms"; từ 10 trở lên làm tròn.
+    public static func milliseconds(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return placeholder }
+        return decimal(value, value < 10 ? 1 : 0) + " ms"
+    }
+
+    /// Tốc độ đường truyền (bit/giây): 2_500_000_000 → "2,5 Gb/s".
+    public static func linkSpeed(_ bitsPerSecond: Double) -> String {
+        let mega = bitsPerSecond / 1_000_000
+        guard mega.isFinite, mega > 0 else { return placeholder }
+        if mega < 1_000 { return decimal(mega, 0) + " Mb/s" }
+        let giga = mega / 1_000
+        return decimal(giga, giga == giga.rounded() ? 0 : 1) + " Gb/s"
+    }
+
     public static func rpm(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0 else { return placeholder }
         return String(format: "%.0f", value) + " rpm"

@@ -156,7 +156,7 @@ public enum HardwareInsights {
 
 /// Xuất lịch sử theo phút ra CSV (mở được bằng Numbers / Excel).
 public enum HistoryCSV {
-    public static let header = "thoi_gian,cpu_pct,cpu_he_thong_pct,gpu_pct,ram_pct,nhiet_do_c,cong_suat_w,mang_xuong_Bps,mang_len_Bps,doc_dia_Bps,ghi_dia_Bps,giam_toc_pct,quat_rpm"
+    public static let header = "thoi_gian,cpu_pct,cpu_he_thong_pct,gpu_pct,ram_pct,nhiet_do_c,cong_suat_w,mang_xuong_Bps,mang_len_Bps,doc_dia_Bps,ghi_dia_Bps,giam_toc_pct,quat_rpm,ap_luc_ram_pct,swap_B,do_tre_ms,mat_mang_pct"
 
     public static func make(_ buckets: [HistoryBucket], timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
@@ -172,6 +172,7 @@ public enum HistoryCSV {
                 f.string(from: Date(timeIntervalSince1970: b.time)), pct(b.cpu), pct(b.cpuSystem), pct(b.gpu),
                 pct(b.memory), num(b.temperature), num(b.power), num(b.networkIn, 0), num(b.networkOut, 0),
                 num(b.diskRead, 0), num(b.diskWrite, 0), pct(b.throttled), num(b.fan, 0),
+                pct(b.memoryPressure), num(b.swap, 0), num(b.latency), pct(b.offline),
             ].joined(separator: ","))
         }
         return lines.joined(separator: "\n") + "\n"

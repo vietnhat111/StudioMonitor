@@ -62,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch demo {
         case "dashboard": dashboard.show()
         case "cpu": dashboard.show(page: .cpu)
+        case "network": dashboard.show(page: .network)
+        case "memory": dashboard.show(page: .memory)
         case "journal": dashboard.show(page: .journal)
         case "ai":
             dashboard.show(page: .ai)
@@ -70,7 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let first = AIEngine.allCases.flatMap({ model.aiEngines[$0]?.models ?? [] }).first { model.measureAI(first) }
             }
         case "settings": dashboard.show(settings: .menuBar)
-        case nil where CommandLine.arguments.contains("--show-dashboard"): dashboard.show()
+        case nil where CommandLine.arguments.contains("--show-dashboard"):
+            // `--show-dashboard network`: mở thẳng một trang.
+            dashboard.show(page: CommandLine.arguments.last.flatMap(DashboardPage.init(rawValue:)))
         case "alerts": dashboard.show(settings: .alerts)
         case "quit":
             // Thoát khi bảng Cài đặt đang mở, đúng tình huống tự cập nhật từng bị treo.

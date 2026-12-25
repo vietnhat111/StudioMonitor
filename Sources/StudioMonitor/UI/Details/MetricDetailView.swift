@@ -15,7 +15,9 @@ struct MetricDetailView: View {
                                     electricityPrice: model.settings.electricityPrice,
                                     batteryThreshold: model.settings.lowBatteryPercent,
                                     internet: model.internet, publicIP: model.publicIP,
-                                    fetchPublicIP: { [model] in model.fetchPublicIP() })
+                                    fetchPublicIP: { [model] in model.fetchPublicIP() },
+                                    network: model.network, networkCheck: model.settings.networkCheck,
+                                    renewNetworkViewer: { [model] in model.renewNetworkViewer() })
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 switch kind {
                 case .cpu: CPUDetail(ctx: ctx)
@@ -23,7 +25,7 @@ struct MetricDetailView: View {
                 case .memory: MemoryDetail(ctx: ctx)
                 case .temperature: TemperatureDetail(ctx: ctx)
                 case .network: NetworkDetail(ctx: ctx)
-                case .disk: DiskDetail(ctx: ctx)
+                case .disk, .storage: DiskDetail(ctx: ctx)
                 case .fan: FanDetail(ctx: ctx)
                 case .power: PowerDetail(ctx: ctx)
                 case .battery: BatteryDetail(ctx: ctx)
@@ -44,7 +46,7 @@ struct MetricDetailView: View {
         case .network:
             guard let i = s?.networkInterface else { return "Không có kết nối" }
             return [i.name, i.ipv4].compactMap { $0 }.joined(separator: " · ")
-        case .disk: return "Ổ khởi động"
+        case .disk, .storage: return "Ổ khởi động"
         case .fan: return s.map { $0.fans.isEmpty ? "Không đọc được" : "\($0.fans.count) quạt" } ?? ""
         case .power: return "Toàn bộ máy"
         case .battery:
@@ -67,6 +69,9 @@ struct DetailContext {
     let internet: InternetStatus
     let publicIP: PublicIPState
     let fetchPublicIP: () -> Void
+    let network: NetworkHealth
+    let networkCheck: Bool
+    let renewNetworkViewer: () -> Void
 
     func values(_ f: (HistoryBucket) -> Double?) -> [Double?] { chart.map { $0.flatMap(f) } }
     func peak(_ f: (HistoryBucket) -> Double?) -> Double? { HistoryDownsampler.peak(chart, f) }
@@ -186,6 +191,9 @@ private struct GPUDetail: View {
 
 private struct MemoryDetail: View {
     let ctx: DetailContext
+    @Environment(\.isWideDetail) private var wide
+    /// Thang tối thiểu của biểu đồ swap, để vài MB không trông như đầy.
+    private static let minSwapScale = 1_073_741_824.0
 
     var body: some View {
         let s = ctx.snapshot
@@ -202,7 +210,7 @@ private struct MemoryDetail: View {
                     InfoRow(label: "Đã dùng", value: Format.memory(m.used))
                     InfoRow(label: "Còn trống", value: Format.memory(free))
                     InfoRow(label: "Bộ nhớ ảo (swap)", value: Format.memory(s.swapUsed),
-                            valueColor: s.swapUsed > 0 ? Theme.level(.warning) : nil)
+                            valueColor: swapColor)
                     if let p = s.memoryFreePercent {
                         InfoRow(label: "Áp lực", value: MemoryPressureText.describe(freePercent: p),
                                 valueColor: Theme.level(MemoryPressureText.level(freePercent: p)))
@@ -225,6 +233,19 @@ private struct MemoryDetail: View {
 
     private var sections: [AnyView] {
         var out: [AnyView] = []
+        if wide {
+            out.append(AnyView(DetailSection(title: "Áp lực bộ nhớ", trailing: ctx.snapshot.memoryFreePercent.map(MemoryPressureText.describe)) {
+                SparkArea(series: [SparkSeries(values: ctx.values { $0.memoryPressure }, color: Theme.third)], maxValue: 1,
+                          hover: ctx.hover(Format.percentRounded))
+                    .environment(\.sparkHeight, Theme.sectionChartHeight)
+            }))
+            out.append(AnyView(DetailSection(title: "Bộ nhớ ảo (swap)", trailing: swapCaption) {
+                SparkArea(series: [SparkSeries(values: ctx.values { $0.swap }, color: Theme.second)],
+                          maxValue: max(Self.minSwapScale, (ctx.peak { $0.swap } ?? 0) * 1.15),
+                          hover: ctx.hover { Format.memory(UInt64(max(0, $0))) })
+                    .environment(\.sparkHeight, Theme.sectionChartHeight)
+            }))
+        }
         if let b = ctx.snapshot.chip?.bandwidth {
             out.append(AnyView(DetailSection(title: "Băng thông bộ nhớ", trailing: "ước tính") {
                 VStack(spacing: Theme.rowSpacing) {
@@ -240,6 +261,17 @@ private struct MemoryDetail: View {
             }))
         }
         return out
+    }
+
+    /// Có swap là chuyện thường; chỉ tô màu khi bộ nhớ thật sự căng.
+    private var swapColor: Color? {
+        guard ctx.snapshot.swapUsed > 0, let free = ctx.snapshot.memoryFreePercent else { return nil }
+        let level = MemoryPressureText.level(freePercent: free)
+        return level == .normal ? nil : Theme.level(level)
+    }
+
+    private var swapCaption: String {
+        "\(ctx.peakCaption) \(Format.memory(UInt64(max(0, ctx.peak { $0.swap } ?? 0))))"
     }
 }
 
@@ -302,58 +334,6 @@ private struct TemperatureDetail: View {
                     }
                 }
             })])
-        }
-    }
-}
-
-// MARK: - Mạng
-
-private struct NetworkDetail: View {
-    let ctx: DetailContext
-
-    var body: some View {
-        let s = ctx.snapshot
-        HStack(spacing: 7) {
-            Circle().fill(ctx.internet.isOnline ? Theme.level(.normal) : Theme.level(.critical))
-                .frame(width: 8, height: 8)
-            Text(ctx.internet.text).font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(ctx.internet.isOnline ? Color.primary : Theme.level(.critical))
-            Spacer()
-        }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background((ctx.internet.isOnline ? Theme.level(.normal) : Theme.level(.critical)).opacity(0.1),
-                    in: RoundedRectangle(cornerRadius: 8))
-        HStack(spacing: 12) {
-            HeroStat(caption: "Tải xuống", value: Format.rate(s.network.inPerSecond),
-                     color: Theme.inbound, symbol: "arrow.down")
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HeroStat(caption: "Tải lên", value: Format.rate(s.network.outPerSecond),
-                     color: Theme.outbound, symbol: "arrow.up")
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        SparkArea(series: [SparkSeries(values: ctx.values { $0.networkIn }, color: Theme.inbound, name: "Xuống"),
-                           SparkSeries(values: ctx.values { $0.networkOut }, color: Theme.outbound, name: "Lên")],
-                  mirrored: true,
-                  topLabel: "\(ctx.peakCaption) \(Format.rate(ctx.peak { max($0.networkIn, $0.networkOut) } ?? 0))",
-                  bottomLabel: ctx.ago, hover: ctx.hover { Format.rate($0) })
-        VStack(spacing: Theme.rowSpacing) {
-            InfoRow(label: "Đã tải xuống từ lúc mở app", value: Format.bytes(s.networkTotals.inBytes), dot: Theme.inbound)
-            InfoRow(label: "Đã tải lên từ lúc mở app", value: Format.bytes(s.networkTotals.outBytes), dot: Theme.outbound)
-            if let i = s.networkInterface {
-                InfoRow(label: "Kết nối qua", value: i.name)
-                InfoRow(label: "IP nội bộ", value: i.ipv4 ?? Format.placeholder)
-            }
-            HStack(spacing: 6) {
-                Text("IP công cộng").font(Theme.labelFont).foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                if case .value(let ip) = ctx.publicIP {
-                    Text(ip).font(Theme.valueFont).textSelection(.enabled)
-                } else {
-                    Button(ctx.publicIP.text, action: ctx.fetchPublicIP)
-                        .buttonStyle(.link).font(Theme.valueFont)
-                        .disabled(ctx.publicIP == .loading)
-                }
-            }
         }
     }
 }

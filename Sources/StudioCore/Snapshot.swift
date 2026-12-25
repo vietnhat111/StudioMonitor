@@ -92,6 +92,9 @@ public struct MetricsSnapshot: Equatable, Sendable {
         self.swapOutBytes = swapOutBytes; self.processSeconds = processSeconds
     }
 
+    /// Áp lực bộ nhớ 0…1 = phần bộ nhớ hệ thống không còn rảnh.
+    public var memoryPressure: Double? { memoryFreePercent.map { min(1, max(0, 1 - Double($0) / 100)) } }
+
     public var alertInputs: AlertInputs {
         AlertInputs(cpuFraction: cpuTotal, memoryFraction: memory.fraction, temperature: temperatures.primary,
                     diskFreeFraction: diskSpace.map { 1 - $0.usedFraction },
@@ -115,6 +118,12 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
     public let power: Double?
     public let throttled: Double?
     public let fan: Double?
+    /// Áp lực bộ nhớ 0…1 và số byte swap đang dùng.
+    public let memoryPressure: Double?
+    public let swap: Double?
+    /// Hai số này do phần đo mạng ghi vào sau (đo theo nhịp riêng).
+    public var latency: Double?
+    public var offline: Double?
 
     public init(_ s: MetricsSnapshot) {
         timestamp = s.timestamp
@@ -130,5 +139,7 @@ public struct HistoryPoint: Identifiable, Equatable, Sendable {
         power = s.systemPower
         throttled = s.thermalPressure.map { $0.isThrottling ? 1 : 0 }
         fan = s.fans.map(\.rpm).max()
+        memoryPressure = s.memoryPressure
+        swap = Double(s.swapUsed)
     }
 }

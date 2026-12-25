@@ -15,6 +15,15 @@ public enum UsageLevel: Sendable {
         return .normal
     }
 
+    /// Ổ đĩa: cam khi còn trống ít hơn ngưỡng cảnh báo, đỏ khi còn một nửa ngưỡng đó.
+    public static func forDiskUsed(_ used: Double?) -> UsageLevel {
+        guard let used else { return .normal }
+        let freePercent = (1 - used) * 100
+        if freePercent < MonitorDefaults.diskFreeAlertPercent / 2 { return .critical }
+        if freePercent < MonitorDefaults.diskFreeAlertPercent { return .warning }
+        return .normal
+    }
+
     public static func forCelsius(_ c: Double?) -> UsageLevel {
         guard let c else { return .normal }
         if c >= MonitorDefaults.criticalCelsius { return .critical }

@@ -42,6 +42,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         get { MenuBarTextSize(rawValue: menuBarTextSize) ?? .medium }
         set { menuBarTextSize = newValue.rawValue }
     }
+    /// Đo độ trễ và ghi lúc mất mạng (nối thử ra Internet theo nhịp). Từ 1.6.0 b48.
+    public var networkCheck: Bool
     /// Ghi nhật ký máy bận và lượng dùng theo app. Từ 1.5.0 b31.
     public var journalEnabled: Bool
     /// Báo khi có app chạy ngầm tốn CPU lâu. Từ 1.5.0 b34.
@@ -78,7 +80,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
                 runawayAlerts: Bool = true,
                 runawayMinutes: Int = RunawayRules.defaultMinutes,
                 runawayIgnored: [String] = [],
-                menuBarTextSize: String = MenuBarTextSize.medium.rawValue) {
+                menuBarTextSize: String = MenuBarTextSize.medium.rawValue,
+                networkCheck: Bool = true) {
         self.sampleInterval = Self.clampInterval(sampleInterval)
         self.alertsEnabled = alertsEnabled
         self.thresholds = thresholds
@@ -103,6 +106,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.runawayMinutes = RunawayRules.minuteChoices.contains(runawayMinutes) ? runawayMinutes : RunawayRules.defaultMinutes
         self.runawayIgnored = runawayIgnored
         self.menuBarTextSize = menuBarTextSize
+        self.networkCheck = networkCheck
         self.electricityPrice = electricityPrice.isFinite
             ? min(ElectricityCost.priceRange.upperBound, max(0, electricityPrice)) : ElectricityCost.defaultPrice
     }
@@ -180,7 +184,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case menuBarItems, menuBarGraphs, menuBarColored, menuBarModes, historyRange
         case lowBatteryAlerts, lowBatteryPercent, autoCheckUpdates, autoInstallUpdates, menuBarCombined
         case receiveBetaUpdates, chipMetrics, electricityPrice, menuBarTemperature, journalEnabled
-        case runawayAlerts, runawayMinutes, runawayIgnored, menuBarTextSize
+        case runawayAlerts, runawayMinutes, runawayIgnored, menuBarTextSize, networkCheck
     }
 
     public init(from decoder: Decoder) throws {
@@ -213,7 +217,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             runawayAlerts: value(Bool.self, .runawayAlerts) ?? d.runawayAlerts,
             runawayMinutes: value(Int.self, .runawayMinutes) ?? d.runawayMinutes,
             runawayIgnored: value([String].self, .runawayIgnored) ?? d.runawayIgnored,
-            menuBarTextSize: value(String.self, .menuBarTextSize) ?? d.menuBarTextSize
+            menuBarTextSize: value(String.self, .menuBarTextSize) ?? d.menuBarTextSize,
+            networkCheck: value(Bool.self, .networkCheck) ?? d.networkCheck
         )
     }
 
