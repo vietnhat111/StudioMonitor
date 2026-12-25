@@ -4,6 +4,12 @@ Cách đánh số: bản thử giữ nguyên số phiên bản, chỉ tăng số
 Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.5.x, có tính năng → 1.x, làm lại lớn → 2.0.
 
 ## Chưa phát hành
+### Mới
+- **GPU theo từng app**: bảng GPU, bảng tiến trình và Nhật ký cho biết app nào dùng GPU.
+- **Tiến trình của hệ thống** (WindowServer, mds…) có trong bảng tiến trình và Nhật ký.
+- Bảng chi tiết: vòng nhiều màu, biểu đồ cao hơn và tô đậm.
+- App nhẹ hơn: chỉ dựng bảng và cửa sổ khi mở, icon chỉ đọc một lần.
+
 ### Sửa lỗi
 - Bộ nhớ ghi 39 GB trên máy 36 GB: RAM giờ tính 1 GB = 1024³ như Apple.
 - GPU hay tụt về 0%: dùng mức trung bình giữa hai lần đọc thay cho số tức thời của driver.

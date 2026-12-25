@@ -71,7 +71,7 @@ enum Theme {
     static let captionFont = Font.system(size: 10.5, weight: .medium)
 
     static let trackOpacity = 0.14
-    static let chartHeight: CGFloat = 58
+    static let chartHeight: CGFloat = 78
     /// Thang nhiệt độ cho thanh cảm biến.
     static let temperatureScaleMax = 110.0
 }

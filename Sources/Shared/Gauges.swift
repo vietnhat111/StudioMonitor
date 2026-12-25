@@ -48,6 +48,37 @@ struct PercentRing: View {
     }
 }
 
+/// Vòng chia nhiều phần màu, số chính ở giữa (vd CPU: ứng dụng + hệ thống).
+struct SegmentRing<Center: View>: View {
+    let parts: [(fraction: Double, color: Color)]
+    var size: CGFloat = 96
+    var lineWidth: CGFloat = 11
+    @ViewBuilder var center: Center
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.secondary.opacity(Theme.trackOpacity), lineWidth: lineWidth)
+            // Vẽ từ phần cuối ngược về đầu để đầu tròn của phần trước đè lên phần sau.
+            ForEach(parts.indices.reversed(), id: \.self) { i in
+                let start = total(before: i), end = total(before: i + 1)
+                if end - start > 0.002 {
+                    Circle().trim(from: start, to: end)
+                        .stroke(parts[i].color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+            }
+            center
+        }
+        .padding(lineWidth / 2)
+        .frame(width: size, height: size)
+    }
+
+    private func total(before index: Int) -> CGFloat {
+        let sum = parts.prefix(index).reduce(0.0) { $0 + ($1.fraction.isFinite ? max(0, $1.fraction) : 0) }
+        return CGFloat(min(1, sum))
+    }
+}
+
 /// Thanh ngang mảnh, màu theo tham số.
 struct LevelBar: View {
     let fraction: Double
@@ -80,6 +111,8 @@ struct Segment: Identifiable {
 struct SegmentBar: View {
     let segments: [Segment]
     var height: CGFloat = 10
+    /// false → chỉ hiện chú thích (khi đã có vòng cùng màu bên cạnh).
+    var showsBar = true
 
     private func legend(_ s: Segment) -> some View {
         HStack(spacing: 6) {
@@ -92,7 +125,7 @@ struct SegmentBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geo in
+            if showsBar { GeometryReader { geo in
                 HStack(spacing: 1.5) {
                     ForEach(segments) { s in
                         Rectangle()
@@ -105,7 +138,7 @@ struct SegmentBar: View {
                 .background(Color.secondary.opacity(Theme.trackOpacity))
                 .clipShape(Capsule())
             }
-            .frame(height: height)
+            .frame(height: height) }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
                 ForEach(Array(stride(from: 0, to: segments.count, by: 2)), id: \.self) { i in
                     GridRow {

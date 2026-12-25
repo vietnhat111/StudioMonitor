@@ -56,11 +56,15 @@ public struct SpikeEpisode: TimedRecord, Equatable, Identifiable {
     public let peakFanRPM: Double?
     public let peakPower: Double?
     public let apps: [SpikeApp]
+    /// App dùng GPU nhiều nhất; `cores` ở đây là phần GPU (1 = cả GPU). nil ở bản ghi cũ.
+    public let gpuApps: [SpikeApp]?
 
     public init(time: TimeInterval, end: TimeInterval, reasons: [SpikeReason], peakCPU: Double, peakGPU: Double? = nil,
-                peakTemperature: Double? = nil, peakFanRPM: Double? = nil, peakPower: Double? = nil, apps: [SpikeApp] = []) {
+                peakTemperature: Double? = nil, peakFanRPM: Double? = nil, peakPower: Double? = nil, apps: [SpikeApp] = [],
+                gpuApps: [SpikeApp]? = nil) {
         self.time = time; self.end = end; self.reasons = reasons; self.peakCPU = peakCPU; self.peakGPU = peakGPU
         self.peakTemperature = peakTemperature; self.peakFanRPM = peakFanRPM; self.peakPower = peakPower; self.apps = apps
+        self.gpuApps = gpuApps
     }
 
     public var duration: TimeInterval { max(0, end - time) }
@@ -73,15 +77,18 @@ public struct SpikeEpisode: TimedRecord, Equatable, Identifiable {
 
     /// App dùng dưới mức này thì chưa đủ để coi là nguyên nhân.
     static let minCores = 0.2
+    static let minGPUShare = 0.1
 
     /// Câu giải thích app nào gây ra.
     public var cause: String {
-        let main = apps.filter { $0.cores >= Self.minCores }.map { "\($0.name) (\(Format.decimal($0.cores, 1)) lõi)" }
-        if reasons.contains(.gpu), !reasons.contains(.cpu) {
-            return "macOS không cho biết app nào dùng GPU."
-                + (main.isEmpty ? "" : " Lúc đó đang chạy: " + main.joined(separator: ", "))
+        let cpu = apps.filter { $0.cores >= Self.minCores }.map { "\($0.name) (\(Format.decimal($0.cores, 1)) lõi)" }
+        guard reasons.contains(.gpu) else {
+            return cpu.isEmpty ? "Không rõ app, có thể là tiến trình của macOS" : cpu.joined(separator: ", ")
         }
-        return main.isEmpty ? "Không rõ app, có thể là tiến trình của macOS" : main.joined(separator: ", ")
+        let gpu = (gpuApps ?? []).filter { $0.cores >= Self.minGPUShare }
+            .map { "\($0.name) (GPU \(Format.percentRounded($0.cores)))" }
+        let all = gpu + (reasons.contains(.cpu) ? cpu : [])
+        return all.isEmpty ? "Không rõ app nào dùng GPU" : all.joined(separator: ", ")
     }
 }
 
@@ -96,6 +103,7 @@ public struct SpikeDetector: Sendable {
     private var peakCPU = 0.0
     private var peakGPU: Double?, peakTemperature: Double?, peakFan: Double?, peakPower: Double?
     private var cpuSeconds: [String: Double] = [:]
+    private var gpuSeconds: [String: Double] = [:]
     private var coveredSeconds = 0.0
 
     public init() {}
@@ -125,7 +133,10 @@ public struct SpikeDetector: Sendable {
         peakPower = Self.larger(peakPower, s.systemPower)
         if s.processSeconds > 0 {
             coveredSeconds += s.processSeconds
-            for p in s.processes { cpuSeconds[p.app, default: 0] += p.cpuPercent / 100 * s.processSeconds }
+            for p in s.processes {
+                cpuSeconds[p.app, default: 0] += p.cpuPercent / 100 * s.processSeconds
+                gpuSeconds[p.app, default: 0] += p.gpuPercent / 100 * s.processSeconds
+            }
         }
         return finished
     }
@@ -139,11 +150,15 @@ public struct SpikeDetector: Sendable {
 
     private func episode() -> SpikeEpisode? {
         guard let start, lastHot - start >= SpikeRules.minDuration else { return nil }
-        let top = cpuSeconds.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(Self.maxApps)
+        func top(_ seconds: [String: Double]) -> [SpikeApp] {
+            guard coveredSeconds > 0 else { return [] }
+            return seconds.filter { $0.value > 0 }.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(Self.maxApps)
+                .map { SpikeApp(name: $0.key, cores: $0.value / coveredSeconds) }
+        }
         return SpikeEpisode(time: start, end: lastHot, reasons: SpikeReason.allCases.filter(reasons.contains),
                             peakCPU: peakCPU, peakGPU: peakGPU, peakTemperature: peakTemperature, peakFanRPM: peakFan,
                             peakPower: peakPower,
-                            apps: coveredSeconds > 0 ? top.map { SpikeApp(name: $0.key, cores: $0.value / coveredSeconds) } : [])
+                            apps: top(cpuSeconds), gpuApps: top(gpuSeconds))
     }
 
     private static func larger(_ a: Double?, _ b: Double?) -> Double? {

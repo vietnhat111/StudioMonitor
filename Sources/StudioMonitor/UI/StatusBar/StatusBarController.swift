@@ -73,6 +73,7 @@ final class StatusBarController {
 final class StatusItemController: NSObject, NSPopoverDelegate {
     let kinds: [MenuBarItemKind]
     private let model: AppModel
+    private let actions: AppActions
     private let item: NSStatusItem
     private let popover = NSPopover()
     private var last: (contents: [MenuBarContent], colored: Bool)?
@@ -82,6 +83,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     init(kinds: [MenuBarItemKind], model: AppModel, actions: AppActions) {
         self.kinds = kinds
         self.model = model
+        self.actions = actions
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         if let button = item.button {
@@ -90,9 +92,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.imagePosition = .imageOnly
             button.toolTip = kinds.map(\.title).joined(separator: " · ")
         }
-        let host = NSHostingController(rootView: ItemPopoverView(kinds: kinds, actions: actions).environmentObject(model))
-        host.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = host
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
@@ -119,6 +118,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             popover.performClose(sender)
         } else {
             NSApp.activate(ignoringOtherApps: true)
+            popover.contentViewController = makeContent()
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
@@ -128,7 +128,15 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if kinds.contains(where: ItemPopoverView.showsProcesses) { model.setProcessViewer(viewerID, active: true) }
     }
 
+    /// Dựng nội dung lúc mở, bỏ lúc đóng: để sẵn thì SwiftUI vẫn vẽ lại mỗi lần có số liệu dù không ai xem.
+    private func makeContent() -> NSViewController {
+        let host = NSHostingController(rootView: ItemPopoverView(kinds: kinds, actions: actions).environmentObject(model))
+        host.sizingOptions = [.preferredContentSize]
+        return host
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        popover.contentViewController = nil
         model.setProcessViewer(viewerID, active: false)
     }
 }

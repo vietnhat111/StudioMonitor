@@ -89,7 +89,8 @@ private struct CPUDetail: View {
         let color = Theme.accent(.cpu)
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: Format.percentRounded(s.cpuTotal), caption: "đang dùng", fraction: s.cpuTotal, color: color)
+                LeadRing(text: Format.percentRounded(s.cpuTotal),
+                         parts: [(s.cpuLoad.system, Theme.cpuSystem), (max(0, s.cpuTotal - s.cpuLoad.system), color)])
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Ứng dụng", value: Format.percent(s.cpuLoad.user), dot: color)
                     InfoRow(label: "Hệ thống", value: Format.percent(s.cpuLoad.system), dot: Theme.cpuSystem)
@@ -99,7 +100,7 @@ private struct CPUDetail: View {
             }
         } chart: {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.cpu }, color: color, name: "Tổng"),
-                               SparkSeries(values: ctx.values { $0.cpuSystem }, color: Theme.cpuSystem, name: "Hệ thống", fill: false)],
+                               SparkSeries(values: ctx.values { $0.cpuSystem }, color: Theme.cpuSystem, name: "Hệ thống")],
                       maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago, hover: ctx.hover(Format.percent))
         }
         DetailSections(sections: sections)
@@ -157,7 +158,7 @@ private struct GPUDetail: View {
         let gpu = ctx.snapshot.gpu
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: PopoverTabText.value(.gpu, ctx.snapshot), caption: "đang dùng", fraction: gpu?.device ?? 0, color: color)
+                LeadRing(text: PopoverTabText.value(.gpu, ctx.snapshot), parts: [(gpu?.device ?? 0, color)])
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Dựng hình", value: gpu?.renderer.map(Format.percent) ?? Format.placeholder)
                     InfoRow(label: "Bộ nhớ đang dùng", value: gpu?.memoryBytes.map(Format.memory) ?? Format.placeholder)
@@ -172,6 +173,11 @@ private struct GPUDetail: View {
         } chart: {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.gpu }, color: color)], maxValue: 1, topLabel: "100%",
                       bottomLabel: ctx.ago, hover: ctx.hover(Format.percent))
+        }
+        if ctx.showProcesses {
+            DetailSections(sections: [AnyView(DetailSection(title: "Dùng GPU nhiều nhất") {
+                ProcessMiniList(processes: ctx.snapshot.processes, sort: .gpu)
+            })])
         }
     }
 }
@@ -189,7 +195,9 @@ private struct MemoryDetail: View {
         let free = m.total > m.used ? m.total - m.used : 0
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: Format.percentRounded(m.fraction), caption: "đã dùng", fraction: m.fraction, color: color)
+                LeadRing(text: Format.percentRounded(m.fraction),
+                         parts: [(Double(m.app) / total, Theme.memApp), (Double(m.wired) / total, Theme.memWired),
+                                 (Double(m.compressed) / total, Theme.memCompressed)])
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Đã dùng", value: Format.memory(m.used))
                     InfoRow(label: "Còn trống", value: Format.memory(free))
@@ -207,7 +215,7 @@ private struct MemoryDetail: View {
                 Segment(label: "Đã nén", fraction: Double(m.compressed) / total, value: Format.memory(m.compressed),
                         color: Theme.memCompressed),
                 Segment(label: "Bộ đệm", fraction: 0, value: Format.memory(m.cached), color: Theme.memCache),
-            ])
+            ], showsBar: false)
         } chart: {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%",
                       bottomLabel: ctx.ago, hover: ctx.hover(Format.percent))
@@ -265,8 +273,7 @@ private struct TemperatureDetail: View {
         let lvl = UsageLevel.forCelsius(t.primary)
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: Format.celsius(t.primary), caption: "nóng nhất",
-                           fraction: (t.primary ?? 0) / Theme.temperatureScaleMax, color: Theme.level(lvl))
+                LeadRing(text: Format.celsius(t.primary), parts: [((t.primary ?? 0) / Theme.temperatureScaleMax, Theme.level(lvl))])
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "CPU trung bình", value: Format.celsius(t.cpuAverage))
                     if let gpu = t.gpuMax { InfoRow(label: "GPU nóng nhất", value: Format.celsius(gpu)) }
@@ -361,7 +368,7 @@ private struct DiskDetail: View {
         let color = Theme.accent(.disk)
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: PopoverTabText.value(.disk, s), caption: "đã dùng", fraction: s.diskSpace?.usedFraction ?? 0, color: color)
+                LeadRing(text: PopoverTabText.value(.disk, s), parts: [(s.diskSpace?.usedFraction ?? 0, color)])
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Còn trống", value: s.diskSpace.map { Format.bytes($0.free) } ?? Format.placeholder)
                     InfoRow(label: "Dung lượng", value: s.diskSpace.map { Format.bytes($0.total) } ?? Format.placeholder)

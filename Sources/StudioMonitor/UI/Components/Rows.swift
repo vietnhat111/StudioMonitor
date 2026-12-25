@@ -102,13 +102,13 @@ struct ThinDivider: View {
 
 /// Icon của app theo pid (app có giao diện); tiến trình nền dùng biểu tượng chung.
 struct ProcessIconView: View {
-    let pid: Int32
+    let path: String?
     var size: CGFloat = 16
     @Environment(\.isStaticRender) private var isStatic
 
     var body: some View {
         // Icon app thật (HDR) làm cả ảnh chụp tĩnh bị tối.
-        if !isStatic, let icon = NSRunningApplication(processIdentifier: pid)?.icon {
+        if !isStatic, let path, let icon = IconCache.icon(path: path) {
             Image(nsImage: icon).resizable().frame(width: size, height: size)
         } else {
             GenericProcessIcon(size: size)

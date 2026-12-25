@@ -18,7 +18,7 @@ struct ProcessMiniList: View {
             }
             ForEach(top) { p in
                 HStack(spacing: 8) {
-                    ProcessIconView(pid: p.pid)
+                    ProcessIconView(path: p.appPath)
                     Text(p.name).font(Theme.labelFont).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
                     Text(ProcessValueText.text(p, sort)).font(Theme.valueFont)
@@ -33,6 +33,7 @@ enum ProcessValueText {
     static func text(_ p: ProcessUsage, _ sort: ProcessSort) -> String {
         switch sort {
         case .cpu: return Format.percentValue(p.cpuPercent)
+        case .gpu: return Format.percentValue(p.gpuPercent)
         case .memory: return Format.memory(p.memoryBytes)
         case .disk: return Format.rate(p.diskBytesPerSecond)
         case .power: return Format.preciseWatts(p.watts)
@@ -48,10 +49,10 @@ struct ProcessTable: View {
     @State private var pending: ProcessUsage?
 
     private static let limit = 15
-    private static let columnWidth: CGFloat = 92
+    private static let columnWidth: CGFloat = 78
     private static let barWidth: CGFloat = 70
     private static let columns: [(sort: ProcessSort, title: String)] = [
-        (.cpu, "CPU"), (.memory, "Bộ nhớ"), (.disk, "Ổ đĩa"), (.power, "Điện (CPU)"),
+        (.cpu, "CPU"), (.gpu, "GPU"), (.memory, "Bộ nhớ"), (.disk, "Ổ đĩa"), (.power, "Điện (CPU)"),
     ]
 
     var body: some View {
@@ -88,6 +89,7 @@ struct ProcessTable: View {
     static func amount(_ p: ProcessUsage, _ sort: ProcessSort) -> Double {
         switch sort {
         case .cpu: return p.cpuPercent
+        case .gpu: return p.gpuPercent
         case .memory: return Double(p.memoryBytes)
         case .disk: return p.diskBytesPerSecond
         case .power: return p.watts
@@ -132,7 +134,7 @@ private struct ProcessRow: View {
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
-                ProcessIconView(pid: process.pid, size: 18)
+                ProcessIconView(path: process.appPath, size: 18)
                 Text(process.name).font(Theme.labelFont).lineLimit(1).truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,7 +147,7 @@ private struct ProcessRow: View {
             }
             Button(action: onClose) { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
-                .opacity(hovering ? 1 : 0)
+                .opacity(hovering && !process.isSystem ? 1 : 0).disabled(process.isSystem)
                 .help("Tắt \(process.name) (PID \(String(process.pid)))").accessibilityLabel("Tắt \(process.name)")
                 .frame(width: Self.closeWidth)
         }

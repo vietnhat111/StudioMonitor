@@ -114,6 +114,19 @@ struct DetailSection<Content: View>: View {
     }
 }
 
+/// Số chính nằm giữa vòng nhiều màu — phần đầu của các bảng có mức phần trăm.
+struct LeadRing: View {
+    let text: String
+    let parts: [(fraction: Double, color: Color)]
+    @Environment(\.isWideDetail) private var wide
+
+    var body: some View {
+        SegmentRing(parts: parts, size: wide ? 128 : 100, lineWidth: wide ? 14 : 11) {
+            Text(text).font(.system(size: wide ? 25 : 20, weight: .semibold).monospacedDigit())
+        }
+    }
+}
+
 /// Số chính của một chỉ số kèm thanh mức — một chỗ duy nhất hiện con số này trong popover và trang chi tiết.
 struct LeadNumber: View {
     let text: String

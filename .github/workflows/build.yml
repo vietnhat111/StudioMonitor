@@ -55,6 +55,21 @@ jobs:
           if kill -0 $PID 2>/dev/null; then echo "CÁCH MỚI: không thoát"; kill -9 $PID; exit 1; fi
           echo "CÁCH MỚI: thoát sau $(( $(date +%s) - START )) giây (gồm 4 giây chờ mở bảng)"
 
+      # Mở cửa sổ thật với số liệu thật: đo CPU của app, lấy mẫu xem hàm nào nặng, chụp bảng tiến trình.
+      - name: Đo CPU khi mở cửa sổ
+        run: |
+          APP=dist/StudioMonitor.app/Contents/MacOS/StudioMonitor
+          secs() { ps -o time= -p $1 | awk -F: '{print $1*60+$2}'; }
+          $APP --show-dashboard & PID=$!
+          sleep 25
+          A=$(secs $PID); sleep 30; B=$(secs $PID)
+          echo "ĐO CPU mở cửa sổ: $(echo "($B-$A)/30*100" | bc -l | cut -c1-5)% một lõi"
+          sample $PID 10 -file /tmp/sample.txt >/dev/null 2>&1 || true
+          sed -n '/Sort by top of stack/,/Binary Images/p' /tmp/sample.txt | head -40
+          echo "--- cây gọi hàm"; grep -E "^ +[+!:| ]*[0-9]{2,} " /tmp/sample.txt | grep -E "StudioMonitor\)|SwiftUI|AttributeGraph" | sort -t' ' -k1,1 | awk '{print substr($0,1,170)}' | head -70
+          mkdir -p previews; screencapture -x "$PWD/previews/live-real.png" || true
+          kill $PID || true
+
       # Chạy app thật, ép CPU bận 30 giây bằng "yes": nhật ký phải ghi được đợt đó kèm tên "yes".
       - name: Thử nhật ký với app thật
         run: |

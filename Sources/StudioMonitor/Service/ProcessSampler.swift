@@ -2,13 +2,15 @@ import Darwin
 import Foundation
 import StudioCore
 
-/// Liệt kê tiến trình với % CPU và bộ nhớ. Tiến trình của hệ thống/người dùng khác
-/// có thể không đọc được khi không có quyền admin — khi đó bỏ qua.
+/// Liệt kê tiến trình với % CPU, % GPU, bộ nhớ. Tiến trình của hệ thống không đọc được bằng API thường
+/// thì lấy qua `SystemProcessSampler`.
 final class ProcessSampler {
     private var previousCPU: [pid_t: UInt64] = [:]
     private var previousDisk: [pid_t: UInt64] = [:]
     private var previousEnergy: [pid_t: UInt64] = [:]
     private var previousTime: UInt64 = 0
+    private let gpu = ProcessGPUSampler()
+    private let system = SystemProcessSampler()
     private let timebase: (numer: Double, denom: Double) = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -55,8 +57,13 @@ final class ProcessSampler {
         previousDisk = currentDisk
         previousEnergy = currentEnergy
 
-        // Chỉ tra tên cho các tiến trình hiển thị.
+        items += system.sample(time: Double(now) / 1e9, known: Set(current.keys))
+        let gpuPercent = gpu.sample(elapsedNanos: elapsed)
+        for i in items.indices { items[i].gpuPercent = gpuPercent[items[i].pid] ?? 0 }
+
+        // Chỉ tra tên cho các tiến trình hiển thị (tiến trình hệ thống đã có sẵn tên).
         return TopProcesses.union(items, limit: limit).map {
+            guard !$0.isSystem else { return $0 }
             var p = $0
             p.name = name(of: p.pid)
             p.appPath = AppIdentity.bundlePath(executable: executablePath(of: p.pid))
@@ -70,6 +77,8 @@ final class ProcessSampler {
         previousDisk.removeAll()
         previousEnergy.removeAll()
         previousTime = 0
+        gpu.reset()
+        system.reset()
     }
 
     static func terminate(pid: pid_t) -> Bool {

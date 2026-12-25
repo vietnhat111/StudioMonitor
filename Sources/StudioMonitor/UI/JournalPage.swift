@@ -44,7 +44,7 @@ private struct RunawayCard: View {
 
     private func row(_ a: RunawayApp, isActive: Bool) -> some View {
         HStack(spacing: 12) {
-            AppIconView(path: a.path)
+            ProcessIconView(path: a.path, size: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(a.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
                 Text((isActive ? "Đang chạy, từ " : "") + Date(timeIntervalSince1970: a.time)
@@ -153,7 +153,7 @@ private struct AppUsageCard: View {
                 header
                 ThinDivider()
                 ForEach(apps) { row($0, peak: peak) }
-                EmptyNote(text: "Chỉ tính phần CPU vì macOS không cho biết điện GPU của từng app. Tiến trình riêng của macOS không đọc được nên không có ở đây.")
+                EmptyNote(text: "Điện chỉ tính phần CPU, chưa gồm GPU. Tiến trình riêng của macOS có thời gian CPU nhưng không đọc được điện.")
                     .padding(.top, 4)
             }
         }
@@ -177,7 +177,7 @@ private struct AppUsageCard: View {
     private func row(_ a: AppUsageTotal, peak: Double) -> some View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                AppIconView(path: a.path)
+                ProcessIconView(path: a.path, size: 18)
                 Text(a.name).font(Theme.labelFont).lineLimit(1).truncationMode(.middle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -190,20 +190,5 @@ private struct AppUsageCard: View {
         }
         .font(Theme.labelFont.monospacedDigit())
         .padding(.vertical, 3)
-    }
-}
-
-/// Icon theo đường dẫn app; không thuộc app nào thì dùng biểu tượng chung.
-private struct AppIconView: View {
-    let path: String?
-    @Environment(\.isStaticRender) private var isStatic
-    private static let size: CGFloat = 18
-
-    var body: some View {
-        if !isStatic, let path, FileManager.default.fileExists(atPath: path) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: Self.size, height: Self.size)
-        } else {
-            GenericProcessIcon(size: Self.size)
-        }
     }
 }

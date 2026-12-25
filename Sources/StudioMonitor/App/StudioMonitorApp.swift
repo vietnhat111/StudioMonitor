@@ -70,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let first = AIEngine.allCases.flatMap({ model.aiEngines[$0]?.models ?? [] }).first { model.measureAI(first) }
             }
         case "settings": dashboard.show(settings: .menuBar)
+        case nil where CommandLine.arguments.contains("--show-dashboard"): dashboard.show()
         case "alerts": dashboard.show(settings: .alerts)
         case "quit":
             // Thoát khi bảng Cài đặt đang mở, đúng tình huống tự cập nhật từng bị treo.
@@ -148,6 +149,11 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         setVisible(false)
+        // Bỏ hẳn cửa sổ để SwiftUI ngừng vẽ; mở lại sẽ dựng mới đúng vị trí cũ.
+        window?.delegate = nil
+        let closing = window
+        window = nil
+        DispatchQueue.main.async { closing?.contentViewController = nil }
     }
 
     func windowDidMiniaturize(_ notification: Notification) {

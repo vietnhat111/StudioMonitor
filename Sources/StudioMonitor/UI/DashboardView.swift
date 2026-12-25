@@ -49,7 +49,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     }
 
     /// Trang nào kèm bảng tiến trình.
-    var showsProcessTable: Bool { [.overview, .cpu, .memory, .disk, .power, .all].contains(self) }
+    var showsProcessTable: Bool { [.overview, .cpu, .gpu, .memory, .disk, .power, .all].contains(self) }
 
     /// Trang nào có biểu đồ theo khoảng thời gian (hiện nút chọn khoảng và xuất CSV).
     var usesRange: Bool { ![.ports, .journal, .ai].contains(self) }

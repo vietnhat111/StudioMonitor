@@ -112,12 +112,12 @@ struct SparkArea: View {
                     let down = mirrored && i == 1
                     if s.fill || mirrored {
                         SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: true)
-                            .fill(LinearGradient(colors: [s.color.opacity(0.40), s.color.opacity(0.14)],
+                            .fill(LinearGradient(colors: [s.color.opacity(showsAxis ? 0.50 : 0.75), s.color.opacity(showsAxis ? 0.18 : 0.30)],
                                                  startPoint: down ? .bottom : .top,
                                                  endPoint: down ? .top : .bottom))
                     }
                     SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: false)
-                        .stroke(s.color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round,
+                        .stroke(s.color, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round,
                                                             dash: s.dashed ? [4, 3] : []))
                 }
                 if let hover {

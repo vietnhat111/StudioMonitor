@@ -68,10 +68,10 @@ enum SampleData {
 
     static let processes: [ProcessUsage] = [
         ProcessUsage(pid: getpid(), name: "Studio Monitor", cpuPercent: 1.2, memoryBytes: 64_000_000),
-        ProcessUsage(pid: 501, name: "Xcode", cpuPercent: 84.3, memoryBytes: 3_900_000_000, diskBytesPerSecond: 12_400_000, watts: 3.4),
+        ProcessUsage(pid: 501, name: "Xcode", cpuPercent: 84.3, memoryBytes: 3_900_000_000, diskBytesPerSecond: 12_400_000, watts: 3.4, gpuPercent: 4.2),
         ProcessUsage(pid: 502, name: "Google Chrome Helper (Renderer)", cpuPercent: 22.8, memoryBytes: 1_250_000_000),
-        ProcessUsage(pid: 503, name: "WindowServer", cpuPercent: 12.1, memoryBytes: 860_000_000),
-        ProcessUsage(pid: 504, name: "Final Cut Pro", cpuPercent: 9.4, memoryBytes: 5_400_000_000, diskBytesPerSecond: 38_000_000, watts: 0.62),
+        ProcessUsage(pid: 503, name: "WindowServer", cpuPercent: 12.1, memoryBytes: 860_000_000, gpuPercent: 16.8),
+        ProcessUsage(pid: 504, name: "Final Cut Pro", cpuPercent: 9.4, memoryBytes: 5_400_000_000, diskBytesPerSecond: 38_000_000, watts: 0.62, gpuPercent: 24.5),
         ProcessUsage(pid: 505, name: "kernel_task", cpuPercent: 6.2, memoryBytes: 2_100_000_000, diskBytesPerSecond: 2_100_000),
         ProcessUsage(pid: 506, name: "Parallels Desktop", cpuPercent: 3.3, memoryBytes: 8_200_000_000),
     ]
@@ -114,9 +114,11 @@ enum SampleData {
             SpikeEpisode(time: now - 5_400, end: now - 4_980, reasons: [.cpu, .temperature], peakCPU: 0.92, peakTemperature: 88,
                          peakFanRPM: 1_420, peakPower: 142, apps: [SpikeApp(name: "Xcode", cores: 13.6), SpikeApp(name: "Google Chrome", cores: 0.8)]),
             SpikeEpisode(time: now - 90_000, end: now - 89_100, reasons: [.gpu, .fan], peakCPU: 0.31, peakGPU: 0.98, peakTemperature: 84,
-                         peakFanRPM: 2_150, peakPower: 176, apps: [SpikeApp(name: "Final Cut Pro", cores: 3.1)]),
+                         peakFanRPM: 2_150, peakPower: 176, apps: [SpikeApp(name: "Final Cut Pro", cores: 3.1)],
+                         gpuApps: [SpikeApp(name: "Final Cut Pro", cores: 0.82)]),
             SpikeEpisode(time: now - 172_000, end: now - 171_940, reasons: [.gpu], peakCPU: 0.12, peakGPU: 0.81, peakTemperature: 66,
-                         peakFanRPM: 1_040, peakPower: 71, apps: [SpikeApp(name: "Ollama", cores: 0.6)]),
+                         peakFanRPM: 1_040, peakPower: 71, apps: [SpikeApp(name: "Ollama", cores: 0.6)],
+                         gpuApps: [SpikeApp(name: "Ollama", cores: 0.74)]),
             SpikeEpisode(time: now - 260_000, end: now - 259_970, reasons: [.cpu], peakCPU: 0.58, peakTemperature: 71,
                          peakFanRPM: 1_050, peakPower: 64),
         ]

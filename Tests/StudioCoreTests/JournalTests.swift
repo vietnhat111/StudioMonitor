@@ -59,8 +59,11 @@ final class JournalTests: XCTestCase {
     }
 
     func testGPUEpisodeDoesNotBlameCPUApp() {
-        let e = SpikeEpisode(time: 0, end: 60, reasons: [.gpu, .fan], peakCPU: 0.3, apps: [SpikeApp(name: "Final Cut Pro", cores: 3)])
-        XCTAssertEqual(e.cause, "macOS không cho biết app nào dùng GPU. Lúc đó đang chạy: Final Cut Pro (3,0 lõi)")
+        let old = SpikeEpisode(time: 0, end: 60, reasons: [.gpu, .fan], peakCPU: 0.3, apps: [SpikeApp(name: "Mail", cores: 3)])
+        XCTAssertEqual(old.cause, "Không rõ app nào dùng GPU", "không đổ cho app chỉ dùng CPU")
+        let new = SpikeEpisode(time: 0, end: 60, reasons: [.gpu], peakCPU: 0.3, apps: [SpikeApp(name: "Mail", cores: 3)],
+                               gpuApps: [SpikeApp(name: "Final Cut Pro", cores: 0.82), SpikeApp(name: "Dock", cores: 0.01)])
+        XCTAssertEqual(new.cause, "Final Cut Pro (GPU 82%)")
     }
 
     func testUsageRecorderSlicesAndRank() {
