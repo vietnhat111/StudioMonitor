@@ -4,7 +4,14 @@ Cách đánh số: bản thử giữ nguyên số phiên bản, chỉ tăng số
 Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.5.x, có tính năng → 1.x, làm lại lớn → 2.0.
 
 ## Chưa phát hành
+### Sửa lỗi
+- Bộ nhớ ghi 39 GB trên máy 36 GB: RAM giờ tính 1 GB = 1024³ như Apple.
+- GPU hay tụt về 0%: dùng mức trung bình giữa hai lần đọc thay cho số tức thời của driver.
+- "Nóng nhất" ở Nhận xét thấp hơn thẻ Nhiệt độ: giữ lại đỉnh thật của từng phút.
+- Nhãn "100%" nằm dưới đáy biểu đồ.
+
 ### Cải thiện
+- Cửa sổ chính: thanh bên liền cửa sổ, thẻ tách rõ khỏi nền, biểu đồ lớn có trục số và trục giờ.
 - Thanh menu gọn và đều hơn: mặc định mỗi ô hai dòng (nhãn nhỏ, số ở dưới), căn trái, cùng cỡ chữ, làm tròn số. Màu chỉ hiện khi có cảnh báo hoặc ở biểu đồ. Ô đã tự chọn kiểu thì giữ nguyên.
 - Cài đặt → Thanh menu: "Kiểu cho mọi ô" đổi tất cả một lần.
 

@@ -79,8 +79,7 @@ private enum DashLayout {
     static let sidebarWidth: CGFloat = 228
     static let gap: CGFloat = 16
     static let outer: CGFloat = 14
-    /// Khoảng hở dưới 3 nút cửa sổ; vùng thanh tiêu đề đã được hệ thống chừa sẵn.
-    static let titlebarGap: CGFloat = 4
+    static let contentMargin: CGFloat = 20
     static let activityHeight: CGFloat = 210
     static let detailChartHeight: CGFloat = 150
     static let statSparkHeight: CGFloat = 34
@@ -88,7 +87,7 @@ private enum DashLayout {
     static let minSize = CGSize(width: 1080, height: 680)
 }
 
-/// Cửa sổ dashboard: thanh bên nổi kiểu kính + nội dung từng trang.
+/// Cửa sổ dashboard: thanh bên liền cửa sổ + nội dung từng trang.
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var state: DashboardState
@@ -96,25 +95,27 @@ struct DashboardView: View {
     var scrollable = true
 
     var body: some View {
-        HStack(alignment: .top, spacing: DashLayout.gap) {
+        HStack(alignment: .top, spacing: 0) {
             DashboardSidebar(page: $state.page) { state.showSettings = true }
                 .frame(width: DashLayout.sidebarWidth)
-                .frame(maxHeight: scrollable ? .infinity : nil, alignment: .top)
-                .padding(.top, scrollable ? DashLayout.titlebarGap : DashLayout.outer)
-                .padding(.bottom, DashLayout.outer)
-            if scrollable {
-                ScrollView { content.padding(.bottom, DashLayout.gap) }
-                    .softTopEdge()
-                    .safeAreaInset(edge: .top, spacing: 0) { toolbar.padding(.top, DashLayout.titlebarGap) }
-            } else {
-                VStack(spacing: 0) {
-                    toolbar
-                    content
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(SidebarBackground())
+            Group {
+                if scrollable {
+                    ScrollView { content.padding(.bottom, DashLayout.gap) }
+                        .softTopEdge()
+                        .safeAreaInset(edge: .top, spacing: 0) { toolbar }
+                } else {
+                    VStack(spacing: 0) {
+                        toolbar
+                        content
+                    }
+                    .padding(.vertical, DashLayout.outer)
                 }
-                .padding(.vertical, DashLayout.outer)
             }
+            .padding(.horizontal, DashLayout.contentMargin)
         }
-        .padding(.horizontal, DashLayout.outer)
+        .fixedSize(horizontal: false, vertical: !scrollable)
         .environment(\.infoRowWidth, DashLayout.infoRowWidth)
         .frame(minWidth: DashLayout.minSize.width, minHeight: scrollable ? DashLayout.minSize.height : nil, alignment: .top)
         .background(DashboardBackdrop())
@@ -152,7 +153,7 @@ struct DashboardView: View {
         let info = model.systemInfo
         switch state.page {
         case .overview, .all:
-            return [info.chip, info.coreText, Format.bytes(info.memoryBytes), info.osVersion]
+            return [info.chip, info.coreText, Format.memory(info.memoryBytes), info.osVersion]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
         case .ports:
             return "Tốc độ đang chạy của từng thiết bị"
@@ -179,18 +180,24 @@ struct DashboardView: View {
     }
 }
 
-/// Nền cửa sổ: màu nền hệ thống + quầng màu nhấn rất nhẹ để thẻ kính nổi lên.
+/// Nền trang: xám rất nhạt để thẻ trắng nổi rõ (nền tối thì theo hệ thống).
 private struct DashboardBackdrop: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor)
-            LinearGradient(colors: [Theme.tint.opacity(scheme == .dark ? 0.10 : 0.07), .clear,
-                                    Theme.tint.opacity(scheme == .dark ? 0.05 : 0.04)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-        .ignoresSafeArea()
+        (scheme == .dark ? Color(nsColor: .windowBackgroundColor) : Color(red: 0.953, green: 0.957, blue: 0.969))
+            .ignoresSafeArea()
+    }
+}
+
+/// Nền thanh bên chạy suốt chiều cao cửa sổ, ôm luôn 3 nút cửa sổ như app của macOS.
+private struct SidebarBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        (scheme == .dark ? Color.white.opacity(0.04) : Color(red: 0.918, green: 0.925, blue: 0.945))
+            .overlay(alignment: .trailing) { Color.primary.opacity(0.08).frame(width: 1) }
+            .ignoresSafeArea()
     }
 }
 
@@ -202,7 +209,6 @@ private struct DashboardSidebar: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
         Group {
             VStack(alignment: .leading, spacing: 2) {
                 machine
@@ -220,7 +226,6 @@ private struct DashboardSidebar: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassSurface(shape)
     }
 
     private var machine: some View {
@@ -363,10 +368,7 @@ private struct StatCard: View {
                             .opacity(hovering ? 1 : 0)
                     }
                     HeroNumber(text: PopoverTabText.value(kind, model.snapshot), size: 30)
-                    ViewThatFits(in: .horizontal) {
-                        caption(short: false)
-                        caption(short: true)
-                    }
+                    caption
                     SparkArea(series: [SparkSeries(values: OverviewStats.values(kind, model.chart), color: Theme.tint)],
                               maxValue: OverviewStats.scale(kind), height: DashLayout.statSparkHeight)
                 }
@@ -379,8 +381,8 @@ private struct StatCard: View {
         .help("Xem chi tiết \(kind.title)")
     }
 
-    private func caption(short: Bool) -> some View {
-        Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range, short: short))
+    private var caption: some View {
+        Text(OverviewStats.caption(kind, chart: model.chart, range: model.settings.range))
             .font(Theme.captionFont).foregroundStyle(.secondary).lineLimit(1)
     }
 }
@@ -424,14 +426,11 @@ enum OverviewStats {
         }
     }
 
-    /// "Trung bình 24% · Cao nhất 81%" cho khoảng đang chọn; thẻ hẹp chỉ ghi mức cao nhất.
-    static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange, short: Bool = false) -> String {
-        let f = field(kind)
-        guard let avg = HistoryDownsampler.average(chart, f), let peak = HistoryDownsampler.peak(chart, f) else {
-            return "Chưa có lịch sử \(range.title)"
-        }
-        if short { return "Cao nhất \(format(kind, peak))" }
-        return "Trung bình \(format(kind, avg)) · Cao nhất \(format(kind, peak))"
+    /// "Cao nhất 81%" trong khoảng đang chọn.
+    static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange) -> String {
+        let value: (HistoryBucket) -> Double? = kind == .temperature ? { $0.peakTemperature } : field(kind)
+        guard let peak = HistoryDownsampler.peak(chart, value) else { return "Chưa có lịch sử \(range.title)" }
+        return "Cao nhất \(format(kind, peak))"
     }
 }
 
@@ -444,7 +443,7 @@ private struct ActivityCard: View {
             SparkSeries(values: OverviewStats.values(.cpu, model.chart), color: Theme.tint, name: "CPU"),
             SparkSeries(values: OverviewStats.values(.gpu, model.chart), color: Theme.second, name: "GPU", fill: false),
             SparkSeries(values: OverviewStats.values(.memory, model.chart), color: Theme.neutral, name: "Bộ nhớ",
-                        fill: false, dashed: true),
+                        fill: false),
         ]
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
@@ -461,8 +460,10 @@ private struct ActivityCard: View {
                 }
                 SparkArea(series: series, maxValue: 1, height: DashLayout.activityHeight,
                           topLabel: "100%", bottomLabel: model.settings.range.agoCaption,
-                          hover: ChartHover(times: model.chartTimes, format: Format.percent,
-                                            timeStyle: model.settings.range.hoverTimeStyle))
+                          hover: ChartHover(times: model.chartTimes, format: Format.percentRounded,
+                                            timeStyle: model.settings.range.hoverTimeStyle,
+                                            axisStyle: model.settings.range.axisTimeStyle))
+                    .environment(\.chartAxis, true)
             }
         }
     }
@@ -508,6 +509,7 @@ private struct MetricPage: View {
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.sparkHeight, DashLayout.detailChartHeight)
             .environment(\.isWideDetail, page.kinds.count == 1)
+            .environment(\.chartAxis, true)
             if page == .temperature {
                 GlassCard { ThrottleCard(pressure: model.snapshot?.thermalPressure, report: model.throttleReport) }
             }
@@ -643,13 +645,16 @@ struct InsightsCard: View {
                     Text("từ lịch sử 7 ngày").font(Theme.captionFont).foregroundStyle(.secondary)
                     Spacer()
                 }
-                let rows = stride(from: 0, to: insights.count, by: 3).map { Array(insights[$0..<min($0 + 3, insights.count)]) }
+                // 2 hoặc 4 nhận xét thì chia hai cột, để không có ô lẻ loi ở hàng cuối.
+                let columns = [2, 4].contains(insights.count) ? 2 : 3
+                let rows = stride(from: 0, to: insights.count, by: columns).map { Array(insights[$0..<min($0 + columns, insights.count)]) }
                 VStack(spacing: 10) {
                     ForEach(rows.indices, id: \.self) { r in
                         HStack(alignment: .top, spacing: 10) {
                             ForEach(rows[r]) { InsightChip(insight: $0) }
-                            ForEach(0..<(3 - rows[r].count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                            ForEach(0..<(columns - rows[r].count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -683,7 +688,7 @@ struct InsightChip: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

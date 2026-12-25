@@ -33,7 +33,7 @@ enum ProcessValueText {
     static func text(_ p: ProcessUsage, _ sort: ProcessSort) -> String {
         switch sort {
         case .cpu: return Format.percentValue(p.cpuPercent)
-        case .memory: return Format.bytes(p.memoryBytes)
+        case .memory: return Format.memory(p.memoryBytes)
         case .disk: return Format.rate(p.diskBytesPerSecond)
         case .power: return Format.preciseWatts(p.watts)
         }

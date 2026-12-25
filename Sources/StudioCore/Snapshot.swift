@@ -7,6 +7,11 @@ public struct GPUUsage: Equatable, Sendable {
     public init(device: Double, renderer: Double?, memoryBytes: UInt64?) {
         self.device = device; self.renderer = renderer; self.memoryBytes = memoryBytes
     }
+
+    /// Thay số tức thời của driver (hay tụt về 0 khi hai app cùng đọc) bằng mức trung bình đo được.
+    public func measured(_ active: Double?) -> GPUUsage {
+        GPUUsage(device: active ?? device, renderer: renderer, memoryBytes: memoryBytes)
+    }
 }
 
 public struct IORates: Equatable, Sendable {

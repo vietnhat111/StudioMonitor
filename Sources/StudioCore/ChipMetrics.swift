@@ -21,6 +21,8 @@ public struct ChipMetrics: Equatable, Sendable {
     public var clusters: [ClusterFrequency]
     public var gpuMHz: Double?
     public var gpuMaxMHz: Double?
+    /// Phần thời gian GPU chạy giữa hai lần đọc (0…1).
+    public var gpuActive: Double?
     /// Watt; nil nếu chip không có kênh tương ứng.
     public var cpuPower: Double?
     public var gpuPower: Double?
@@ -37,7 +39,7 @@ public struct ChipMetrics: Equatable, Sendable {
     }
 
     public var isEmpty: Bool {
-        clusters.isEmpty && gpuMHz == nil && cpuPower == nil && gpuPower == nil && anePower == nil && dramPower == nil && bandwidth == nil
+        clusters.isEmpty && gpuMHz == nil && gpuActive == nil && cpuPower == nil && gpuPower == nil && anePower == nil && dramPower == nil && bandwidth == nil
     }
 
     /// Tần số CPU chung: trung bình các cụm có tải (để hiện một con số).
@@ -103,6 +105,13 @@ public enum FrequencyTable {
         guard let top = nonZero.max() else { return [] }
         let divisor = top > 1e8 ? 1e6 : (top > 1e5 ? 1e3 : 1)
         return nonZero.map { $0 / divisor }
+    }
+
+    /// Phần thời gian ở các mức đang chạy (0…1); nil nếu không có số liệu.
+    public static func activeFraction(_ states: [(name: String, residency: Int64)]) -> Double? {
+        let total = states.reduce(0.0) { $0 + Double(max(0, $1.residency)) }
+        guard total > 0 else { return nil }
+        return states.filter { !isIdle($0.name) }.reduce(0.0) { $0 + Double(max(0, $1.residency)) } / total
     }
 
     /// Mức "không chạy" trong bảng trạng thái hiệu năng.

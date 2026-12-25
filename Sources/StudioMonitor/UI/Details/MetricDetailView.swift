@@ -39,7 +39,7 @@ struct MetricDetailView: View {
         switch kind {
         case .cpu: return [info.chip, info.coreText].filter { !$0.isEmpty }.joined(separator: " · ")
         case .gpu: return info.gpuCores.map { "\($0) lõi GPU" } ?? info.chip
-        case .memory: return "\(Format.bytes(info.memoryBytes)) bộ nhớ hợp nhất"
+        case .memory: return "\(Format.memory(info.memoryBytes)) bộ nhớ hợp nhất"
         case .temperature: return s.map { "\($0.temperatures.sensorCount) cảm biến" } ?? ""
         case .network:
             guard let i = s?.networkInterface else { return "Không có kết nối" }
@@ -74,7 +74,7 @@ struct DetailContext {
     var ago: String { range.agoCaption }
     /// Chú thích rê chuột cho biểu đồ lịch sử.
     func hover(_ format: @escaping (Double) -> String) -> ChartHover {
-        ChartHover(times: times, format: format, timeStyle: range.hoverTimeStyle)
+        ChartHover(times: times, format: format, timeStyle: range.hoverTimeStyle, axisStyle: range.axisTimeStyle)
     }
     var peakCaption: String { "Cao nhất \(range.title)" }
 }
@@ -160,7 +160,7 @@ private struct GPUDetail: View {
                 LeadNumber(text: PopoverTabText.value(.gpu, ctx.snapshot), caption: "đang dùng", fraction: gpu?.device ?? 0, color: color)
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Dựng hình", value: gpu?.renderer.map(Format.percent) ?? Format.placeholder)
-                    InfoRow(label: "Bộ nhớ đang dùng", value: gpu?.memoryBytes.map { Format.bytes($0) } ?? Format.placeholder)
+                    InfoRow(label: "Bộ nhớ đang dùng", value: gpu?.memoryBytes.map(Format.memory) ?? Format.placeholder)
                     if let t = ctx.snapshot.temperatures.gpuMax { InfoRow(label: "Nhiệt độ", value: Format.celsius(t)) }
                     if let chip = ctx.snapshot.chip {
                         if let mhz = chip.gpuMHz { InfoRow(label: "Tần số", value: Format.frequency(mhz)) }
@@ -191,9 +191,9 @@ private struct MemoryDetail: View {
             HStack(spacing: 18) {
                 LeadNumber(text: Format.percentRounded(m.fraction), caption: "đã dùng", fraction: m.fraction, color: color)
                 VStack(spacing: Theme.rowSpacing) {
-                    InfoRow(label: "Đã dùng", value: Format.bytes(m.used))
-                    InfoRow(label: "Còn trống", value: Format.bytes(free))
-                    InfoRow(label: "Bộ nhớ ảo (swap)", value: Format.bytes(s.swapUsed),
+                    InfoRow(label: "Đã dùng", value: Format.memory(m.used))
+                    InfoRow(label: "Còn trống", value: Format.memory(free))
+                    InfoRow(label: "Bộ nhớ ảo (swap)", value: Format.memory(s.swapUsed),
                             valueColor: s.swapUsed > 0 ? Theme.level(.warning) : nil)
                     if let p = s.memoryFreePercent {
                         InfoRow(label: "Áp lực", value: MemoryPressureText.describe(freePercent: p),
@@ -202,11 +202,11 @@ private struct MemoryDetail: View {
                 }
             }
             SegmentBar(segments: [
-                Segment(label: "Ứng dụng", fraction: Double(m.app) / total, value: Format.bytes(m.app), color: Theme.memApp),
-                Segment(label: "Hệ thống", fraction: Double(m.wired) / total, value: Format.bytes(m.wired), color: Theme.memWired),
-                Segment(label: "Đã nén", fraction: Double(m.compressed) / total, value: Format.bytes(m.compressed),
+                Segment(label: "Ứng dụng", fraction: Double(m.app) / total, value: Format.memory(m.app), color: Theme.memApp),
+                Segment(label: "Hệ thống", fraction: Double(m.wired) / total, value: Format.memory(m.wired), color: Theme.memWired),
+                Segment(label: "Đã nén", fraction: Double(m.compressed) / total, value: Format.memory(m.compressed),
                         color: Theme.memCompressed),
-                Segment(label: "Bộ đệm", fraction: 0, value: Format.bytes(m.cached), color: Theme.memCache),
+                Segment(label: "Bộ đệm", fraction: 0, value: Format.memory(m.cached), color: Theme.memCache),
             ])
         } chart: {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%",
@@ -270,7 +270,7 @@ private struct TemperatureDetail: View {
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "CPU trung bình", value: Format.celsius(t.cpuAverage))
                     if let gpu = t.gpuMax { InfoRow(label: "GPU nóng nhất", value: Format.celsius(gpu)) }
-                    InfoRow(label: ctx.peakCaption, value: Format.celsius(ctx.peak { $0.temperature }))
+                    InfoRow(label: ctx.peakCaption, value: Format.celsius(ctx.peak { $0.peakTemperature }))
                     if let p = ctx.snapshot.thermalPressure {
                         InfoRow(label: "Tình trạng", value: p.title, valueColor: Theme.level(p.level))
                     }

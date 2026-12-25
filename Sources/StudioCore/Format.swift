@@ -11,11 +11,16 @@ public enum Format {
     static let unitStep = 1000.0
     public static let placeholder = "—"
 
-    public static func bytes(_ value: Double) -> String {
+    /// Bộ nhớ RAM: 1 GB = 1024³ như Apple ghi trên máy ("36 GB"). Ổ đĩa và mạng dùng `bytes` (1 GB = 1000³).
+    public static func memory(_ value: UInt64) -> String { scaled(Double(value), step: 1024) }
+
+    public static func bytes(_ value: Double) -> String { scaled(value, step: unitStep) }
+
+    private static func scaled(_ value: Double, step: Double) -> String {
         guard value.isFinite, value >= 0 else { return placeholder }
         var x = value
         var i = 0
-        while x >= unitStep && i < units.count - 1 { x /= unitStep; i += 1 }
+        while x >= step && i < units.count - 1 { x /= step; i += 1 }
         if i == 0 { return "\(Int(x)) B" }
         return decimal(x, x < 10 ? 1 : 0) + " " + units[i]
     }

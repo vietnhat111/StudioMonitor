@@ -16,9 +16,11 @@ struct ChartHover {
     let times: [Date]
     let format: (Double) -> String
     var timeStyle: Date.FormatStyle = .dateTime.hour().minute()
+    /// Kiểu ghi giờ dưới trục (gọn hơn chú thích rê chuột).
+    var axisStyle: Date.FormatStyle = .dateTime.hour().minute()
 }
 
-/// Biểu đồ vùng tô gradient, gọn, không trục. `mirrored`: chuỗi thứ 2 vẽ ngược xuống dưới (vào/ra).
+/// Biểu đồ vùng tô gradient. Mặc định gọn, không trục; môi trường `chartAxis` bật trục số và trục giờ (trang lớn). `mirrored`: chuỗi thứ 2 vẽ ngược xuống dưới (vào/ra).
 /// Giá trị nil = không có số liệu → biểu đồ ngắt đoạn. Có `hover` thì rê chuột hiện đường dóng và giá trị.
 struct SparkArea: View {
     let series: [SparkSeries]
@@ -32,6 +34,7 @@ struct SparkArea: View {
 
     @State private var hoverIndex: Int?
     @Environment(\.sparkHeight) private var envHeight
+    @Environment(\.chartAxis) private var showsAxis
 
     private var scaleMax: Double {
         if let maxValue, maxValue > 0 { return maxValue }
@@ -42,14 +45,59 @@ struct SparkArea: View {
     private var count: Int { series.map(\.values.count).max() ?? 0 }
 
     var body: some View {
+        if showsAxis, let hover { axisChart(hover) } else { compactChart }
+    }
+
+    private var compactChart: some View {
         VStack(spacing: 3) {
+            // Nhãn mức tối đa nằm trên đỉnh, đúng chỗ của nó. Biểu đồ hai chiều thì đây là ghi chú, để ở dưới.
+            if let topLabel, !mirrored {
+                HStack { Spacer(); caption(topLabel) }
+            }
             chart
-            if topLabel != nil || bottomLabel != nil {
+            if bottomLabel != nil || (mirrored && topLabel != nil) {
                 HStack {
                     if let bottomLabel { caption(bottomLabel) }
                     Spacer()
-                    if let topLabel { caption(topLabel) }
+                    if mirrored, let topLabel { caption(topLabel) }
                 }
+            }
+        }
+    }
+
+    // MARK: Trục
+
+    private static let axisWidth: CGFloat = 50
+    private static let axisGap: CGFloat = 8
+
+    private var gridFractions: [CGFloat] { showsAxis ? [0, 0.25, 0.5, 0.75, 1] : (mirrored ? [0.5] : [0.5, 1]) }
+
+    /// Giá trị tại một vạch ngang, tính từ trên xuống.
+    private func axisValue(_ fraction: CGFloat) -> Double {
+        mirrored ? scaleMax * abs(1 - 2 * Double(fraction)) : scaleMax * (1 - Double(fraction))
+    }
+
+    private func axisChart(_ hover: ChartHover) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: Self.axisGap) {
+                GeometryReader { geo in
+                    ForEach(gridFractions, id: \.self) { f in
+                        caption(hover.format(axisValue(f))).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(width: Self.axisWidth, alignment: .trailing)
+                            .position(x: Self.axisWidth / 2, y: geo.size.height * f)
+                    }
+                }
+                .frame(width: Self.axisWidth, height: height ?? envHeight)
+                chart
+            }
+            if let first = hover.times.first, let last = hover.times.last, last > first {
+                HStack {
+                    ForEach([0, 0.25, 0.5, 0.75, 1], id: \.self) { f in
+                        if f > 0 { Spacer(minLength: 4) }
+                        caption(first.addingTimeInterval(last.timeIntervalSince(first) * f).formatted(hover.axisStyle)).lineLimit(1)
+                    }
+                }
+                .padding(.leading, Self.axisWidth + Self.axisGap)
             }
         }
     }
@@ -64,7 +112,7 @@ struct SparkArea: View {
                     let down = mirrored && i == 1
                     if s.fill || mirrored {
                         SparkShape(values: s.values, maxValue: scaleMax, mirrored: mirrored, down: down, closed: true)
-                            .fill(LinearGradient(colors: [s.color.opacity(0.32), s.color.opacity(0.0)],
+                            .fill(LinearGradient(colors: [s.color.opacity(0.40), s.color.opacity(0.14)],
                                                  startPoint: down ? .bottom : .top,
                                                  endPoint: down ? .top : .bottom))
                     }
@@ -166,13 +214,13 @@ struct SparkArea: View {
 
     private func gridLines(_ size: CGSize) -> some View {
         Path { p in
-            for f in mirrored ? [0.5] : [0.5, 1.0] {
+            for f in gridFractions {
                 let yy = size.height * f - 0.5
                 p.move(to: CGPoint(x: 0, y: yy))
                 p.addLine(to: CGPoint(x: size.width, y: yy))
             }
         }
-        .stroke(Color.primary.opacity(0.07), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+        .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: showsAxis ? [] : [2, 3]))
     }
 }
 
@@ -218,11 +266,21 @@ struct SparkShape: Shape {
     }
 }
 
+private struct ChartAxisKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct SparkHeightKey: EnvironmentKey {
     static let defaultValue = Theme.chartHeight
 }
 
 extension EnvironmentValues {
+    /// Biểu đồ trong cây view này có trục số và trục giờ.
+    var chartAxis: Bool {
+        get { self[ChartAxisKey.self] }
+        set { self[ChartAxisKey.self] = newValue }
+    }
+
     /// Chiều cao mặc định của biểu đồ lịch sử trong cây view này.
     var sparkHeight: CGFloat {
         get { self[SparkHeightKey.self] }
@@ -234,6 +292,12 @@ extension HistoryRange {
     /// Định dạng giờ trong chú thích rê chuột: khoảng tuần cần thêm ngày.
     /// Luôn viết giờ kiểu Việt Nam (24 giờ, ngày/tháng) vì toàn bộ chữ trong app là tiếng Việt.
     var hoverTimeStyle: Date.FormatStyle { baseTimeStyle.locale(Locale(identifier: "vi_VN")) }
+
+    /// Giờ dưới trục biểu đồ: tuần chỉ cần ngày.
+    var axisTimeStyle: Date.FormatStyle {
+        let style: Date.FormatStyle = self == .week ? .dateTime.day().month(.defaultDigits) : .dateTime.hour().minute()
+        return style.locale(Locale(identifier: "vi_VN"))
+    }
 
     private var baseTimeStyle: Date.FormatStyle {
         switch self {

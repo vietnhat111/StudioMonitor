@@ -19,6 +19,8 @@ public struct Insight: Identifiable, Equatable, Sendable {
 public enum InsightEngine {
     public static let minimumBuckets = 30
     static let busyCPU = 0.8
+    /// Từ chừng này phút có số liệu thì coi như đủ một ngày.
+    static let fullDayMinutes = 23.0 * 60
     static let highMemory = 0.85
     static let nightBusyCPU = 0.15
     static let relativeChange = 0.2      // ±20% so với tuần mới đáng nói
@@ -54,8 +56,8 @@ public enum InsightEngine {
         }
 
         // 2. Lúc nóng nhất trong 24 giờ.
-        if let hottest = day.filter({ $0.temperature != nil }).max(by: { $0.temperature! < $1.temperature! }),
-           let temp = hottest.temperature {
+        if let hottest = day.filter({ $0.peakTemperature != nil }).max(by: { $0.peakTemperature! < $1.peakTemperature! }),
+           let temp = hottest.peakTemperature {
             let when = Date(timeIntervalSince1970: hottest.time)
             let hot = temp >= MonitorDefaults.warningCelsius
             out.append(Insight(
@@ -109,7 +111,9 @@ public enum InsightEngine {
             let kWh = powers.reduce(0, +) * minutes / 60 / 1_000
             out.append(Insight(key: "energy", symbol: "bolt",
                                title: "Đã dùng khoảng \(Format.decimal(kWh, 2)) kWh",
-                               detail: "Trong 24 giờ qua (tính trên \(duration(Int(Double(powers.count) * minutes))) có số liệu), trung bình \(Format.watts(mean(powers))).",
+                               detail: (Double(powers.count) * minutes >= fullDayMinutes ? "24 giờ qua"
+                                   : "\(duration(Int(Double(powers.count) * minutes))) có số liệu trong 24 giờ qua")
+                                   + ", trung bình \(Format.watts(mean(powers))).",
                                tone: .info))
         }
         return out

@@ -114,7 +114,7 @@ enum AlertText {
     static func body(_ kind: AlertKind, _ s: MetricsSnapshot) -> String {
         switch kind {
         case .cpu: return "Tải CPU: \(Format.percent(s.cpuTotal))"
-        case .memory: return "Đã dùng \(Format.bytes(s.memory.used)) / \(Format.bytes(s.memory.total))"
+        case .memory: return "Đã dùng \(Format.memory(s.memory.used)) / \(Format.memory(s.memory.total))"
         case .temperature: return "Nhiệt độ chip: \(Format.celsius(s.temperatures.primary))"
         case .throttling:
             return "Nhiệt độ chip \(Format.celsius(s.temperatures.primary)), CPU \(Format.percent(s.cpuTotal)). Kiểm tra khe thoát gió hoặc app đang chạy nặng."

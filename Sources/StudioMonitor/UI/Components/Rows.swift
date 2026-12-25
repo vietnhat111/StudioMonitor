@@ -30,9 +30,9 @@ struct GlassCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(shape.fill(Color(nsColor: .controlBackgroundColor).opacity(scheme == .dark ? 0.55 : 0.78)))
-            .overlay(shape.strokeBorder(Color.white.opacity(scheme == .dark ? 0.10 : 0.7), lineWidth: 1))
-            .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.06), radius: 10, y: 3)
+            .background(shape.fill(Color(nsColor: .controlBackgroundColor).opacity(scheme == .dark ? 0.55 : 1)))
+            .overlay(shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(scheme == .dark ? 0.2 : 0.04), radius: 6, y: 2)
     }
 }
 

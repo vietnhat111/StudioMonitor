@@ -107,6 +107,7 @@ final class IOReportSampler {
                       let part = FrequencyTable.weighted(states: states(ch, api), table: table) else { continue }
                 if core == .performance { high.add(part, table) } else { low.add(part, table) }
             case Group.gpu where sub == Group.gpuStates && name == Group.gpuChannel:
+                metrics.gpuActive = FrequencyTable.activeFraction(states(ch, api))
                 guard let table = tables[Self.gpuTable],
                       let part = FrequencyTable.weighted(states: states(ch, api), table: table) else { continue }
                 metrics.gpuMHz = part.time > 0 ? part.sum / part.time : 0

@@ -18,14 +18,18 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
     public var throttled: Double?
     /// Tốc độ quạt nhanh nhất (rpm). Từ 1.5.0 b22.
     public var fan: Double?
+    /// Nhiệt độ cao nhất trong khoảng, khi khác mức trung bình. Từ 1.6.0 b42.
+    public var maxTemperature: Double?
+    public var peakTemperature: Double? { maxTemperature ?? temperature }
 
     public init(time: TimeInterval, cpu: Double, cpuSystem: Double, memory: Double, networkIn: Double,
                 networkOut: Double, diskRead: Double, diskWrite: Double, gpu: Double?, temperature: Double?,
-                power: Double?, throttled: Double? = nil, fan: Double? = nil) {
+                power: Double?, throttled: Double? = nil, fan: Double? = nil,
+                maxTemperature: Double? = nil) {
         self.time = time; self.cpu = cpu; self.cpuSystem = cpuSystem; self.memory = memory
         self.networkIn = networkIn; self.networkOut = networkOut; self.diskRead = diskRead
         self.diskWrite = diskWrite; self.gpu = gpu; self.temperature = temperature; self.power = power
-        self.throttled = throttled; self.fan = fan
+        self.throttled = throttled; self.fan = fan; self.maxTemperature = maxTemperature
     }
 
     public init(_ p: HistoryPoint) {
@@ -37,7 +41,7 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case time = "t", cpu = "c", cpuSystem = "cs", memory = "m", networkIn = "ni", networkOut = "no"
         case diskRead = "dr", diskWrite = "dw", gpu = "g", temperature = "tp", power = "p"
-        case throttled = "th", fan = "f"
+        case throttled = "th", fan = "f", maxTemperature = "tx"
     }
 
     public init(from decoder: Decoder) throws {
@@ -50,7 +54,7 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
         self.init(time: t, cpu: num(.cpu), cpuSystem: num(.cpuSystem), memory: num(.memory),
                   networkIn: num(.networkIn), networkOut: num(.networkOut), diskRead: num(.diskRead),
                   diskWrite: num(.diskWrite), gpu: opt(.gpu), temperature: opt(.temperature), power: opt(.power),
-                  throttled: opt(.throttled), fan: opt(.fan))
+                  throttled: opt(.throttled), fan: opt(.fan), maxTemperature: opt(.maxTemperature))
     }
 
     /// Trung bình các bucket; trường tuỳ chọn chỉ tính trên giá trị có mặt.
@@ -62,11 +66,12 @@ public struct HistoryBucket: Codable, Equatable, Sendable {
             let v = items.compactMap(f)
             return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
         }
+        let mean = avgOpt(\.temperature), top = items.compactMap(\.peakTemperature).max()
         return HistoryBucket(time: time, cpu: avg(\.cpu), cpuSystem: avg(\.cpuSystem), memory: avg(\.memory),
                              networkIn: avg(\.networkIn), networkOut: avg(\.networkOut),
                              diskRead: avg(\.diskRead), diskWrite: avg(\.diskWrite),
-                             gpu: avgOpt(\.gpu), temperature: avgOpt(\.temperature), power: avgOpt(\.power),
-                             throttled: avgOpt(\.throttled), fan: avgOpt(\.fan))
+                             gpu: avgOpt(\.gpu), temperature: mean, power: avgOpt(\.power),
+                             throttled: avgOpt(\.throttled), fan: avgOpt(\.fan), maxTemperature: top == mean ? nil : top)
     }
 }
 

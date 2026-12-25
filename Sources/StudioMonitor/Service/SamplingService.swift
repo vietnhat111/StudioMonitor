@@ -122,7 +122,7 @@ final class SamplingService {
             memory: mem.usage,
             swapUsed: mem.swapUsed,
             memoryFreePercent: mem.freePercent,
-            gpu: gpu.sample(),
+            gpu: gpu.sample()?.measured(chipMetrics?.gpuActive),
             network: net.rates,
             disk: diskResult.rates,
             diskSpace: diskResult.space,
