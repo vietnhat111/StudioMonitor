@@ -78,6 +78,8 @@ struct LeadSection<Lead: View, Chart: View>: View {
 /// Các mục phụ của trang chi tiết: hẹp thì xếp dọc có vạch ngăn, rộng thì chia hai cột.
 struct DetailSections: View {
     let sections: [AnyView]
+    /// Mục đầu cao: để riêng cột trái, các mục còn lại xếp cột phải.
+    var tallFirst = false
     @Environment(\.isWideDetail) private var wide
 
     var body: some View {
@@ -86,7 +88,7 @@ struct DetailSections: View {
             HStack(alignment: .top, spacing: 40) {
                 ForEach(0..<2, id: \.self) { column in
                     VStack(alignment: .leading, spacing: 22) {
-                        ForEach(Array(stride(from: column, to: sections.count, by: 2)), id: \.self) { sections[$0] }
+                        ForEach(indices(in: column), id: \.self) { sections[$0] }
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
@@ -97,6 +99,11 @@ struct DetailSections: View {
                 sections[i]
             }
         }
+    }
+
+    private func indices(in column: Int) -> [Int] {
+        if tallFirst { return column == 0 ? [0] : Array(1..<sections.count) }
+        return Array(stride(from: column, to: sections.count, by: 2))
     }
 }
 

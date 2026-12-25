@@ -103,7 +103,7 @@ private struct CPUDetail: View {
                                SparkSeries(values: ctx.values { $0.cpuSystem }, color: Theme.cpuSystem, name: "Hệ thống")],
                       maxValue: 1, topLabel: "100%", bottomLabel: ctx.ago, hover: ctx.hover(Format.percent))
         }
-        DetailSections(sections: sections)
+        DetailSections(sections: sections, tallFirst: !ctx.snapshot.cores.isEmpty)
     }
 
     private var sections: [AnyView] {

@@ -87,11 +87,15 @@ private struct MenuBarSettings: View {
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
             .frame(minHeight: 250)
-            Picker("Cỡ chữ", selection: $settings.textSize) {
-                ForEach(MenuBarTextSize.allCases) { Text($0.title).tag($0) }
+            HStack {
+                Text("Cỡ chữ")
+                Picker("Cỡ chữ", selection: $settings.textSize) {
+                    ForEach(MenuBarTextSize.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
             }
-            .pickerStyle(.segmented)
-            .frame(width: 280)
             HStack {
                 Text("Kiểu cho mọi ô")
                 Menu("Chọn…") {
