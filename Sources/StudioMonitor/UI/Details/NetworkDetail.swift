@@ -68,8 +68,11 @@ struct NetworkDetail: View {
     private var sections: [AnyView] {
         var out = [AnyView(latencySection), AnyView(historySection),
                    AnyView(DetailSection(title: "Kết nối") { VStack(spacing: Theme.rowSpacing) { addresses } })]
-        if let wifi = ctx.network.details?.wifi { out.append(AnyView(wifiSection(wifi))) }
-        out.append(AnyView(DetailSection(title: "Từ lúc mở app") { VStack(spacing: Theme.rowSpacing) { totals } }))
+        // Chung một ô để cột phải cao gần bằng cột trái, dù có Wi-Fi hay không.
+        out.append(AnyView(VStack(spacing: 22) {
+            if let wifi = ctx.network.details?.wifi { wifiSection(wifi) }
+            DetailSection(title: "Từ lúc mở app") { VStack(spacing: Theme.rowSpacing) { totals } }
+        }))
         return out
     }
 

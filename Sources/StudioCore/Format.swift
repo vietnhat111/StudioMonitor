@@ -62,7 +62,7 @@ public enum Format {
     /// 8.42 → "8,4 ms"; từ 10 trở lên làm tròn.
     public static func milliseconds(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0 else { return placeholder }
-        return decimal(value, value < 10 ? 1 : 0) + " ms"
+        return decimal(value, value < 10 && value > 0 ? 1 : 0) + " ms"
     }
 
     /// Tốc độ đường truyền (bit/giây): 2_500_000_000 → "2,5 Gb/s".

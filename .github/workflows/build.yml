@@ -83,15 +83,15 @@ jobs:
           DATA="$HOME/Library/Application Support/StudioMonitor"
           rm -rf "$DATA"
           # Máy chủ giả làm "Internet": tắt 25 giây rồi bật lại, app phải ghi đúng một lần mất mạng.
-          python3 -m http.server 8443 --bind 127.0.0.1 >/dev/null 2>&1 & NET=$!
+          python3 scripts/fake_internet.py 8443 & NET=$!
           STUDIO_PROBE_TARGET=127.0.0.1:8443 STUDIO_RUNAWAY_SECONDS=15 $APP & PID=$!
           sleep 30
           echo "CPU app đã dùng sau 30 giây (gồm lúc khởi động): $(ps -o time= -p $PID)"
           sleep 60
           echo "CPU app đã dùng sau 90 giây: $(ps -o time= -p $PID)"
           for i in $(seq "$(sysctl -n hw.ncpu)"); do yes > /dev/null & done
-          kill $NET; sleep 25
-          python3 -m http.server 8443 --bind 127.0.0.1 >/dev/null 2>&1 & NET=$!
+          kill $NET; echo "MẠNG GIẢ tắt lúc $(date +%s)"; sleep 25
+          python3 scripts/fake_internet.py 8443 & NET=$!
           sleep 5
           killall yes
           sleep 40
@@ -105,7 +105,9 @@ jobs:
           kill $NET || true
           echo "--- outages"; cat "$DATA/outages.jsonl"
           echo "--- mẫu lịch sử"; tail -2 "$DATA/history.jsonl"
+          # Tắt khoảng 25 giây: app phải ghi đúng một lần, dài 15–40 giây.
           [ "$(wc -l < "$DATA/outages.jsonl")" -eq 1 ]
+          python3 -c 'import json,sys; o=json.loads(sys.stdin.read()); d=o["e"]-o["t"]; print(f"MẤT MẠNG ghi {d:.1f} giây"); sys.exit(not 15<=d<=40)' < "$DATA/outages.jsonl"
           grep -q '"name":"yes"' "$DATA/spikes.jsonl"
           grep -q '"name":"yes"' "$DATA/runaways.jsonl"
 
