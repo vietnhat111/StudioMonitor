@@ -24,6 +24,9 @@ final class MemoryLevelTests: XCTestCase {
 final class StatsParityTests: XCTestCase {
     func testClusterNames() {
         XCTAssertEqual(CoreClusterName.title("Super"), "Siêu xử lý")
+        XCTAssertEqual(CoreClusterName.coreTitle("Siêu xử lý"), "Lõi siêu xử lý")
+        XCTAssertEqual(CoreClusterName.coreTitle(CoreClusterName.title("")), "Lõi", "không ghi lặp Lõi lõi")
+        XCTAssertEqual(InsightEngine.duration(1_080), "18 giờ"); XCTAssertEqual(InsightEngine.duration(61), "1 giờ 1 phút")
         XCTAssertEqual(CoreClusterName.title("Performance"), "Hiệu năng")
         XCTAssertEqual(CoreClusterName.title("Efficiency"), "Tiết kiệm điện")
         XCTAssertEqual(CoreClusterName.title("Weird"), "Weird")

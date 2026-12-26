@@ -58,6 +58,11 @@ public struct CPULoad: Equatable, Sendable {
 /// Tên cụm nhân do hệ thống báo (sysctl hw.perflevelN.name): "Performance", "Efficiency",
 /// từ M5 có "Super". Đổi sang chữ hiển thị — một chỗ.
 public enum CoreClusterName {
+    /// "Hiệu năng" → "Lõi hiệu năng"; cụm không rõ tên → "Lõi".
+    public static func coreTitle(_ title: String) -> String {
+        title == Self.title("") ? title : "Lõi " + title.lowercased()
+    }
+
     public static func title(_ raw: String) -> String {
         switch raw.lowercased() {
         case "super": return "Siêu xử lý"

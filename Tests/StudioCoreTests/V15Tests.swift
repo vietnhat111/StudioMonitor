@@ -42,7 +42,7 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(byKey["hottest"]?.title, "Nhiệt độ cao nhất 88°C")
         XCTAssertTrue(byKey["hottest"]?.detail.contains("10:15") ?? false)
         XCTAssertEqual(byKey["hottest"]?.tone, .warning)
-        XCTAssertEqual(byKey["busy"]?.title, "CPU trên 80% tổng 1 giờ 30 phút")
+        XCTAssertEqual(byKey["busy"]?.title, "CPU trên 80% trong 1 giờ 30 phút")
         XCTAssertEqual(byKey["memory"]?.tone, .warning)
         XCTAssertNotNil(byKey["night"])
         // 720 phút × 60 W = 12 kWh·phút → 0.72 kWh.

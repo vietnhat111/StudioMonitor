@@ -48,7 +48,7 @@ public struct CoreSensorMap: Equatable, Sendable {
                 TemperatureReading(name: "\(title) \($0.offset + 1)", celsius: $0.element)
             }
         }
-        return CoreTemperatures(cpu: collect(high, highTitle) + collect(low, lowTitle), gpu: collect(gpu, "GPU"))
+        return CoreTemperatures(cpu: collect(high, CoreClusterName.coreTitle(highTitle)) + collect(low, CoreClusterName.coreTitle(lowTitle)), gpu: collect(gpu, "GPU"))
     }
 }
 

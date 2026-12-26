@@ -56,7 +56,7 @@ struct CoreHistogram: View {
                         Text(Format.percentRounded(core.fraction)).font(Theme.valueFont).frame(width: 36, alignment: .trailing)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(title) \(i + 1): \(Format.percentRounded(core.fraction))")
+                    .accessibilityLabel("\(CoreClusterName.coreTitle(title)) \(i + 1): \(Format.percentRounded(core.fraction))")
                 }
             }
         }
@@ -81,7 +81,7 @@ struct CoreHistogram: View {
         let avg = list.isEmpty ? 0 : list.map(\.fraction).reduce(0, +) / Double(list.count)
         return HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text("\(title) · \(list.count)").font(Theme.captionFont).foregroundStyle(.secondary)
+            Text("\(list.count) \(CoreClusterName.coreTitle(title).lowercased())").font(Theme.captionFont).foregroundStyle(.secondary)
             Text(Format.percent(avg)).font(Theme.captionFont.monospacedDigit())
         }
     }

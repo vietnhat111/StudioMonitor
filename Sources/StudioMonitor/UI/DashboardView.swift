@@ -247,6 +247,8 @@ private struct DashboardSidebar: View {
     /// Số nhỏ bên phải mỗi dòng chỉ số.
     private func value(_ p: DashboardPage) -> String? {
         guard let kind = p.kinds.first else { return nil }
+        // Thanh bên đủ chỗ nên ghi rõ đơn vị; thẻ trên thanh menu mới dùng dạng gọn "1,1M".
+        if kind == .network, let s = model.snapshot { return Format.rate(s.network.inPerSecond) }
         return PopoverTabText.value(kind, model.snapshot)
     }
 

@@ -125,7 +125,8 @@ public enum InsightEngine {
     }
 
     public static func duration(_ minutes: Int) -> String {
-        minutes >= 60 ? "\(minutes / 60) giờ \(minutes % 60) phút" : "\(minutes) phút"
+        guard minutes >= 60 else { return "\(minutes) phút" }
+        return minutes % 60 == 0 ? "\(minutes / 60) giờ" : "\(minutes / 60) giờ \(minutes % 60) phút"
     }
 
     static func clock(_ d: Date, _ c: Calendar) -> String {

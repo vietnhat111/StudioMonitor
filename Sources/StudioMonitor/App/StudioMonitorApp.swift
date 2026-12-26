@@ -75,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case nil where CommandLine.arguments.contains("--show-dashboard"):
             // `--show-dashboard network`: mở thẳng một trang.
             dashboard.show(page: CommandLine.arguments.last.flatMap(DashboardPage.init(rawValue:)))
+        case "general": dashboard.show(settings: .general)
         case "alerts": dashboard.show(settings: .alerts)
         case "quit":
             // Thoát khi bảng Cài đặt đang mở, đúng tình huống tự cập nhật từng bị treo.

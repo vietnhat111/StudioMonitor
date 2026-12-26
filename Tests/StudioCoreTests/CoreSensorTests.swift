@@ -38,7 +38,7 @@ final class CoreSensorTests: XCTestCase {
         let map = CoreSensorMap(high: ["A", "B", "C"], low: ["D"], gpu: ["G"])
         let values: [String: Double] = ["A": 40, "B": 0, "C": 42, "D": 38]
         let r = map.readings(highTitle: "Siêu xử lý", lowTitle: "Hiệu năng") { values[$0] }
-        XCTAssertEqual(r.cpu.map(\.name), ["Siêu xử lý 1", "Siêu xử lý 2", "Hiệu năng 1"])
+        XCTAssertEqual(r.cpu.map(\.name), ["Lõi siêu xử lý 1", "Lõi siêu xử lý 2", "Lõi hiệu năng 1"])
         XCTAssertTrue(r.gpu.isEmpty)
         XCTAssertEqual(Format.preciseCelsius(38.94), "38,9°C")
     }

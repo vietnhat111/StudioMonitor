@@ -326,7 +326,7 @@ private struct TemperatureDetail: View {
                     ForEach(t.top, id: \.name) { r in
                         HStack(spacing: 8) {
                             Text(r.name).font(Theme.labelFont).foregroundStyle(.secondary)
-                                .frame(width: 100, alignment: .leading).lineLimit(1)
+                                .frame(width: 118, alignment: .leading).lineLimit(1)
                             LevelBar(fraction: r.celsius / Theme.temperatureScaleMax,
                                      color: Theme.level(.forCelsius(r.celsius)))
                             Text(Format.preciseCelsius(r.celsius)).font(Theme.valueFont).frame(width: 52, alignment: .trailing)
@@ -351,7 +351,7 @@ private struct DiskDetail: View {
                 LeadRing(text: PopoverTabText.value(.disk, s), parts: [(s.diskSpace?.usedFraction ?? 0, color)])
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Còn trống", value: s.diskSpace.map { Format.bytes($0.free) } ?? Format.placeholder)
-                    InfoRow(label: "Dung lượng", value: s.diskSpace.map { Format.bytes($0.total) } ?? Format.placeholder)
+                    InfoRow(label: "Tổng dung lượng", value: s.diskSpace.map { Format.bytes($0.total) } ?? Format.placeholder)
                     InfoRow(label: "Đọc", value: Format.rate(s.disk.inPerSecond), dot: Theme.inbound)
                     InfoRow(label: "Ghi", value: Format.rate(s.disk.outPerSecond), dot: Theme.outbound)
                 }
@@ -421,8 +421,8 @@ private struct FanDetail: View {
             }
             VStack(spacing: Theme.rowSpacing) {
                 ForEach(fans) { fan in
-                    InfoRow(label: "\(fan.name) tối thiểu / tối đa",
-                            value: "\(Format.rpm(fan.minRPM)) / \(Format.rpm(fan.maxRPM))")
+                    InfoRow(label: "Dải tốc độ \(fan.name.lowercased())",
+                            value: "\(Int(fan.minRPM ?? 0))–\(Format.rpm(fan.maxRPM))")
                 }
             }
         }
