@@ -49,7 +49,7 @@ struct ProcessTable: View {
     @State private var pending: ProcessUsage?
 
     private static let limit = 15
-    private static let columnWidth: CGFloat = 78
+    private static let columnWidth: CGFloat = 88
     private static let barWidth: CGFloat = 70
     private static let columns: [(sort: ProcessSort, title: String)] = [
         (.cpu, "CPU"), (.gpu, "GPU"), (.memory, "Bộ nhớ"), (.disk, "Ổ đĩa"), (.power, "Công suất CPU"),
@@ -103,7 +103,7 @@ struct ProcessTable: View {
             ForEach(Self.columns, id: \.sort) { column in
                 Button { sort = column.sort } label: {
                     HStack(spacing: 3) {
-                        Text(column.title)
+                        Text(column.title).lineLimit(1)
                         if column.sort == sort { Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold)) }
                     }
                     .foregroundStyle(column.sort == sort ? Theme.tint : Color.secondary)

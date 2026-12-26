@@ -19,6 +19,9 @@ jobs:
           brew install xcodegen create-dmg
           xcodebuild -version
 
+      - name: Soát chữ hiển thị
+        run: python3 scripts/check_text.py
+
       - name: Unit test (lõi)
         run: swift test
 

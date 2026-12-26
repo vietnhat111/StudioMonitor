@@ -48,7 +48,7 @@ struct MetricDetailView: View {
             return [i.name, i.ipv4].compactMap { $0 }.joined(separator: " · ")
         case .disk, .storage: return "Ổ khởi động"
         case .fan: return s.map { $0.fans.isEmpty ? "Không đọc được" : "\($0.fans.count) quạt" } ?? ""
-        case .power: return "Công suất toàn máy"
+        case .power: return "Toàn máy"
         case .battery:
             guard let s else { return "" }
             return s.bluetooth.isEmpty ? "Không có thiết bị" : "\(s.bluetooth.count) thiết bị"
@@ -219,10 +219,10 @@ private struct MemoryDetail: View {
             }
             SegmentBar(segments: [
                 Segment(label: "Ứng dụng", fraction: Double(m.app) / total, value: Format.memory(m.app), color: Theme.memApp),
-                Segment(label: "Cố định (wired)", fraction: Double(m.wired) / total, value: Format.memory(m.wired), color: Theme.memWired),
+                Segment(label: "Cố định", fraction: Double(m.wired) / total, value: Format.memory(m.wired), color: Theme.memWired),
                 Segment(label: "Đã nén", fraction: Double(m.compressed) / total, value: Format.memory(m.compressed),
                         color: Theme.memCompressed),
-                Segment(label: "Đệm (cache)", fraction: 0, value: Format.memory(m.cached), color: Theme.memCache),
+                Segment(label: "Bộ nhớ đệm", fraction: 0, value: Format.memory(m.cached), color: Theme.memCache),
             ], showsBar: false)
         } chart: {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%",
@@ -442,11 +442,11 @@ private struct PowerDetail: View {
                                               slotSeconds: ctx.range.slotSeconds(sampleInterval: ctx.sampleInterval))
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: Format.watts(ctx.snapshot.systemPower), caption: "toàn máy")
+                LeadNumber(text: Format.watts(ctx.snapshot.systemPower), caption: "hiện tại")
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Trung bình", value: Format.watts(avg))
                     InfoRow(label: "Cao nhất", value: Format.watts(peak))
-                    InfoRow(label: "Công suất", value: EnergyEstimate.format(energy))
+                    InfoRow(label: "Điện năng", value: EnergyEstimate.format(energy))
                 }
             }
         } chart: {
