@@ -29,7 +29,7 @@ public enum InsightEngine {
     public static func insights(_ buckets: [HistoryBucket], now: Date, calendar: Calendar = .current) -> [Insight] {
         guard buckets.count >= minimumBuckets else {
             return [Insight(key: "collecting", symbol: "hourglass", title: "Đang thu thập dữ liệu",
-                            detail: "Nhận xét sẽ hiện sau khoảng \(minimumBuckets) phút app chạy.", tone: .info)]
+                            detail: "Nhận xét đầu tiên có sau khoảng \(minimumBuckets) phút chạy app.", tone: .info)]
         }
         let t = now.timeIntervalSince1970
         let day = buckets.filter { $0.time >= t - 86_400 && $0.time <= t }
@@ -45,12 +45,12 @@ public enum InsightEngine {
                 let higher = diff > 0
                 out.append(Insight(
                     key: "cpu-trend", symbol: higher ? "arrow.up.right" : "arrow.down.right",
-                    title: "CPU hôm nay \(higher ? "bận hơn" : "nhàn hơn") thường lệ",
-                    detail: "Trung bình \(Format.percentRounded(todayAvg)), so với \(Format.percentRounded(weekAvg)) cả tuần.",
+                    title: "Tải CPU hôm nay \(higher ? "cao hơn" : "thấp hơn") trung bình tuần",
+                    detail: "Hôm nay trung bình \(Format.percentRounded(todayAvg)), 7 ngày qua \(Format.percentRounded(weekAvg)).",
                     tone: higher ? .warning : .good))
             } else {
-                out.append(Insight(key: "cpu-trend", symbol: "equal", title: "CPU hôm nay như thường lệ",
-                                   detail: "Trung bình \(Format.percentRounded(todayAvg)) (tuần: \(Format.percentRounded(weekAvg))).",
+                out.append(Insight(key: "cpu-trend", symbol: "equal", title: "Tải CPU hôm nay ở mức bình thường",
+                                   detail: "Hôm nay trung bình \(Format.percentRounded(todayAvg)), 7 ngày qua \(Format.percentRounded(weekAvg)).",
                                    tone: .good))
             }
         }
@@ -62,9 +62,9 @@ public enum InsightEngine {
             let hot = temp >= MonitorDefaults.warningCelsius
             out.append(Insight(
                 key: "hottest", symbol: "thermometer.high",
-                title: "Nóng nhất \(Format.celsius(temp))",
+                title: "Nhiệt độ cao nhất \(Format.celsius(temp))",
                 detail: "Lúc \(clock(when, calendar)) \(sameDay(when, now, calendar) ? "hôm nay" : "hôm qua")."
-                    + (hot ? " Máy đã chạy nóng, kiểm tra app nặng lúc đó." : " Vẫn trong mức an toàn."),
+                    + (hot ? " Xem app nào tải nặng lúc đó ở trang Nhật ký." : " Trong ngưỡng an toàn."),
                 tone: hot ? .warning : .good))
         }
 
@@ -72,8 +72,8 @@ public enum InsightEngine {
         let throttle = ThrottleReport.make(day)
         if throttle.totalSeconds > 0 {
             out.insert(Insight(key: "throttle", symbol: "tortoise",
-                               title: "Máy bị giảm tốc \(ThrottleReport.duration(throttle.totalSeconds))",
-                               detail: "\(throttle.episodes.count) đợt trong 24 giờ. Xem trang Nhiệt độ để biết lúc nào và vì sao.",
+                               title: "Giảm xung do nhiệt \(ThrottleReport.duration(throttle.totalSeconds))",
+                               detail: "\(throttle.episodes.count) đợt trong 24 giờ qua. Thời điểm và nguyên nhân có ở trang Nhiệt độ.",
                                tone: .warning), at: 0)
         }
 
@@ -81,17 +81,17 @@ public enum InsightEngine {
         let busyMinutes = Int(Double(day.filter { $0.cpu >= busyCPU }.count) * minutes)
         if busyMinutes > 0 {
             out.append(Insight(key: "busy", symbol: "flame",
-                               title: "CPU trên \(Int(busyCPU * 100))% tổng \(duration(busyMinutes))",
-                               detail: "Trong 24 giờ qua.", tone: busyMinutes >= 60 ? .warning : .info))
+                               title: "CPU trên \(Int(busyCPU * 100))% trong \(duration(busyMinutes))",
+                               detail: "Tổng thời gian cộng dồn trong 24 giờ qua.", tone: busyMinutes >= 60 ? .warning : .info))
         }
 
         // 4. Bộ nhớ.
         if let memAvg = mean(day.map(\.memory)) {
             let tight = memAvg >= highMemory
             out.append(Insight(key: "memory", symbol: "memorychip",
-                               title: tight ? "Bộ nhớ thường xuyên căng" : "Bộ nhớ thoải mái",
-                               detail: "Trung bình \(Format.percentRounded(memAvg)) đã dùng trong 24 giờ."
-                                   + (tight ? " Cân nhắc đóng bớt app nặng." : ""),
+                               title: tight ? "Bộ nhớ thường xuyên gần đầy" : "Bộ nhớ còn đủ dùng",
+                               detail: "Trung bình dùng \(Format.percentRounded(memAvg)) trong 24 giờ qua."
+                                   + (tight ? " Nên đóng bớt app dùng nhiều bộ nhớ." : ""),
                                tone: tight ? .warning : .good))
         }
 
@@ -100,8 +100,8 @@ public enum InsightEngine {
         let night = buckets.filter { $0.time >= midnight && $0.time < midnight + 6 * 3_600 && $0.time <= t }
         if night.count >= minimumBuckets, let nightAvg = mean(night.map(\.cpu)), nightAvg >= nightBusyCPU {
             out.append(Insight(key: "night", symbol: "moon.stars",
-                               title: "Đêm qua máy vẫn bận",
-                               detail: "CPU trung bình \(Format.percentRounded(nightAvg)) từ 0 đến 6 giờ sáng.",
+                               title: "Đêm qua CPU vẫn có tải",
+                               detail: "Trung bình \(Format.percentRounded(nightAvg)) từ 0 giờ đến 6 giờ sáng.",
                                tone: .info))
         }
 
@@ -110,10 +110,10 @@ public enum InsightEngine {
         if powers.count >= minimumBuckets {
             let kWh = powers.reduce(0, +) * minutes / 60 / 1_000
             out.append(Insight(key: "energy", symbol: "bolt",
-                               title: "Đã dùng khoảng \(Format.decimal(kWh, 2)) kWh",
+                               title: "Điện năng tiêu thụ khoảng \(Format.decimal(kWh, 2)) kWh",
                                detail: (Double(powers.count) * minutes >= fullDayMinutes ? "24 giờ qua"
-                                   : "\(duration(Int(Double(powers.count) * minutes))) có số liệu trong 24 giờ qua")
-                                   + ", trung bình \(Format.watts(mean(powers))).",
+                                   : "Đo được \(duration(Int(Double(powers.count) * minutes))) trong 24 giờ qua")
+                                   + ", công suất trung bình \(Format.watts(mean(powers))).",
                                tone: .info))
         }
         return out
@@ -142,12 +142,12 @@ public enum HardwareInsights {
         var out: [Insight] = []
         if let ssd, ssd.needsAttention {
             out.append(Insight(key: "ssd", symbol: "internaldrive", title: "SSD cần chú ý",
-                               detail: "Tuổi thọ còn \(ssd.lifeLeftPercent)%, \(ssd.mediaErrors) lỗi dữ liệu. Hãy sao lưu sớm.",
+                               detail: "Tuổi thọ còn \(ssd.lifeLeftPercent)%, \(ssd.mediaErrors) lỗi toàn vẹn dữ liệu. Nên sao lưu sớm.",
                                tone: .warning))
         }
         for d in ports?.slowStorage ?? [] {
-            out.append(Insight(key: "usb-\(d.id)", symbol: "cable.connector", title: "\(d.name) đang chạy chậm",
-                               detail: "Chỉ kết nối \(USBSpeed.describe(d.mbps)). Thử đổi cáp hoặc cắm thẳng vào máy.",
+            out.append(Insight(key: "usb-\(d.id)", symbol: "cable.connector", title: "\(d.name) kết nối ở tốc độ thấp",
+                               detail: "Đang ở \(USBSpeed.describe(d.mbps)). Thử đổi cáp hoặc cắm thẳng vào máy.",
                                tone: .warning))
         }
         return out

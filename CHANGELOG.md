@@ -10,10 +10,10 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - Bảng chi tiết: vòng nhiều màu, biểu đồ cao hơn và tô đậm.
 - **Cỡ chữ thanh menu** Nhỏ, Vừa, Lớn (Cài đặt → Thanh menu). Mặc định to hơn trước, hai dòng cách xa nhau hơn.
 - Trang CPU ghi % của từng lõi.
-- **Trang Mạng**: độ trễ và độ dao động, dải lịch sử có mạng / chậm / mất mạng, danh sách các lần mất mạng trong 7 ngày kèm nguyên nhân (máy rớt khỏi mạng hay không ra được Internet), tốc độ cổng mạng, router, DNS, VPN, chi tiết Wi-Fi. Tắt được ở Cài đặt → Chung → Mạng.
+- **Trang Mạng**: độ trễ và độ dao động, dải lịch sử kết nối, danh sách các lần mất kết nối trong 7 ngày kèm nguyên nhân (mất liên kết hay mất Internet), tốc độ liên kết Ethernet, router, DNS, VPN, chi tiết Wi-Fi. Tắt được ở Cài đặt → Chung → Mạng.
 - **Trang Bộ nhớ**: biểu đồ áp lực bộ nhớ và biểu đồ swap.
 - **Ô "SSD" trên thanh menu**: % dung lượng đã dùng, đổi màu khi sắp đầy. Bật ở Cài đặt → Thanh menu.
-- File CSV có thêm cột áp lực bộ nhớ, swap, độ trễ, mất mạng.
+- File CSV có thêm cột áp lực bộ nhớ, swap, độ trễ, tỉ lệ mất kết nối.
 - App nhẹ hơn: chỉ dựng bảng và cửa sổ khi mở, icon chỉ đọc một lần.
 
 ### Sửa lỗi
@@ -23,6 +23,7 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - Nhãn "100%" nằm dưới đáy biểu đồ.
 
 ### Cải thiện
+- **Rà lại toàn bộ chữ trong app**: dùng đúng thuật ngữ và thống nhất giữa các trang. Số watt gọi là "công suất", kWh gọi là "điện năng"; "bộ nhớ thống nhất", "swap", "load average", "giảm xung do nhiệt", "app chạy nền". Câu hướng dẫn ngắn và rõ hơn.
 - Swap chỉ tô màu cảnh báo khi bộ nhớ thật sự căng, không tô chỉ vì có dùng swap.
 - Cửa sổ chính: thanh bên liền cửa sổ, thẻ tách rõ khỏi nền, biểu đồ lớn có trục số và trục giờ.
 - Thanh menu gọn và đều hơn: mặc định mỗi ô hai dòng (nhãn nhỏ, số ở dưới), căn trái, cùng cỡ chữ, làm tròn số. Màu chỉ hiện khi có cảnh báo hoặc ở biểu đồ. Ô đã tự chọn kiểu thì giữ nguyên.

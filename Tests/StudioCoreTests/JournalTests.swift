@@ -55,12 +55,12 @@ final class JournalTests: XCTestCase {
         let done = d.add(snap(5_000))
         XCTAssertEqual(done?.end, 10); XCTAssertEqual(done?.reasons, [.fan])
         XCTAssertEqual(done?.title, "Quạt quay nhanh")
-        XCTAssertEqual(done?.cause, "Không rõ app, có thể là tiến trình của macOS")
+        XCTAssertEqual(done?.cause, "Không xác định được app, có thể do tiến trình của macOS")
     }
 
     func testGPUEpisodeDoesNotBlameCPUApp() {
         let old = SpikeEpisode(time: 0, end: 60, reasons: [.gpu, .fan], peakCPU: 0.3, apps: [SpikeApp(name: "Mail", cores: 3)])
-        XCTAssertEqual(old.cause, "Không rõ app nào dùng GPU", "không đổ cho app chỉ dùng CPU")
+        XCTAssertEqual(old.cause, "Không xác định được app dùng GPU", "không đổ cho app chỉ dùng CPU")
         let new = SpikeEpisode(time: 0, end: 60, reasons: [.gpu], peakCPU: 0.3, apps: [SpikeApp(name: "Mail", cores: 3)],
                                gpuApps: [SpikeApp(name: "Final Cut Pro", cores: 0.82), SpikeApp(name: "Dock", cores: 0.01)])
         XCTAssertEqual(new.cause, "Final Cut Pro (GPU 82%)")
@@ -89,7 +89,7 @@ final class JournalTests: XCTestCase {
         let e = SpikeEpisode(time: 100, end: 160, reasons: [.cpu, .temperature], peakCPU: 0.9, apps: [SpikeApp(name: "A", cores: 2)])
         let text = RecordLines.encode([e]) + "hỏng\n{}\n"
         XCTAssertEqual(RecordLines.decode(text, as: SpikeEpisode.self), [e])
-        XCTAssertEqual(e.title, "CPU tải cao, máy nóng")
+        XCTAssertEqual(e.title, "CPU tải cao, nhiệt độ cao")
         XCTAssertEqual(RecordLines.pruned([e], now: 1_000, keep: 500), [])
         XCTAssertEqual(RecordLines.pruned([e], now: 200, keep: 500), [e])
         XCTAssertTrue(AppSettings.decode(Data("{}".utf8)).journalEnabled, "cài đặt cũ thiếu khoá thì bật")

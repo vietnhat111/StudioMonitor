@@ -29,12 +29,12 @@ private struct EngineCard: View {
             case .checking:
                 EmptyNote(text: "Đang tìm…")
             case .offline:
-                EmptyNote(text: engine == .ollama ? "Chưa chạy. Mở Ollama thì model đang nạp sẽ hiện ở đây."
-                    : "Chưa chạy. Mở LM Studio, vào mục Developer và bật máy chủ (Start server).")
+                EmptyNote(text: engine == .ollama ? "Ollama chưa chạy. Mở Ollama và nạp model để xem ở đây."
+                    : "Máy chủ LM Studio chưa chạy. Mở LM Studio → Developer → Start server.")
             case .locked:
                 EmptyNote(text: "\(engine.title) đang yêu cầu khoá API nên app không đọc được.")
             case .online(let models):
-                if models.isEmpty { EmptyNote(text: "Chưa nạp model nào. Hỏi model một câu để nạp vào bộ nhớ.") }
+                if models.isEmpty { EmptyNote(text: "Chưa có model nào trong bộ nhớ. Gửi một câu hỏi để nạp model.") }
                 ForEach(models) { row($0) }
                 if let message = model.aiMessage, !models.isEmpty { EmptyNote(text: message) }
             }
@@ -43,7 +43,7 @@ private struct EngineCard: View {
 
     private var note: String {
         guard case .online(let models) = state else { return "" }
-        return models.isEmpty ? "đang chạy" : "\(models.count) model đang nạp"
+        return models.isEmpty ? "đang chạy" : "\(models.count) model trong bộ nhớ"
     }
 
     private func row(_ m: LocalAIModel) -> some View {
@@ -60,12 +60,12 @@ private struct EngineCard: View {
             }
             TintButton(title: measuring ? "Đang đo…" : "Đo tốc độ") { model.measureAI(m) }
             .disabled(model.aiMeasuring != nil)
-            .help("Cho model viết một đoạn ngắn rồi tính tốc độ. Mất vài giây.")
+            .help("Cho model sinh một đoạn văn ngắn rồi tính số token mỗi giây. Mất vài giây.")
         }
     }
 
     private func detail(_ m: LocalAIModel) -> String {
-        [m.detail, m.bytes.map { "chiếm \(Format.bytes($0))" } ?? "",
+        [m.detail, m.bytes.map { "dùng \(Format.bytes($0)) bộ nhớ" } ?? "",
          m.contextLength.map { "ngữ cảnh \($0) token" } ?? ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -76,7 +76,7 @@ private struct ResultsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardHeader(title: "Các lần đo", note: "đóng app nặng trước khi đo để so sánh cho đúng")
+            CardHeader(title: "Kết quả đo", note: "đóng các app tải nặng trước khi đo để kết quả chính xác")
             ForEach(results) { r in
                 HStack(spacing: 16) {
                     Text(Date(timeIntervalSince1970: r.time).formatted(HistoryRange.week.hoverTimeStyle))

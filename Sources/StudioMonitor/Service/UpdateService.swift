@@ -104,7 +104,7 @@ final class UpdateService: NSObject, URLSessionDownloadDelegate {
     private static func describe(status: Int, error: Error?) -> String {
         if let error { return "Không kết nối được GitHub: \(error.localizedDescription)" }
         switch status {
-        case 404: return "Chưa tìm thấy bản phát hành (repo cần để Public)."
+        case 404: return "Không tìm thấy bản phát hành trên GitHub."
         case 403: return "GitHub tạm giới hạn lượt kiểm tra, thử lại sau."
         default: return "Kiểm tra cập nhật thất bại (mã \(status))."
         }
@@ -174,7 +174,7 @@ final class UpdateService: NSObject, URLSessionDownloadDelegate {
         do {
             try Self.installScript.write(to: script, atomically: true, encoding: .utf8)
         } catch {
-            setState(.failed("Không tạo được bước cài đặt."))
+            setState(.failed("Không tạo được trình cài đặt."))
             return
         }
         let target = Bundle.main.bundleURL
@@ -185,7 +185,7 @@ final class UpdateService: NSObject, URLSessionDownloadDelegate {
         do {
             try process.run()
         } catch {
-            setState(.failed("Không chạy được bước cài đặt."))
+            setState(.failed("Không chạy được trình cài đặt."))
             return
         }
         UserDefaults.standard.set(release.tag, forKey: UpdateService.justInstalledKey)

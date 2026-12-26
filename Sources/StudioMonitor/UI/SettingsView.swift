@@ -77,7 +77,7 @@ private struct MenuBarSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Đánh dấu mục muốn hiện. Kéo để đổi thứ tự từ trái sang phải.")
+            Text("Chọn chỉ số muốn hiện. Kéo để đổi thứ tự từ trái sang phải.")
                 .font(Theme.labelFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             List {
                 ForEach(settings.menuBarOrderForEditing) { kind in
@@ -97,7 +97,7 @@ private struct MenuBarSettings: View {
                 .fixedSize()
             }
             HStack {
-                Text("Kiểu cho mọi ô")
+                Text("Đổi kiểu tất cả các ô")
                 Menu("Chọn…") {
                     ForEach(MenuBarDisplayMode.allCases) { mode in
                         Button(mode.title) { settings.setModeForAll(mode) }
@@ -160,8 +160,8 @@ private struct AlertSettings: View {
 
     var body: some View {
         Form {
-            Section("Tải máy") {
-                Toggle("Thông báo khi máy quá tải", isOn: $settings.alertsEnabled)
+            Section("Ngưỡng cảnh báo") {
+                Toggle("Thông báo khi vượt ngưỡng", isOn: $settings.alertsEnabled)
                 Group {
                     slider("CPU", $settings.thresholds.cpuPercent, 50...100, "%")
                     slider("Bộ nhớ", $settings.thresholds.memoryPercent, 50...100, "%")
@@ -169,31 +169,31 @@ private struct AlertSettings: View {
                     slider("Ổ đĩa còn trống dưới", $settings.thresholds.diskFreePercent, 5...30, "%")
                 }
                 .disabled(!settings.alertsEnabled)
-                Text("Báo cả khi máy bị giảm tốc vì nóng.")
+                Text("Cũng thông báo khi máy giảm xung do nhiệt.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
-                Text("Chỉ báo khi vượt mức liên tục, mỗi loại cách nhau ít nhất \(Int(MonitorDefaults.alertCooldown / 60)) phút.")
+                Text("Chỉ thông báo khi vượt ngưỡng liên tục. Cùng một loại cảnh báo cách nhau ít nhất \(Int(MonitorDefaults.alertCooldown / 60)) phút, riêng ổ đĩa \(Int(MonitorDefaults.diskAlertCooldown / 3_600)) giờ.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
-            Section("App chạy ngầm") {
-                Toggle("Báo khi có app chạy ngầm tốn CPU lâu", isOn: $settings.runawayAlerts)
-                Picker("Báo sau", selection: $settings.runawayMinutes) {
+            Section("App chạy nền") {
+                Toggle("Thông báo khi app chạy nền dùng nhiều CPU kéo dài", isOn: $settings.runawayAlerts)
+                Picker("Thông báo sau", selection: $settings.runawayMinutes) {
                     ForEach(RunawayRules.minuteChoices, id: \.self) { Text("\($0) phút").tag($0) }
                 }
                 .disabled(!settings.runawayAlerts)
                 ForEach(settings.runawayIgnored, id: \.self) { name in
                     HStack {
-                        Text("Không báo: \(name)").lineLimit(1).truncationMode(.middle)
+                        Text("Đang bỏ qua: \(name)").lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Button("Báo lại") { settings.runawayIgnored.removeAll { $0 == name } }
+                        Button("Theo dõi lại") { settings.runawayIgnored.removeAll { $0 == name } }
                     }
                 }
-                Text("Chỉ tính app không mở trước mặt, dùng trung bình từ \(Format.decimal(RunawayRules.minCores, 1)) lõi CPU trở lên.")
+                Text("Chỉ tính app chạy nền dùng trung bình từ \(Format.decimal(RunawayRules.minCores, 1)) lõi CPU trở lên, không tính app đang ở phía trước.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Pin Bluetooth") {
                 Toggle("Thông báo khi pin chuột, bàn phím, tai nghe sắp hết", isOn: $settings.lowBatteryAlerts)
                 Stepper(value: $settings.lowBatteryPercent, in: 5...50, step: 5) {
-                    Text("Báo khi còn dưới \(settings.lowBatteryPercent)%")
+                    Text("Thông báo khi còn dưới \(settings.lowBatteryPercent)%")
                 }
                 .disabled(!settings.lowBatteryAlerts)
             }
@@ -230,7 +230,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section("Khởi động") {
-                Toggle("Tự mở khi đăng nhập máy", isOn: $launchAtLogin)
+                Toggle("Tự mở app khi đăng nhập macOS", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { newValue in
                         guard newValue != LoginItemService.isEnabled else { return }
                         loginError = LoginItemService.setEnabled(newValue)
@@ -240,46 +240,46 @@ private struct GeneralSettings: View {
                     Text(loginError).font(Theme.captionFont).foregroundStyle(.red)
                 }
             }
-            Section("Lấy mẫu") {
+            Section("Tần suất đo") {
                 Stepper(value: $settings.sampleInterval,
                         in: MonitorDefaults.minSampleInterval...MonitorDefaults.maxSampleInterval, step: 1) {
                     Text("Cập nhật số liệu mỗi \(Int(settings.sampleInterval)) giây")
                 }
-                Text("Lịch sử được lưu theo phút trong 7 ngày để xem biểu đồ 1 giờ / 1 ngày / 1 tuần.")
+                Text("Lịch sử lưu trung bình từng phút trong 7 ngày, dùng cho biểu đồ 1 giờ, 1 ngày và 1 tuần.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Nhật ký") {
-                Toggle("Ghi lúc máy bận và app dùng nhiều", isOn: $settings.journalEnabled)
+                Toggle("Ghi các đợt tải cao và mức dùng CPU của từng app", isOn: $settings.journalEnabled)
                 Button("Xoá nhật ký", role: .destructive) { confirmsClear = true }
                     .confirmationDialog("Xoá toàn bộ nhật ký?", isPresented: $confirmsClear) {
                         Button("Xoá", role: .destructive) { model.clearJournal() }
                     } message: {
-                        Text("Gồm cả các lần mất mạng. Không khôi phục lại được. Biểu đồ lịch sử vẫn giữ nguyên.")
+                        Text("Các đợt tải cao, mức dùng của từng app và các lần mất kết nối sẽ bị xoá, không khôi phục được. Biểu đồ lịch sử được giữ nguyên.")
                     }
-                Text("Chỉ lưu trong máy này, giữ 7 ngày.").font(Theme.captionFont).foregroundStyle(.secondary)
+                Text("Chỉ lưu trên máy này, giữ 7 ngày.").font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Mạng") {
-                Toggle("Đo độ trễ và ghi lại lúc mất mạng", isOn: $settings.networkCheck)
-                Text("Nối thử tới 1.1.1.1 (Cloudflare) mỗi 10 giây, không kèm dữ liệu nào. Không trả lời thì thử 8.8.8.8 (Google).")
+                Toggle("Đo độ trễ và ghi các lần mất kết nối", isOn: $settings.networkCheck)
+                Text("App mở một kết nối TCP tới 1.1.1.1 (Cloudflare) rồi đóng ngay, không gửi dữ liệu. Nếu không có phản hồi, app thử 8.8.8.8 (Google). Chu kỳ \(Int(ConnectionRules.idleInterval)) giây, hoặc \(Int(ConnectionRules.activeInterval)) giây khi đang mở trang Mạng.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Số liệu chip") {
-                Toggle("Đọc tần số, điện năng và băng thông bộ nhớ", isOn: $settings.chipMetrics)
-                Text("Nếu sau khi cập nhật macOS các số này sai, hãy tắt mục này.")
+                Toggle("Đọc tần số, công suất và băng thông bộ nhớ", isOn: $settings.chipMetrics)
+                Text("Dùng API riêng của Apple. Nếu số liệu sai sau khi cập nhật macOS, hãy tắt mục này.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Giá điện") {
-                Picker("Bậc điện của nhà", selection: tier) {
+                Picker("Bậc giá điện sinh hoạt", selection: tier) {
                     ForEach(ElectricityTier.allCases) { Text($0.title).tag(ElectricityTier?.some($0)) }
                     Text("Tự nhập").tag(ElectricityTier?.none)
                 }
-                TextField("Đồng / kWh", value: $settings.electricityPrice, format: .number.precision(.fractionLength(0)))
+                TextField("Đơn giá (đồng/kWh)", value: $settings.electricityPrice, format: .number.precision(.fractionLength(0)))
                 Text("Chọn bậc cao nhất trên hoá đơn điện hằng tháng. Giá EVN từ 1/11/2026, chưa gồm VAT.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Chẩn đoán") {
                 Button("Lưu báo cáo phần cứng vào thư mục Tải về") { model.saveDiagnostics() }
-                Text(model.diagnosticsMessage ?? "Dùng khi số liệu trông không đúng. Không có số sê-ri, địa chỉ IP hay tên app đang chạy.")
+                Text(model.diagnosticsMessage ?? "Dùng khi số liệu có vẻ sai. Báo cáo không chứa số sê-ri, địa chỉ IP hay tên app đang chạy.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
         }
@@ -315,10 +315,10 @@ private struct UpdateSettings: View {
                 Toggle("Tự kiểm tra bản mới (mỗi 6 giờ)", isOn: $model.settings.autoCheckUpdates)
                 Toggle("Tự tải và cài bản mới", isOn: $model.settings.autoInstallUpdates)
                     .disabled(!model.settings.autoCheckUpdates)
-                Toggle("Nhận bản thử", isOn: $model.settings.receiveBetaUpdates)
-                Text("Dùng sớm tính năng mới, có thể còn lỗi.")
+                Toggle("Nhận bản thử (beta)", isOn: $model.settings.receiveBetaUpdates)
+                Text("Có tính năng mới sớm hơn, có thể còn lỗi.")
                     .font(Theme.captionFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text("App tự thay bản cũ rồi mở lại sau vài giây. Nếu có lỗi, bản cũ được giữ nguyên.")
+                Text("App tự thay thế bản cũ rồi mở lại sau vài giây. Nếu cài lỗi, bản cũ được giữ nguyên.")
                     .font(Theme.captionFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if case .available(let r) = model.updateState {
@@ -420,7 +420,7 @@ struct WhatsNewView: View {
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Đã cập nhật lên \(version)").font(.system(size: 18, weight: .bold))
-                    Text("Bản cũ đã được gỡ, Studio Monitor đang chạy bản mới.")
+                    Text("Studio Monitor đang chạy bản mới.")
                         .font(Theme.labelFont).foregroundStyle(.secondary)
                 }
             }
@@ -432,7 +432,7 @@ struct WhatsNewView: View {
             ThinDivider()
             HStack {
                 Spacer()
-                Button("Tuyệt vời", action: onClose).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                Button("Xong", action: onClose).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
             }
             .padding(14)
         }

@@ -39,8 +39,8 @@ public enum OutageCause: String, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .link: return "Máy rớt khỏi mạng"
-        case .internet: return "Không ra được Internet"
+        case .link: return "Mất liên kết (cáp hoặc Wi-Fi)"
+        case .internet: return "Mất Internet, mạng nội bộ vẫn nối"
         }
     }
 }
@@ -214,7 +214,7 @@ public struct WiFiInfo: Equatable, Sendable {
     public var channelText: String {
         let band = [1: "2,4 GHz", 2: "5 GHz", 3: "6 GHz"][bandCode]
         let width = [1: "20 MHz", 2: "40 MHz", 3: "80 MHz", 4: "160 MHz", 5: "320 MHz"][widthCode]
-        return (["\(channel)"] + [band, width.map { "rộng \($0)" }].compactMap { $0 }).joined(separator: " · ")
+        return (["\(channel)"] + [band, width.map { "độ rộng \($0)" }].compactMap { $0 }).joined(separator: " · ")
     }
 
     public var standardText: String? {
@@ -223,7 +223,7 @@ public struct WiFiInfo: Equatable, Sendable {
 
     public var securityText: String {
         switch securityCode {
-        case 0: return "Không có mật khẩu"
+        case 0: return "Mạng mở (không mã hoá)"
         case 1, 6: return "WEP (cũ, không an toàn)"
         case 2, 3: return "WPA (cũ)"
         case 4, 5: return "WPA2"

@@ -6,7 +6,7 @@ struct CoreHistogram: View {
     let cores: [CoreUsage]
     /// Tên cụm lõi cao / thấp (M5: "Siêu xử lý" / "Hiệu năng").
     var highTitle = "Hiệu năng"
-    var lowTitle = "Tiết kiệm"
+    var lowTitle = "Tiết kiệm điện"
     var barHeight: CGFloat = 40
     @Environment(\.isWideDetail) private var wide
 

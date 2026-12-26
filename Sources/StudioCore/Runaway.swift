@@ -123,7 +123,7 @@ public struct RunawayDetector: Sendable {
 extension RunawayApp {
     /// Nhận xét trên trang Tổng quan.
     public var insight: Insight {
-        Insight(key: "runaway-" + name, symbol: "hourglass.badge.plus", title: "\(name) chạy ngầm tốn CPU",
-                detail: "Trung bình \(coresText) suốt \(ThrottleReport.duration(duration)). Xem trang Nhật ký.", tone: .warning)
+        Insight(key: "runaway-" + name, symbol: "hourglass.badge.plus", title: "\(name) chạy nền dùng nhiều CPU",
+                detail: "Trung bình \(coresText) trong \(ThrottleReport.duration(duration)). Xem trang Nhật ký.", tone: .warning)
     }
 }

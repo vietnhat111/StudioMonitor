@@ -12,7 +12,7 @@ enum DashboardPage: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .overview: return "Tổng quan"
-        case .power: return "Điện & Quạt"
+        case .power: return "Công suất & Quạt"
         case .battery: return "Pin Bluetooth"
         case .all: return "Tất cả"
         case .ports: return "Cổng kết nối"
@@ -156,11 +156,11 @@ struct DashboardView: View {
             return [info.chip, info.coreText, Format.memory(info.memoryBytes), info.osVersion]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
         case .ports:
-            return "Tốc độ đang chạy của từng thiết bị"
+            return "Tốc độ kết nối hiện tại của từng thiết bị"
         case .journal:
-            return "Máy bận lúc nào, vì app nào"
+            return "Các đợt tải cao và app liên quan"
         case .ai:
-            return "Model đang nạp và tốc độ trả lời"
+            return "Model trong bộ nhớ và tốc độ sinh văn bản"
         default:
             return state.page.kinds.map { MetricDetailView.subtitle($0, model.snapshot, info) }
                 .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -255,8 +255,9 @@ private struct DashboardSidebar: View {
             ThinDivider().padding(.horizontal, 6)
             HStack(spacing: 6) {
                 Image(systemName: "clock").foregroundStyle(.secondary)
-                Text("Máy đã bật \(Uptime.describe(ProcessInfo.processInfo.systemUptime))")
+                Text("Đã hoạt động \(Uptime.describe(ProcessInfo.processInfo.systemUptime))")
                     .foregroundStyle(.secondary)
+                    .help("Tính từ lần khởi động gần nhất, không gồm lúc máy ngủ")
             }
             .font(Theme.captionFont)
             .padding(.horizontal, 10).padding(.top, 4)
@@ -429,7 +430,7 @@ enum OverviewStats {
     /// "Cao nhất 81%" trong khoảng đang chọn.
     static func caption(_ kind: MenuBarItemKind, chart: [HistoryBucket?], range: HistoryRange) -> String {
         let value: (HistoryBucket) -> Double? = kind == .temperature ? { $0.peakTemperature } : field(kind)
-        guard let peak = HistoryDownsampler.peak(chart, value) else { return "Chưa có lịch sử \(range.title)" }
+        guard let peak = HistoryDownsampler.peak(chart, value) else { return "Chưa có số liệu \(range.title)" }
         return "Cao nhất \(format(kind, peak))"
     }
 }
@@ -448,7 +449,7 @@ private struct ActivityCard: View {
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    Text("Hoạt động").font(Theme.titleFont)
+                    Text("Tải hệ thống").font(Theme.titleFont)
                     Text(model.settings.range.title).font(Theme.captionFont).foregroundStyle(.secondary)
                     Spacer()
                     ForEach(series.indices, id: \.self) { i in
@@ -642,7 +643,7 @@ struct InsightsCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").foregroundStyle(Theme.tint)
                     Text("Nhận xét").font(Theme.titleFont)
-                    Text("từ lịch sử 7 ngày").font(Theme.captionFont).foregroundStyle(.secondary)
+                    Text("dựa trên số liệu 7 ngày qua").font(Theme.captionFont).foregroundStyle(.secondary)
                     Spacer()
                 }
                 // 2 hoặc 4 nhận xét thì chia hai cột, để không có ô lẻ loi ở hàng cuối.

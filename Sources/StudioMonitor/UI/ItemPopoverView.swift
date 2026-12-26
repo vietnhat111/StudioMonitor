@@ -183,7 +183,7 @@ struct UpdateBadge: View {
                     .background(Color.accentColor, in: Capsule())
             }
             .buttonStyle(.plain)
-            .help("Có bản cập nhật — bấm để xem")
+            .help("Có bản cập nhật, bấm để xem")
         case .downloading(_, let progress):
             Label("Đang tải \(Int(progress * 100))%", systemImage: "arrow.down.circle")
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)

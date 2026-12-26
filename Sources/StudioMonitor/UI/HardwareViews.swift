@@ -33,16 +33,16 @@ struct ThrottleCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardHeader(title: "Giảm tốc vì nhiệt", note: "7 ngày qua")
+            CardHeader(title: "Giảm xung do nhiệt (thermal throttling)", note: "7 ngày qua")
             if let pressure {
-                InfoRow(label: "Lúc này", value: pressure.title, valueColor: Theme.level(pressure.level))
+                InfoRow(label: "Áp lực nhiệt hiện tại", value: pressure.title, valueColor: Theme.level(pressure.level))
             }
             if report.trackedMinutes == 0 {
-                EmptyNote(text: "Bắt đầu ghi từ bản này. Mỗi lần macOS giảm tốc máy vì nóng sẽ hiện ở đây.")
+                EmptyNote(text: "Chưa có số liệu. Mỗi lần macOS giảm xung nhịp chip do nhiệt sẽ được ghi ở đây.")
             } else if report.episodes.isEmpty {
-                EmptyNote(text: "Máy chưa bị giảm tốc lần nào trong \(InsightEngine.duration(report.trackedMinutes)) theo dõi.")
+                EmptyNote(text: "Không có lần giảm xung nào trong \(InsightEngine.duration(report.trackedMinutes)) theo dõi.")
             } else {
-                InfoRow(label: "Tổng thời gian bị giảm tốc", value: ThrottleReport.duration(report.totalSeconds))
+                InfoRow(label: "Tổng thời gian giảm xung", value: ThrottleReport.duration(report.totalSeconds))
                 ThinDivider()
                 ForEach(report.episodes.prefix(Self.limit)) { row($0) }
             }
@@ -84,21 +84,21 @@ struct SSDHealthCard: View {
                         }
                     }
                     VStack(spacing: Theme.rowSpacing) {
-                        InfoRow(label: "Dùng được thêm", value: SSDLifespan.describe(SSDLifespan.forecast(h, dailyWrites: dailyWrites)))
-                        InfoRow(label: "Ghi trung bình mỗi ngày", value: dailyWrites.map(bytes) ?? "Cần 1 ngày lịch sử")
+                        InfoRow(label: "Thời gian dùng còn lại", value: SSDLifespan.describe(SSDLifespan.forecast(h, dailyWrites: dailyWrites)))
+                        InfoRow(label: "Ghi trung bình mỗi ngày", value: dailyWrites.map(bytes) ?? "Cần đủ 1 ngày số liệu")
                         InfoRow(label: "Tổng đã ghi / đã đọc", value: "\(bytes(h.bytesWritten)) / \(bytes(h.bytesRead))")
-                        InfoRow(label: "Vùng dự phòng", value: "\(h.availableSpare)%")
-                        InfoRow(label: "Lỗi dữ liệu", value: "\(h.mediaErrors)",
+                        InfoRow(label: "Khối dự phòng còn lại", value: "\(h.availableSpare)%")
+                        InfoRow(label: "Lỗi toàn vẹn dữ liệu", value: "\(h.mediaErrors)",
                                 valueColor: h.mediaErrors > 0 ? Theme.level(.critical) : nil)
-                        InfoRow(label: "Mất điện đột ngột", value: "\(h.unsafeShutdowns) lần")
+                        InfoRow(label: "Tắt nguồn không an toàn", value: "\(h.unsafeShutdowns) lần")
                         if let swapOutBytes {
-                            InfoRow(label: "Ghi ra bộ nhớ ảo từ lúc bật máy", value: Format.bytes(swapOutBytes))
+                            InfoRow(label: "Ghi swap từ khi khởi động", value: Format.bytes(swapOutBytes))
                         }
                     }
                 }
-                EmptyNote(text: "Thời gian dùng được là ước tính, tính từ độ hao mòn ổ tự báo và lượng ghi mỗi ngày.")
+                EmptyNote(text: "Thời gian dùng còn lại là ước tính, dựa trên mức hao mòn SMART và lượng ghi trung bình mỗi ngày.")
             } else {
-                EmptyNote(text: "Không đọc được SMART của SSD trong máy này.")
+                EmptyNote(text: "Không đọc được dữ liệu SMART của SSD trong máy.")
             }
         }
     }
@@ -119,11 +119,11 @@ struct PortsPage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         CardHeader(title: "Thunderbolt / USB4")
-                        Button { model.refreshPorts() } label: { Label("Đọc lại", systemImage: "arrow.clockwise") }
+                        Button { model.refreshPorts() } label: { Label("Làm mới", systemImage: "arrow.clockwise") }
                             .buttonStyle(.plain).font(Theme.captionFont).foregroundStyle(Theme.tint)
                     }
                     if ports.thunderbolt.isEmpty {
-                        EmptyNote(text: "Đang đọc, hoặc máy không báo cổng Thunderbolt nào.")
+                        EmptyNote(text: "Đang đọc, hoặc macOS không báo cổng Thunderbolt nào.")
                     }
                     ForEach(ports.thunderbolt) { p in
                         row(symbol: p.isConnected ? "bolt.horizontal.circle.fill" : "bolt.horizontal.circle",
@@ -147,7 +147,7 @@ struct PortsPage: View {
                     }
                     if !hubs.isEmpty {
                         ThinDivider()
-                        EmptyNote(text: "Đi qua \(hubs.count) bộ chia, nhanh nhất \(USBSpeed.describe(hubs.compactMap(\.mbps).max())). Tính cả bộ chia có sẵn trong màn hình hoặc hộp mở rộng. Chuột, bàn phím, tai nghe chạy 12 Mb/s là bình thường.")
+                        EmptyNote(text: "\(hubs.count) hub USB, nhanh nhất \(USBSpeed.describe(hubs.compactMap(\.mbps).max())), tính cả hub tích hợp trong màn hình hoặc dock. Chuột, bàn phím, tai nghe chạy 12 Mb/s là bình thường.")
                     }
                 }
             }
@@ -159,8 +159,8 @@ struct PortsPage: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.level(.warning))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(d.name) chỉ đang chạy \(USBSpeed.describe(d.mbps))").font(Theme.titleFont)
-                    EmptyNote(text: "Nếu ổ hỗ trợ USB 3 trở lên, hãy thử đổi cáp, bỏ hub, hoặc cắm thẳng vào cổng khác. Ổ đời cũ chỉ có USB 2 thì mức này là bình thường.")
+                    Text("\(d.name) đang kết nối ở \(USBSpeed.describe(d.mbps))").font(Theme.titleFont)
+                    EmptyNote(text: "Nếu ổ hỗ trợ USB 3 trở lên, hãy đổi cáp, bỏ hub hoặc cắm sang cổng khác. Nếu ổ chỉ hỗ trợ USB 2 thì tốc độ này là bình thường.")
                 }
             }
         }

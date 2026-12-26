@@ -8,7 +8,7 @@ public enum SpikeReason: String, CaseIterable, Codable, Sendable {
         switch self {
         case .cpu: return "CPU tải cao"
         case .gpu: return "GPU tải cao"
-        case .temperature: return "máy nóng"
+        case .temperature: return "nhiệt độ cao"
         case .fan: return "quạt quay nhanh"
         }
     }
@@ -83,12 +83,12 @@ public struct SpikeEpisode: TimedRecord, Equatable, Identifiable {
     public var cause: String {
         let cpu = apps.filter { $0.cores >= Self.minCores }.map { "\($0.name) (\(Format.decimal($0.cores, 1)) lõi)" }
         guard reasons.contains(.gpu) else {
-            return cpu.isEmpty ? "Không rõ app, có thể là tiến trình của macOS" : cpu.joined(separator: ", ")
+            return cpu.isEmpty ? "Không xác định được app, có thể do tiến trình của macOS" : cpu.joined(separator: ", ")
         }
         let gpu = (gpuApps ?? []).filter { $0.cores >= Self.minGPUShare }
             .map { "\($0.name) (GPU \(Format.percentRounded($0.cores)))" }
         let all = gpu + (reasons.contains(.cpu) ? cpu : [])
-        return all.isEmpty ? "Không rõ app nào dùng GPU" : all.joined(separator: ", ")
+        return all.isEmpty ? "Không xác định được app dùng GPU" : all.joined(separator: ", ")
     }
 }
 

@@ -204,7 +204,7 @@ public enum BinHistogram {
     }
 }
 
-/// Băng thông bộ nhớ hợp nhất (GB/s), ước tính từ biểu đồ phân bố "DCS BW" của chip.
+/// Băng thông bộ nhớ thống nhất (GB/s), ước tính từ biểu đồ phân bố "DCS BW" của chip.
 /// Mỗi kênh chỉ đo tới 32 GB/s nên khi GPU tải nặng số thật có thể cao hơn.
 public struct MemoryBandwidth: Equatable, Sendable {
     public let total: Double

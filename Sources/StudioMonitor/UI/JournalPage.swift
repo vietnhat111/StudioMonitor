@@ -31,11 +31,11 @@ private struct RunawayCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardHeader(title: "App chạy ngầm tốn CPU", note: "7 ngày qua")
+            CardHeader(title: "App chạy nền dùng nhiều CPU", note: "7 ngày qua")
             if !enabled {
-                EmptyNote(text: "Đang tắt. Bật lại ở Cài đặt, thẻ Cảnh báo.")
+                EmptyNote(text: "Đang tắt. Bật ở Cài đặt → Cảnh báo.")
             } else if active.isEmpty, past.isEmpty {
-                EmptyNote(text: "Chưa có app nào. App không mở trước mặt mà tốn CPU suốt \(minutes) phút sẽ hiện ở đây, kèm thông báo.")
+                EmptyNote(text: "Chưa ghi nhận app nào. App chạy nền dùng nhiều CPU liên tục \(minutes) phút sẽ hiện ở đây, kèm thông báo.")
             }
             ForEach(active) { row($0, isActive: true) }
             ForEach(past.prefix(Self.pastLimit)) { row($0, isActive: false) }
@@ -56,9 +56,9 @@ private struct RunawayCard: View {
                 .foregroundStyle(.secondary)
             if isActive {
                 if a.canQuit {
-                    TintButton(title: "Thoát app") { quit(a) }.help("Như bấm ⌘Q, app vẫn hỏi lưu việc đang dở")
+                    TintButton(title: "Thoát app") { quit(a) }.help("Tương đương ⌘Q: app vẫn hỏi lưu nếu còn tài liệu chưa lưu")
                 }
-                TintButton(title: "Đừng báo nữa") { ignore(a) }.help("Bật lại được ở Cài đặt, thẻ Cảnh báo")
+                TintButton(title: "Bỏ qua") { ignore(a) }.help("Ngừng thông báo về app này. Theo dõi lại ở Cài đặt → Cảnh báo")
             }
         }
     }
@@ -73,11 +73,11 @@ private struct SpikeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardHeader(title: "Lúc máy bận", note: spikes.isEmpty ? "7 ngày qua" : "\(spikes.count) lần trong 7 ngày qua")
-            if !enabled { EmptyNote(text: "Nhật ký đang tắt. Bật lại ở Cài đặt, thẻ Chung.") }
+            CardHeader(title: "Các đợt tải cao", note: spikes.isEmpty ? "7 ngày qua" : "\(spikes.count) đợt trong 7 ngày qua")
+            if !enabled { EmptyNote(text: "Nhật ký đang tắt. Bật ở Cài đặt → Chung.") }
             if let ongoing { SpikeRow(spike: ongoing, isOngoing: true) }
             if ongoing == nil, spikes.isEmpty, enabled {
-                EmptyNote(text: "Chưa có lần nào. App sẽ ghi lại khi CPU hoặc GPU tải cao, máy nóng, hay quạt quay nhanh, kèm tên app gây ra.")
+                EmptyNote(text: "Chưa có đợt nào. Khi CPU hoặc GPU tải cao, nhiệt độ cao hoặc quạt quay nhanh, app sẽ ghi lại thời điểm và app liên quan.")
             }
             let shown = showsAll ? spikes : Array(spikes.prefix(Self.collapsedCount))
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, spike in
@@ -85,7 +85,7 @@ private struct SpikeCard: View {
                 SpikeRow(spike: spike, isOngoing: false)
             }
             if spikes.count > Self.collapsedCount {
-                Button(showsAll ? "Thu gọn" : "Xem cả \(spikes.count) lần") { showsAll.toggle() }
+                Button(showsAll ? "Thu gọn" : "Xem tất cả \(spikes.count) đợt") { showsAll.toggle() }
                     .buttonStyle(.plain).font(Theme.labelFont).foregroundStyle(Theme.tint)
             }
         }
@@ -144,7 +144,7 @@ private struct AppUsageCard: View {
         let peak = apps.map(amount).max() ?? 0
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                CardHeader(title: "App dùng nhiều nhất")
+                CardHeader(title: "App dùng nhiều CPU nhất")
                 PillPicker(options: AppUsagePeriod.allCases, selection: $period) { $0.title }
             }
             if apps.isEmpty {
@@ -153,7 +153,7 @@ private struct AppUsageCard: View {
                 header
                 ThinDivider()
                 ForEach(apps) { row($0, peak: peak) }
-                EmptyNote(text: "Điện chỉ tính phần CPU, chưa gồm GPU. Tiến trình riêng của macOS có thời gian CPU nhưng không đọc được điện.")
+                EmptyNote(text: "Điện năng chỉ tính phần CPU, chưa gồm GPU. macOS không cho đọc điện năng của tiến trình hệ thống.")
                     .padding(.top, 4)
             }
         }
@@ -167,7 +167,7 @@ private struct AppUsageCard: View {
             Text("App").frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: Self.barWidth, height: 1)
             Text("Thời gian CPU").frame(width: Self.timeWidth, alignment: .trailing)
-            Text("Điện").frame(width: Self.energyWidth, alignment: .trailing)
+            Text("Điện năng").frame(width: Self.energyWidth, alignment: .trailing)
             Text("Tiền điện").frame(width: Self.costWidth, alignment: .trailing)
         }
         .font(Theme.captionFont).foregroundStyle(.secondary)

@@ -82,8 +82,8 @@ public enum SSDLifespan {
 
     public static func describe(_ f: Forecast) -> String {
         switch f {
-        case .tooEarly: return "Ổ còn rất mới, chưa đủ hao mòn để ước tính"
-        case .needsHistory: return "Cần 1 ngày lịch sử để ước tính"
+        case .tooEarly: return "Ổ còn mới, mức hao mòn chưa đủ để ước tính"
+        case .needsHistory: return "Cần đủ 1 ngày số liệu để ước tính"
         case .years(let y) where y >= maximumYears: return "Trên \(Int(maximumYears)) năm"
         case .years(let y) where y < 1: return "Dưới 1 năm"
         case .years(let y): return "Khoảng \(Int(y.rounded())) năm"

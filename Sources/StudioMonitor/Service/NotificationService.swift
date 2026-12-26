@@ -23,7 +23,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         let quit = UNNotificationAction(identifier: Runaway.quit, title: "Thoát app")
-        let ignore = UNNotificationAction(identifier: Runaway.ignore, title: "Đừng báo app này nữa")
+        let ignore = UNNotificationAction(identifier: Runaway.ignore, title: "Bỏ qua app này")
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Runaway.category, actions: [ignore], intentIdentifiers: []),
             UNNotificationCategory(identifier: Runaway.quittableCategory, actions: [quit, ignore], intentIdentifiers: []),
@@ -33,8 +33,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     func postRunaway(_ app: RunawayApp) {
         var info = [Runaway.nameKey: app.name]
         if let path = app.path { info[Runaway.pathKey] = path }
-        send(id: "runaway.\(app.name)", title: "\(app.name) đang chạy ngầm tốn CPU",
-             body: "Trung bình \(app.coresText) suốt \(ThrottleReport.duration(app.duration)) trong khi không mở trước mặt.",
+        send(id: "runaway.\(app.name)", title: "\(app.name) chạy nền dùng nhiều CPU",
+             body: "Trung bình \(app.coresText) trong \(ThrottleReport.duration(app.duration)) khi chạy nền.",
              category: app.canQuit ? Runaway.quittableCategory : Runaway.category, userInfo: info)
     }
 
@@ -104,10 +104,10 @@ enum AlertText {
     static func title(_ kind: AlertKind) -> String {
         switch kind {
         case .cpu: return "CPU đang tải cao"
-        case .memory: return "RAM sắp đầy"
-        case .temperature: return "Máy đang nóng"
+        case .memory: return "Bộ nhớ gần đầy"
+        case .temperature: return "Nhiệt độ chip cao"
         case .disk: return "Ổ đĩa sắp đầy"
-        case .throttling: return "Máy đang bị giảm tốc vì nóng"
+        case .throttling: return "Máy đang giảm xung do nhiệt"
         }
     }
 
@@ -117,9 +117,9 @@ enum AlertText {
         case .memory: return "Đã dùng \(Format.memory(s.memory.used)) / \(Format.memory(s.memory.total))"
         case .temperature: return "Nhiệt độ chip: \(Format.celsius(s.temperatures.primary))"
         case .throttling:
-            return "Nhiệt độ chip \(Format.celsius(s.temperatures.primary)), CPU \(Format.percent(s.cpuTotal)). Kiểm tra khe thoát gió hoặc app đang chạy nặng."
+            return "Nhiệt độ chip \(Format.celsius(s.temperatures.primary)), CPU \(Format.percent(s.cpuTotal)). Kiểm tra khe thoát gió và các app đang tải nặng."
         case .disk:
-            return "Chỉ còn trống \(s.diskSpace.map { Format.bytes($0.free) } ?? Format.placeholder). Hãy dọn bớt để máy chạy ổn định."
+            return "Chỉ còn trống \(s.diskSpace.map { Format.bytes($0.free) } ?? Format.placeholder). Nên xoá bớt dữ liệu để macOS hoạt động ổn định."
         }
     }
 }

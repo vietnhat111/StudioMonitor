@@ -16,7 +16,7 @@ public enum MenuBarItemKind: String, CaseIterable, Identifiable, Sendable {
         case .disk: return "Ổ đĩa"
         case .storage: return "Dung lượng SSD"
         case .fan: return "Quạt"
-        case .power: return "Điện năng"
+        case .power: return "Công suất"
         case .battery: return "Pin Bluetooth"
         }
     }

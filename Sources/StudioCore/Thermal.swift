@@ -18,9 +18,9 @@ public enum ThermalPressure: Int, Comparable, Sendable {
         switch self {
         case .nominal: return "Bình thường"
         case .moderate: return "Hơi cao"
-        case .heavy: return "Cao, đang giảm tốc"
-        case .trapping: return "Rất cao, giảm tốc mạnh"
-        case .sleeping: return "Nguy hiểm, máy sắp ngủ"
+        case .heavy: return "Cao, đang giảm xung"
+        case .trapping: return "Rất cao, giảm xung mạnh"
+        case .sleeping: return "Nguy hiểm, máy sắp tự ngủ"
         }
     }
 

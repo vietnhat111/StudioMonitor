@@ -78,7 +78,7 @@ public struct ReleaseInfo: Decodable, Equatable, Sendable {
     public var zipAsset: ReleaseAsset? { assets.first { $0.name.hasSuffix(".zip") } }
     public var dmgAsset: ReleaseAsset? { assets.first { $0.name.hasSuffix(".dmg") } }
 
-    /// Có nên cập nhật lên bản này không. Bản thử (prerelease) chỉ khi người dùng bật "Nhận bản thử".
+    /// Có nên cập nhật lên bản này không. Bản thử (prerelease) chỉ khi người dùng bật "Nhận bản thử (beta)".
     public func isUpdate(over current: AppVersion, allowPrerelease: Bool = false) -> Bool {
         guard !draft, allowPrerelease || !prerelease, let v = version, zipAsset != nil else { return false }
         return v > current

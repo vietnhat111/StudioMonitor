@@ -89,7 +89,7 @@ final class ConnectionTests: XCTestCase {
 
     func testTexts() {
         let w = WiFiInfo(rssi: -52, noise: -92, channel: 149, bandCode: 2, widthCode: 4, megabits: 1_200, securityCode: 13, phyCode: 6)
-        XCTAssertEqual(w.signalText, "Mạnh · -52 dBm"); XCTAssertEqual(w.channelText, "149 · 5 GHz · rộng 160 MHz")
+        XCTAssertEqual(w.signalText, "Mạnh · -52 dBm"); XCTAssertEqual(w.channelText, "149 · 5 GHz · độ rộng 160 MHz")
         XCTAssertEqual(w.standardText, "Wi-Fi 6"); XCTAssertEqual(w.securityText, "WPA2/WPA3")
         XCTAssertEqual(Format.milliseconds(8.42), "8,4 ms"); XCTAssertEqual(Format.milliseconds(31.6), "32 ms")
         XCTAssertEqual(Format.linkSpeed(10_000_000_000), "10 Gb/s"); XCTAssertEqual(Format.linkSpeed(2_500_000_000), "2,5 Gb/s")

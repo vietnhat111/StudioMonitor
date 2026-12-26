@@ -40,7 +40,7 @@ final class V17Tests: XCTestCase {
         XCTAssertEqual(CoreClusterName.title("Super"), "Siêu xử lý")
         let m5 = SystemInfo(computerName: "", chip: "", model: "", osVersion: "", performanceCores: 6, efficiencyCores: 12,
                             gpuCores: nil, memoryBytes: 0, performanceClusterName: "Super", efficiencyClusterName: "Performance")
-        XCTAssertEqual(m5.coreText, "6 siêu xử lý + 12 hiệu năng")
+        XCTAssertEqual(m5.coreText, "6 lõi siêu xử lý + 12 lõi hiệu năng")
     }
 
     func testCSVKeepsDot() {

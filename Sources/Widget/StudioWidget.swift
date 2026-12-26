@@ -9,7 +9,7 @@ extension WidgetMetric: AppEnum {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Chỉ số"
     static var caseDisplayRepresentations: [WidgetMetric: DisplayRepresentation] = [
         .cpu: "CPU", .gpu: "GPU", .memory: "Bộ nhớ (RAM)", .temperature: "Nhiệt độ chip",
-        .power: "Điện năng", .network: "Mạng (tải xuống)",
+        .power: "Công suất", .network: "Mạng (tải xuống)",
     ]
 }
 
@@ -79,7 +79,7 @@ struct StudioMonitorWidget: Widget {
             StudioEntryView(entry: entry)
         }
         .configurationDisplayName("Studio Monitor")
-        .description("CPU, GPU, bộ nhớ, nhiệt độ, điện năng, mạng — chọn chỉ số bằng Sửa tiện ích.")
+        .description("CPU, GPU, bộ nhớ, nhiệt độ, công suất, mạng. Chọn chỉ số bằng Sửa tiện ích.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

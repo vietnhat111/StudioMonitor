@@ -62,7 +62,7 @@ public enum CoreClusterName {
         switch raw.lowercased() {
         case "super": return "Siêu xử lý"
         case "performance": return "Hiệu năng"
-        case "efficiency": return "Tiết kiệm"
+        case "efficiency": return "Tiết kiệm điện"
         case "": return "Lõi"
         default: return raw
         }

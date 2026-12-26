@@ -19,7 +19,7 @@ struct NetworkDetail: View {
         SparkArea(series: [SparkSeries(values: ctx.values { $0.networkIn }, color: Theme.inbound, name: "Xuống"),
                            SparkSeries(values: ctx.values { $0.networkOut }, color: Theme.outbound, name: "Lên")],
                   mirrored: true,
-                  topLabel: "\(ctx.peakCaption) \(Format.rate(ctx.peak { max($0.networkIn, $0.networkOut) } ?? 0))",
+                  topLabel: "\(ctx.peakCaption): \(Format.rate(ctx.peak { max($0.networkIn, $0.networkOut) } ?? 0))",
                   bottomLabel: ctx.ago, hover: ctx.hover { Format.rate($0) })
         if wide {
             DetailSections(sections: sections)
@@ -39,7 +39,7 @@ struct NetworkDetail: View {
     private var status: (ok: Bool, text: String) {
         if let o = ctx.network.ongoing, ctx.internet.isOnline {
             let since = Date(timeIntervalSince1970: o.time).formatted(.dateTime.hour().minute())
-            return (false, "\(o.cause.title), từ \(since)")
+            return (false, "\(o.cause.title) · từ \(since)")
         }
         return (ctx.internet.isOnline, ctx.internet.text + (ctx.network.details?.viaVPN == true ? " · qua VPN" : ""))
     }
@@ -71,7 +71,7 @@ struct NetworkDetail: View {
         // Chung một ô để cột phải cao gần bằng cột trái, dù có Wi-Fi hay không.
         out.append(AnyView(VStack(spacing: 22) {
             if let wifi = ctx.network.details?.wifi { wifiSection(wifi) }
-            DetailSection(title: "Từ lúc mở app") { VStack(spacing: Theme.rowSpacing) { totals } }
+            DetailSection(title: "Lưu lượng từ khi mở app") { VStack(spacing: Theme.rowSpacing) { totals } }
         }))
         return out
     }
@@ -85,7 +85,7 @@ struct NetworkDetail: View {
 
     @ViewBuilder
     private var latencySection: some View {
-        DetailSection(title: "Độ trễ", trailing: "tới Cloudflare") {
+        DetailSection(title: "Độ trễ", trailing: "tới 1.1.1.1 (Cloudflare)") {
             if ctx.networkCheck {
                 SparkArea(series: [SparkSeries(values: ctx.values { $0.latency }, color: Theme.tint)],
                           hover: ctx.hover { Format.milliseconds($0) })
@@ -94,8 +94,8 @@ struct NetworkDetail: View {
                 VStack(spacing: Theme.rowSpacing) {
                     latencyRow
                     InfoRow(label: "Trung bình gần đây", value: Format.milliseconds(stats?.average))
-                    InfoRow(label: "Dao động", value: Format.milliseconds(stats?.jitter))
-                    InfoRow(label: "Lần đo không trả lời",
+                    InfoRow(label: "Độ dao động (jitter)", value: Format.milliseconds(stats?.jitter))
+                    InfoRow(label: "Tỉ lệ đo thất bại",
                             value: Format.percentRounded(LatencyStats.failedFraction(ctx.network.probes)))
                 }
             } else {
@@ -112,16 +112,16 @@ struct NetworkDetail: View {
     }
 
     private var offNote: some View {
-        Text("Đang tắt. Bật ở Cài đặt, thẻ Chung, mục Mạng.").font(Theme.labelFont).foregroundStyle(.secondary)
+        Text("Đang tắt. Bật ở Cài đặt → Chung → Mạng.").font(Theme.labelFont).foregroundStyle(.secondary)
     }
 
     private func wifiSection(_ w: WiFiInfo) -> some View {
         DetailSection(title: "Wi-Fi", trailing: w.standardText) {
             VStack(spacing: Theme.rowSpacing) {
                 InfoRow(label: "Tín hiệu", value: w.signalText, valueColor: w.level == .normal ? nil : Theme.level(w.level))
-                if w.noise < 0 { InfoRow(label: "Nhiễu", value: "\(w.noise) dBm") }
+                if w.noise < 0 { InfoRow(label: "Nhiễu nền (noise)", value: "\(w.noise) dBm") }
                 InfoRow(label: "Kênh", value: w.channelText)
-                InfoRow(label: "Tốc độ đường truyền", value: Format.linkSpeed(w.megabits * 1_000_000))
+                InfoRow(label: "Tốc độ liên kết (Tx)", value: Format.linkSpeed(w.megabits * 1_000_000))
                 InfoRow(label: "Bảo mật", value: w.securityText)
             }
         }
@@ -129,9 +129,9 @@ struct NetworkDetail: View {
 
     @ViewBuilder
     private var totals: some View {
-        InfoRow(label: wide ? "Đã tải xuống" : "Đã tải xuống từ lúc mở app",
+        InfoRow(label: wide ? "Đã tải xuống" : "Đã tải xuống từ khi mở app",
                 value: Format.bytes(ctx.snapshot.networkTotals.inBytes), dot: Theme.inbound)
-        InfoRow(label: wide ? "Đã tải lên" : "Đã tải lên từ lúc mở app",
+        InfoRow(label: wide ? "Đã tải lên" : "Đã tải lên từ khi mở app",
                 value: Format.bytes(ctx.snapshot.networkTotals.outBytes), dot: Theme.outbound)
     }
 
@@ -139,8 +139,8 @@ struct NetworkDetail: View {
     private var addresses: some View {
         let details = ctx.network.details
         if let i = ctx.snapshot.networkInterface {
-            InfoRow(label: "Kết nối qua", value: i.name)
-            if let speed = details?.wiredSpeed { InfoRow(label: "Tốc độ cổng mạng", value: Format.linkSpeed(Double(speed))) }
+            InfoRow(label: "Giao diện mạng", value: i.name)
+            if let speed = details?.wiredSpeed { InfoRow(label: "Tốc độ liên kết Ethernet", value: Format.linkSpeed(Double(speed))) }
             InfoRow(label: "IP nội bộ", value: i.ipv4 ?? Format.placeholder)
         }
         if wide {
@@ -183,13 +183,13 @@ private struct ConnectionHistory: View {
             }
             .frame(height: Self.cellHeight)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Có mạng \(uptime.map(ConnectionStrip.uptimeText) ?? "chưa rõ") thời gian")
+            .accessibilityLabel("Tỉ lệ thời gian có Internet: \(uptime.map(ConnectionStrip.uptimeText) ?? "chưa có số liệu")")
             HStack(spacing: 10) {
-                Text(uptime.map { "Có mạng \(ConnectionStrip.uptimeText($0)) thời gian" } ?? "Đang gom số liệu")
+                Text(uptime.map { "Thời gian có Internet: \(ConnectionStrip.uptimeText($0))" } ?? "Đang thu thập số liệu")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 if showsList {
-                    legend("Tốt", .good); legend("Chậm", .slow); legend("Mất mạng", .down)
+                    legend("Tốt", .good); legend("Độ trễ cao", .slow); legend("Mất kết nối", .down)
                 }
             }
             if showsList { list }
@@ -201,21 +201,21 @@ private struct ConnectionHistory: View {
         let ongoing = ctx.network.ongoing
         let past = ctx.network.outages
         if ongoing == nil, past.isEmpty {
-            Text("Chưa ghi nhận lần mất mạng nào trong 7 ngày qua.").font(Theme.labelFont).foregroundStyle(.secondary)
+            Text("Không ghi nhận lần mất kết nối nào trong 7 ngày qua.").font(Theme.labelFont).foregroundStyle(.secondary)
         } else {
             VStack(spacing: Theme.rowSpacing) {
                 if let ongoing { row(ongoing, isOngoing: true) }
                 ForEach(past.prefix(Self.listLimit)) { row($0, isOngoing: false) }
             }
             if past.count > Self.listLimit {
-                Text("Tổng cộng \(past.count) lần trong 7 ngày qua").font(Theme.captionFont).foregroundStyle(.secondary)
+                Text("Tổng cộng \(past.count) lần mất kết nối trong 7 ngày qua").font(Theme.captionFont).foregroundStyle(.secondary)
             }
         }
     }
 
     private func row(_ o: NetworkOutage, isOngoing: Bool) -> some View {
         InfoRow(label: Date(timeIntervalSince1970: o.time).formatted(HistoryRange.week.hoverTimeStyle) + " · " + o.cause.title,
-                value: isOngoing ? "đang mất" : ThrottleReport.duration(o.duration),
+                value: isOngoing ? "đang diễn ra" : ThrottleReport.duration(o.duration),
                 valueColor: isOngoing ? Theme.level(.critical) : nil)
     }
 

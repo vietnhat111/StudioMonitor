@@ -25,7 +25,7 @@ final class StatsParityTests: XCTestCase {
     func testClusterNames() {
         XCTAssertEqual(CoreClusterName.title("Super"), "Siêu xử lý")
         XCTAssertEqual(CoreClusterName.title("Performance"), "Hiệu năng")
-        XCTAssertEqual(CoreClusterName.title("Efficiency"), "Tiết kiệm")
+        XCTAssertEqual(CoreClusterName.title("Efficiency"), "Tiết kiệm điện")
         XCTAssertEqual(CoreClusterName.title("Weird"), "Weird")
         let m5 = SystemInfo(computerName: "", chip: "", model: "", osVersion: "", performanceCores: 6,
                             efficiencyCores: 12, gpuCores: nil, memoryBytes: 0,

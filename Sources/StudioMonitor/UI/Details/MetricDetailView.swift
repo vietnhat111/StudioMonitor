@@ -41,14 +41,14 @@ struct MetricDetailView: View {
         switch kind {
         case .cpu: return [info.chip, info.coreText].filter { !$0.isEmpty }.joined(separator: " · ")
         case .gpu: return info.gpuCores.map { "\($0) lõi GPU" } ?? info.chip
-        case .memory: return "\(Format.memory(info.memoryBytes)) bộ nhớ hợp nhất"
+        case .memory: return "\(Format.memory(info.memoryBytes)) bộ nhớ thống nhất"
         case .temperature: return s.map { "\($0.temperatures.sensorCount) cảm biến" } ?? ""
         case .network:
             guard let i = s?.networkInterface else { return "Không có kết nối" }
             return [i.name, i.ipv4].compactMap { $0 }.joined(separator: " · ")
         case .disk, .storage: return "Ổ khởi động"
         case .fan: return s.map { $0.fans.isEmpty ? "Không đọc được" : "\($0.fans.count) quạt" } ?? ""
-        case .power: return "Toàn bộ máy"
+        case .power: return "Công suất toàn máy"
         case .battery:
             guard let s else { return "" }
             return s.bluetooth.isEmpty ? "Không có thiết bị" : "\(s.bluetooth.count) thiết bị"
@@ -81,7 +81,7 @@ struct DetailContext {
     func hover(_ format: @escaping (Double) -> String) -> ChartHover {
         ChartHover(times: times, format: format, timeStyle: range.hoverTimeStyle, axisStyle: range.axisTimeStyle)
     }
-    var peakCaption: String { "Cao nhất \(range.title)" }
+    var peakCaption: String { "Cao nhất trong \(range.title)" }
 }
 
 // MARK: - CPU
@@ -99,8 +99,8 @@ private struct CPUDetail: View {
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Ứng dụng", value: Format.percent(s.cpuLoad.user), dot: color)
                     InfoRow(label: "Hệ thống", value: Format.percent(s.cpuLoad.system), dot: Theme.cpuSystem)
-                    InfoRow(label: "Đang rảnh", value: Format.percent(max(0, 1 - s.cpuTotal)), dot: Color.secondary.opacity(0.4))
-                    InfoRow(label: "Máy đã bật", value: Uptime.describe(ProcessInfo.processInfo.systemUptime))
+                    InfoRow(label: "Nhàn rỗi", value: Format.percent(max(0, 1 - s.cpuTotal)), dot: Color.secondary.opacity(0.4))
+                    InfoRow(label: "Đã hoạt động", value: Uptime.describe(ProcessInfo.processInfo.systemUptime))
                 }
             }
         } chart: {
@@ -129,12 +129,12 @@ private struct CPUDetail: View {
                             Text(Format.frequency(c.mhz)).font(Theme.valueFont).frame(width: 74, alignment: .trailing)
                         }
                     }
-                    if let w = chip.cpuPower { InfoRow(label: "Điện năng CPU", value: Format.preciseWatts(w)) }
+                    if let w = chip.cpuPower { InfoRow(label: "Công suất CPU", value: Format.preciseWatts(w)) }
                 }
             }))
         }
         if s.loadAverage.count == 3 {
-            out.append(AnyView(DetailSection(title: "Hàng đợi CPU", trailing: "quá \(s.cores.count) là quá tải") {
+            out.append(AnyView(DetailSection(title: "Tải trung bình (load average)", trailing: "trên \(s.cores.count) là quá tải") {
                 HStack {
                     ForEach(0..<3, id: \.self) { i in
                         VStack(spacing: 2) {
@@ -165,12 +165,12 @@ private struct GPUDetail: View {
             HStack(spacing: 18) {
                 LeadRing(text: PopoverTabText.value(.gpu, ctx.snapshot), parts: [(gpu?.device ?? 0, color)])
                 VStack(spacing: Theme.rowSpacing) {
-                    InfoRow(label: "Dựng hình", value: gpu?.renderer.map(Format.percent) ?? Format.placeholder)
-                    InfoRow(label: "Bộ nhớ đang dùng", value: gpu?.memoryBytes.map(Format.memory) ?? Format.placeholder)
+                    InfoRow(label: "Kết xuất (renderer)", value: gpu?.renderer.map(Format.percent) ?? Format.placeholder)
+                    InfoRow(label: "Bộ nhớ GPU dùng", value: gpu?.memoryBytes.map(Format.memory) ?? Format.placeholder)
                     if let t = ctx.snapshot.temperatures.gpuMax { InfoRow(label: "Nhiệt độ", value: Format.celsius(t)) }
                     if let chip = ctx.snapshot.chip {
                         if let mhz = chip.gpuMHz { InfoRow(label: "Tần số", value: Format.frequency(mhz)) }
-                        if let w = chip.gpuPower { InfoRow(label: "Điện năng", value: Format.preciseWatts(w)) }
+                        if let w = chip.gpuPower { InfoRow(label: "Công suất", value: Format.preciseWatts(w)) }
                         if let w = chip.anePower { InfoRow(label: "Neural Engine", value: Format.preciseWatts(w)) }
                     }
                 }
@@ -209,7 +209,7 @@ private struct MemoryDetail: View {
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Đã dùng", value: Format.memory(m.used))
                     InfoRow(label: "Còn trống", value: Format.memory(free))
-                    InfoRow(label: "Bộ nhớ ảo (swap)", value: Format.memory(s.swapUsed),
+                    InfoRow(label: "Swap đã dùng", value: Format.memory(s.swapUsed),
                             valueColor: swapColor)
                     if let p = s.memoryFreePercent {
                         InfoRow(label: "Áp lực", value: MemoryPressureText.describe(freePercent: p),
@@ -219,10 +219,10 @@ private struct MemoryDetail: View {
             }
             SegmentBar(segments: [
                 Segment(label: "Ứng dụng", fraction: Double(m.app) / total, value: Format.memory(m.app), color: Theme.memApp),
-                Segment(label: "Hệ thống", fraction: Double(m.wired) / total, value: Format.memory(m.wired), color: Theme.memWired),
+                Segment(label: "Cố định (wired)", fraction: Double(m.wired) / total, value: Format.memory(m.wired), color: Theme.memWired),
                 Segment(label: "Đã nén", fraction: Double(m.compressed) / total, value: Format.memory(m.compressed),
                         color: Theme.memCompressed),
-                Segment(label: "Bộ đệm", fraction: 0, value: Format.memory(m.cached), color: Theme.memCache),
+                Segment(label: "Đệm (cache)", fraction: 0, value: Format.memory(m.cached), color: Theme.memCache),
             ], showsBar: false)
         } chart: {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.memory }, color: color)], maxValue: 1, topLabel: "100%",
@@ -239,7 +239,7 @@ private struct MemoryDetail: View {
                           hover: ctx.hover(Format.percentRounded))
                     .environment(\.sparkHeight, Theme.sectionChartHeight)
             }))
-            out.append(AnyView(DetailSection(title: "Bộ nhớ ảo (swap)", trailing: swapCaption) {
+            out.append(AnyView(DetailSection(title: "Swap (bộ nhớ hoán đổi)", trailing: swapCaption) {
                 SparkArea(series: [SparkSeries(values: ctx.values { $0.swap }, color: Theme.second)],
                           maxValue: max(Self.minSwapScale, (ctx.peak { $0.swap } ?? 0) * 1.15),
                           hover: ctx.hover { Format.memory(UInt64(max(0, $0))) })
@@ -271,7 +271,7 @@ private struct MemoryDetail: View {
     }
 
     private var swapCaption: String {
-        "\(ctx.peakCaption) \(Format.memory(UInt64(max(0, ctx.peak { $0.swap } ?? 0))))"
+        "\(ctx.peakCaption): \(Format.memory(UInt64(max(0, ctx.peak { $0.swap } ?? 0))))"
     }
 }
 
@@ -311,7 +311,7 @@ private struct TemperatureDetail: View {
                     if let gpu = t.gpuMax { InfoRow(label: "GPU nóng nhất", value: Format.celsius(gpu)) }
                     InfoRow(label: ctx.peakCaption, value: Format.celsius(ctx.peak { $0.peakTemperature }))
                     if let p = ctx.snapshot.thermalPressure {
-                        InfoRow(label: "Tình trạng", value: p.title, valueColor: Theme.level(p.level))
+                        InfoRow(label: "Áp lực nhiệt", value: p.title, valueColor: Theme.level(p.level))
                     }
                 }
             }
@@ -321,7 +321,7 @@ private struct TemperatureDetail: View {
                       hover: ctx.hover { Format.celsius($0) })
         }
         if !t.top.isEmpty {
-            DetailSections(sections: [AnyView(DetailSection(title: "Chỗ nóng nhất") {
+            DetailSections(sections: [AnyView(DetailSection(title: "Cảm biến nóng nhất") {
                 VStack(spacing: 6) {
                     ForEach(t.top, id: \.name) { r in
                         HStack(spacing: 8) {
@@ -360,7 +360,7 @@ private struct DiskDetail: View {
             SparkArea(series: [SparkSeries(values: ctx.values { $0.diskRead }, color: Theme.inbound, name: "Đọc"),
                                SparkSeries(values: ctx.values { $0.diskWrite }, color: Theme.outbound, name: "Ghi")],
                       mirrored: true,
-                      topLabel: "\(ctx.peakCaption) \(Format.rate(ctx.peak { max($0.diskRead, $0.diskWrite) } ?? 0))",
+                      topLabel: "\(ctx.peakCaption): \(Format.rate(ctx.peak { max($0.diskRead, $0.diskWrite) } ?? 0))",
                       bottomLabel: ctx.ago, hover: ctx.hover { Format.rate($0) })
         }
         DetailSections(sections: sections)
@@ -373,8 +373,8 @@ private struct DiskDetail: View {
             out.append(AnyView(DetailSection(title: "Ổ SSD") {
                 VStack(spacing: Theme.rowSpacing) {
                     if let t = s.diskTotals {
-                        InfoRow(label: "Đã đọc từ lúc bật máy", value: Format.bytes(t.read))
-                        InfoRow(label: "Đã ghi từ lúc bật máy", value: Format.bytes(t.written))
+                        InfoRow(label: "Tổng đọc từ khi khởi động", value: Format.bytes(t.read))
+                        InfoRow(label: "Tổng ghi từ khi khởi động", value: Format.bytes(t.written))
                     }
                     if let h = s.ssd {
                         InfoRow(label: "Tuổi thọ còn lại", value: "\(h.lifeLeftPercent)%",
@@ -388,7 +388,7 @@ private struct DiskDetail: View {
             }))
         }
         if ctx.showProcesses {
-            out.append(AnyView(DetailSection(title: "Đọc, ghi nhiều nhất") { ProcessMiniList(processes: s.processes, sort: .disk) }))
+            out.append(AnyView(DetailSection(title: "Đọc ghi ổ nhiều nhất") { ProcessMiniList(processes: s.processes, sort: .disk) }))
         }
         return out
     }
@@ -442,11 +442,11 @@ private struct PowerDetail: View {
                                               slotSeconds: ctx.range.slotSeconds(sampleInterval: ctx.sampleInterval))
         LeadSection {
             HStack(spacing: 18) {
-                LeadNumber(text: Format.watts(ctx.snapshot.systemPower), caption: "cả máy")
+                LeadNumber(text: Format.watts(ctx.snapshot.systemPower), caption: "toàn máy")
                 VStack(spacing: Theme.rowSpacing) {
                     InfoRow(label: "Trung bình", value: Format.watts(avg))
                     InfoRow(label: "Cao nhất", value: Format.watts(peak))
-                    InfoRow(label: "Đã dùng", value: EnergyEstimate.format(energy))
+                    InfoRow(label: "Công suất", value: EnergyEstimate.format(energy))
                 }
             }
         } chart: {
@@ -469,7 +469,7 @@ private struct PowerDetail: View {
         }))
         if let chip = ctx.snapshot.chip,
            chip.cpuPower != nil || chip.gpuPower != nil || chip.anePower != nil || chip.dramPower != nil {
-            out.append(AnyView(DetailSection(title: "Trong chip") {
+            out.append(AnyView(DetailSection(title: "Công suất từng khối trong chip") {
                 VStack(spacing: Theme.rowSpacing) {
                     if let w = chip.cpuPower { InfoRow(label: "CPU", value: Format.preciseWatts(w)) }
                     if let w = chip.gpuPower { InfoRow(label: "GPU", value: Format.preciseWatts(w)) }
@@ -479,7 +479,7 @@ private struct PowerDetail: View {
             }))
         }
         if let r = ctx.snapshot.powerRails {
-            out.append(AnyView(DetailSection(title: "Nguồn điện vào") {
+            out.append(AnyView(DetailSection(title: "Nguồn điện đầu vào") {
                 VStack(spacing: Theme.rowSpacing) {
                     if let v = r.voltage { InfoRow(label: "Điện áp", value: Format.decimal(v, 2) + " V") }
                     if let a = r.current { InfoRow(label: "Dòng điện", value: Format.decimal(a, 2) + " A") }
@@ -488,7 +488,7 @@ private struct PowerDetail: View {
             }))
         }
         if ctx.showProcesses {
-            out.append(AnyView(DetailSection(title: "App tốn điện nhất", trailing: "phần CPU") {
+            out.append(AnyView(DetailSection(title: "App tiêu thụ điện nhiều nhất", trailing: "chỉ tính CPU") {
                 ProcessMiniList(processes: ctx.snapshot.processes, sort: .power)
             }))
         }
@@ -513,7 +513,7 @@ private struct BatteryDetail: View {
             VStack(spacing: 12) {
                 ForEach(devices) { d in BatteryDeviceRow(device: d, threshold: ctx.batteryThreshold) }
             }
-            Text("Báo khi pin còn dưới \(ctx.batteryThreshold)%.").font(Theme.captionFont).foregroundStyle(.secondary)
+            Text("Thông báo khi pin còn dưới \(ctx.batteryThreshold)%.").font(Theme.captionFont).foregroundStyle(.secondary)
         }
     }
 }

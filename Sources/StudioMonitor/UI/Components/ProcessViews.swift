@@ -52,7 +52,7 @@ struct ProcessTable: View {
     private static let columnWidth: CGFloat = 78
     private static let barWidth: CGFloat = 70
     private static let columns: [(sort: ProcessSort, title: String)] = [
-        (.cpu, "CPU"), (.gpu, "GPU"), (.memory, "Bộ nhớ"), (.disk, "Ổ đĩa"), (.power, "Điện (CPU)"),
+        (.cpu, "CPU"), (.gpu, "GPU"), (.memory, "Bộ nhớ"), (.disk, "Ổ đĩa"), (.power, "Công suất CPU"),
     ]
 
     var body: some View {
@@ -76,13 +76,13 @@ struct ProcessTable: View {
             }
         }
         .confirmationDialog(
-            "Tắt \(pending?.name ?? "")?",
+            "Kết thúc \(pending?.name ?? "")?",
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             presenting: pending
         ) { p in
-            Button("Tắt", role: .destructive) { onTerminate(p) }
+            Button("Kết thúc", role: .destructive) { onTerminate(p) }
         } message: { _ in
-            Text("Việc đang làm dở mà chưa lưu có thể bị mất.")
+            Text("Dữ liệu chưa lưu có thể bị mất.")
         }
     }
 
@@ -148,7 +148,7 @@ private struct ProcessRow: View {
             Button(action: onClose) { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .opacity(hovering && !process.isSystem ? 1 : 0).disabled(process.isSystem)
-                .help("Tắt \(process.name) (PID \(String(process.pid)))").accessibilityLabel("Tắt \(process.name)")
+                .help("Kết thúc \(process.name) (PID \(String(process.pid)))").accessibilityLabel("Kết thúc \(process.name)")
                 .frame(width: Self.closeWidth)
         }
         .padding(.vertical, 5).padding(.horizontal, 6)

@@ -365,7 +365,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.aiMeasuring = nil
             guard let result else {
-                self.aiMessage = "Không đo được \(model.name). Thử hỏi model một câu trong \(model.engine.title) rồi đo lại."
+                self.aiMessage = "Không đo được \(model.name). Thử gửi một câu hỏi cho model trong \(model.engine.title) rồi đo lại."
                 return
             }
             self.aiResults = Array(([result] + self.aiResults).prefix(Self.aiResultLimit))
