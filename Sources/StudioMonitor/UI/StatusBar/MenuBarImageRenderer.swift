@@ -6,7 +6,7 @@ import StudioCore
 /// - Đơn sắc: ảnh "template", macOS tự tô màu theo thanh menu.
 enum MenuBarImageRenderer {
     private enum Layout {
-        static let height: CGFloat = 24
+        static let height = CGFloat(MenuBarTextSize.imageHeight)
         static let padding: CGFloat = 2
         static let gap: CGFloat = 4
         static let barWidth: CGFloat = 2

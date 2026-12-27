@@ -12,8 +12,8 @@ final class CompareTests: XCTestCase {
     func testMenuBarTextSizeFitsAndDecodes() {
         let capRatio = 0.71   // chiều cao chữ hoa của SF so với cỡ chữ
         for size in MenuBarTextSize.allCases {
-            XCTAssertLessThanOrEqual((size.label + size.value) * capRatio + size.rowGap, 24, "\(size) phải vừa thanh menu")
-            XCTAssertLessThanOrEqual(size.pair * 2 * capRatio + size.rowGap, 24)
+            XCTAssertLessThanOrEqual((size.label + size.value) * capRatio + size.rowGap, MenuBarTextSize.imageHeight - 2, "\(size) phải chừa ít nhất 1 điểm trên dưới")
+            XCTAssertLessThanOrEqual(size.pair * 2 * capRatio + size.rowGap, MenuBarTextSize.imageHeight - 2)
         }
         XCTAssertEqual(AppSettings.decode(Data("{}".utf8)).textSize, .medium)
         XCTAssertEqual(AppSettings.decode(Data(#"{"menuBarTextSize":"lạ"}"#.utf8)).textSize, .medium)

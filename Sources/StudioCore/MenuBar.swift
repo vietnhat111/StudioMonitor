@@ -127,6 +127,9 @@ public enum MenuBarTextSize: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Chiều cao ảnh vẽ mỗi ô; chữ nằm giữa nên thanh menu thấp hơn cũng chỉ cắt phần trống.
+    public static let imageHeight = 26.0
+
     /// Nhãn nhỏ phía trên số.
     public var label: Double { [.small: 8, .medium: 9, .large: 9.5][self]! }
     /// Số dưới nhãn, và số của kiểu một dòng.

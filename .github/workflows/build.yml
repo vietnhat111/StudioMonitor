@@ -80,16 +80,16 @@ jobs:
           kill $PID || true
           sleep 1
           # Thanh menu nền tối: chữ phải trắng hẳn.
-          defaults write -g AppleInterfaceStyle Dark
-          killall ControlCenter SystemUIServer Dock 2>/dev/null || true
-          sleep 5
+          xcrun swift scripts/dark_desktop.swift || true
+          osascript -e 'with timeout of 10 seconds' -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' -e 'end timeout' || true
+          defaults read -g AppleInterfaceStyle || true
+          sleep 6
           $APP --demo dashboard & PID=$!
           sleep 12
           screencapture -x "$PWD/previews/live-dark-bar.png" || true
           kill $PID || true
-          defaults delete -g AppleInterfaceStyle || true
-          killall ControlCenter SystemUIServer Dock 2>/dev/null || true
-          sleep 3
+          osascript -e 'with timeout of 10 seconds' -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' -e 'end timeout' || true
+          sleep 2
 
       # Chạy app thật, ép CPU bận 30 giây bằng "yes": nhật ký phải ghi được đợt đó kèm tên "yes".
       - name: Thử nhật ký với app thật

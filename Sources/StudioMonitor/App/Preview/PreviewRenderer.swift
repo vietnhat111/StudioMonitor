@@ -220,7 +220,7 @@ enum PreviewRenderer {
             NSRect(x: 0, y: 0, width: width, height: height).fill()
             for (r, images) in rows.enumerated() {
                 var x = gap
-                let y = height - rowHeight * CGFloat(r + 1) + (rowHeight - 24) / 2
+                let y = height - rowHeight * CGFloat(r + 1) + (rowHeight - CGFloat(MenuBarTextSize.imageHeight)) / 2
                 for img in images {
                     if img.isTemplate {
                         tinted(img, color: appearance.name == "dark" ? .white : .black)
