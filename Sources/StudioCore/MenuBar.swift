@@ -134,7 +134,8 @@ public enum MenuBarTextSize: String, CaseIterable, Identifiable, Sendable {
     /// Hai dòng số ngang nhau (mạng, ổ đĩa).
     public var pair: Double { [.small: 9.5, .medium: 10.5, .large: 11.5][self]! }
     /// Khe giữa hai dòng, tính từ chân chữ dòng trên tới đỉnh số dòng dưới.
-    public var rowGap: Double { self == .small ? 3 : 3.8 }
+    /// Đủ rộng để dấu nặng (chữ "Nhiệt") không chạm số bên dưới.
+    public var rowGap: Double { self == .small ? 4 : 5 }
 }
 
 /// Phần hình bên cạnh chữ trong ô.

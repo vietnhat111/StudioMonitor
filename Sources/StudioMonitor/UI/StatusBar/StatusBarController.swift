@@ -76,6 +76,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let actions: AppActions
     private let item: NSStatusItem
     private let popover = NSPopover()
+    /// Nền thanh menu đổi sáng/tối theo hình nền, độc lập với giao diện của app.
+    private var appearanceObserver: NSKeyValueObservation?
     private var last: (contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize)?
 
     private var viewerID: String { "popover." + kinds.map(\.rawValue).joined(separator: "+") }
@@ -91,6 +93,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.action = #selector(toggle(_:))
             button.imagePosition = .imageOnly
             button.toolTip = kinds.map(\.title).joined(separator: " · ")
+            appearanceObserver = button.observe(\.effectiveAppearance) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.redraw() }
+            }
         }
         popover.behavior = .transient
         popover.animates = true
@@ -100,6 +105,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     func update(_ contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize, force: Bool = false) {
         if !force, let last, last.contents == contents, last.colored == colored, last.size == size { return }
         last = (contents, colored, size)
+        redraw()
+    }
+
+    private func redraw() {
+        guard let (contents, colored, size) = last else { return }
         item.button?.image = contents.count == 1
             ? MenuBarImageRenderer.image(for: contents[0], colored: colored, size: size)
             : MenuBarImageRenderer.combined(contents, colored: colored, size: size)

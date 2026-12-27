@@ -4,7 +4,7 @@ import StudioCore
 /// Báo cáo số liệu thô để kiểm tra app đọc đúng phần cứng.
 /// Không chứa tên máy, số sê-ri, địa chỉ IP, tên tiến trình hay tệp.
 enum DiagnosticsReport {
-    static func make(snapshot s: MetricsSnapshot?, chipLines: [String]) -> String {
+    static func make(snapshot s: MetricsSnapshot?, gpuPairs: [GPUComparison.Pair], chipLines: [String]) -> String {
         let info = SystemInfoReader.read()
         var out = ["Studio Monitor \(AppInfo.versionString)", "\(info.model) · \(info.chip) · \(info.coreSummary) · \(info.osVersion)",
                    "Cụm lõi: \(info.performanceClusterName) / \(info.efficiencyClusterName)", ""]
@@ -27,6 +27,7 @@ enum DiagnosticsReport {
             out.append("[Công suất chip] CPU \(Format.preciseWatts(c.cpuPower)), GPU \(Format.preciseWatts(c.gpuPower)), ANE \(Format.preciseWatts(c.anePower)), RAM \(Format.preciseWatts(c.dramPower))")
             out.append("[Băng thông RAM] " + (c.bandwidth.map { "tổng \($0.total), CPU \($0.cpu), GPU \($0.gpu) GB/s" } ?? "không đọc được"))
         }
+        out += GPUComparison.report(gpuPairs)
         if let h = s.ssd {
             out.append("[SSD] \(h.name): đã dùng \(h.percentageUsed)%, dự phòng \(h.availableSpare)%, ghi \(Format.bytes(h.bytesWritten)), \(h.powerOnHours) giờ, lỗi \(h.mediaErrors)")
         } else {

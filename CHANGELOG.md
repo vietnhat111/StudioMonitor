@@ -23,6 +23,8 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - Nhãn "100%" nằm dưới đáy biểu đồ.
 
 ### Cải thiện
+- Chữ trên thanh menu trắng hẳn (hoặc đen hẳn) theo nền, không còn bị xám. Dòng trên và dòng dưới cách xa hơn để dấu nặng không chạm số.
+- Báo cáo phần cứng có thêm phần so hai cách đo tải GPU.
 - **Rà lại toàn bộ chữ trong app**: dùng đúng thuật ngữ và thống nhất giữa các trang. Số watt gọi là "công suất", kWh gọi là "điện năng"; "bộ nhớ thống nhất", "swap", "load average", "giảm xung do nhiệt", "app chạy nền". Câu hướng dẫn ngắn và rõ hơn.
 - Swap chỉ tô màu cảnh báo khi bộ nhớ thật sự căng, không tô chỉ vì có dùng swap.
 - Cửa sổ chính: thanh bên liền cửa sổ, thẻ tách rõ khỏi nền, biểu đồ lớn có trục số và trục giờ.

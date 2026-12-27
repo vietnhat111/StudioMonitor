@@ -21,12 +21,21 @@ final class CompareTests: XCTestCase {
         XCTAssertEqual(AppSettings.decode(s.encoded()).textSize, .large)
     }
 
+    func testGPUComparison() {
+        let c = GPUComparison.make([.init(measured: 0.10, driver: 0.20), .init(measured: 0.10, driver: 0), .init(measured: 0.01, driver: 0)])
+        XCTAssertEqual(c?.count, 3)
+        XCTAssertEqual(c?.measuredMean ?? 0, 0.07, accuracy: 1e-9); XCTAssertEqual(c?.driverMean ?? 0, 0.2 / 3, accuracy: 1e-9)
+        XCTAssertEqual(c?.meanGap ?? 0, 0.07, accuracy: 1e-9)
+        XCTAssertEqual(c?.driverDropouts, 1, "GPU nghỉ thật thì không tính là mất số")
+        XCTAssertNil(GPUComparison.make([])); XCTAssertEqual(GPUComparison.report([]).count, 1)
+    }
+
     func testGPUActiveFraction() {
         let states: [(name: String, residency: Int64)] = [("OFF", 750), ("P1", 200), ("P2", 50)]
         XCTAssertEqual(FrequencyTable.activeFraction(states) ?? -1, 0.25, accuracy: 0.0001)
         XCTAssertNil(FrequencyTable.activeFraction([("OFF", 0), ("P1", 0)]))
         let raw = GPUUsage(device: 0, renderer: 0.1, memoryBytes: 5)
-        XCTAssertEqual(raw.measured(0.25).device, 0.25); XCTAssertEqual(raw.measured(nil), raw)
+        XCTAssertEqual(raw.measured(0.25).device, 0.25); XCTAssertEqual(raw.measured(0.25).driver, raw.device); XCTAssertEqual(raw.measured(nil), raw)
     }
 
     func testShortHeatPeakSurvivesAveraging() {

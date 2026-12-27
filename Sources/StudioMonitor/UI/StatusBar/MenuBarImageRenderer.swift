@@ -2,7 +2,7 @@ import AppKit
 import StudioCore
 
 /// Vẽ nội dung một ô thanh menu thành ảnh.
-/// - Có màu: chữ dùng màu động của hệ thống (tự đổi sáng/tối), biểu đồ theo màu chủ đề.
+/// - Có màu: chữ trắng hẳn hoặc đen hẳn theo nền thanh menu, biểu đồ theo màu chủ đề.
 /// - Đơn sắc: ảnh "template", macOS tự tô màu theo thanh menu.
 enum MenuBarImageRenderer {
     private enum Layout {
@@ -23,6 +23,12 @@ enum MenuBarImageRenderer {
     private static let labelFont = NSFont.systemFont(ofSize: 8.5, weight: .bold)
     private static func numberFont(_ size: Double) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .medium) }
 
+    /// Trắng hẳn trên nền tối, đen hẳn trên nền sáng. Không dùng labelColor hay ảnh "template":
+    /// macOS vẽ hai loại đó hơi trong suốt nên chữ bị xám trên ảnh nền có màu.
+    private static let ink = NSColor(name: nil) {
+        $0.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]).map { [.darkAqua, .vibrantDark].contains($0) } == true ? .white : .black
+    }
+
     private struct Colors {
         let text: NSColor
         let label: NSColor
@@ -32,20 +38,19 @@ enum MenuBarImageRenderer {
 
         init(_ c: MenuBarContent, colored: Bool) {
             if colored {
-                text = .labelColor
-                // secondaryLabelColor quá mờ trên thanh menu trong suốt (nền ảnh hình nền) → dùng chữ chính, giảm nhẹ.
-                label = NSColor.labelColor.withAlphaComponent(0.85)
+                text = ink
+                label = ink
                 // Nhiệt độ luôn theo mức; pin chỉ đổi màu khi yếu; còn lại theo màu chủ đề.
                 switch c.kind {
                 case .temperature: accent = Palette.level(c.level)
                 case .battery where c.level != .normal: accent = Palette.level(c.level)
                 default: accent = Palette.accent(c.kind)
                 }
-                value = c.level == .normal ? .labelColor : Palette.level(c.level)
-                track = NSColor.labelColor.withAlphaComponent(0.18)
+                value = c.level == .normal ? ink : Palette.level(c.level)
+                track = ink.withAlphaComponent(0.2)
             } else {
                 text = .black
-                label = NSColor.black.withAlphaComponent(0.85)
+                label = .black
                 accent = .black
                 value = .black
                 track = NSColor.black.withAlphaComponent(0.25)
@@ -57,32 +62,19 @@ enum MenuBarImageRenderer {
 
     /// Gộp nhiều ô thành một ảnh (chế độ "Gộp ô").
     static func combined(_ contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize = .medium) -> NSImage {
-        // Có ô cần màu thì cả ảnh phải vẽ màu, vì macOS chỉ tự tô được khi toàn ảnh một màu.
-        let needsColor = colored && contents.contains { $0.level != .normal || $0.visual != .none }
         let images = contents.map { image(for: $0, colored: colored, size: size) }
         let width = images.reduce(0) { $0 + $1.size.width } + combinedGap * CGFloat(max(0, images.count - 1))
         let result = NSImage(size: NSSize(width: max(1, width), height: Layout.height), flipped: false) { _ in
             var x: CGFloat = 0
             for img in images {
-                let source = needsColor && img.isTemplate ? tinted(img, .labelColor) : img
-                source.draw(in: NSRect(x: x, y: 0, width: img.size.width, height: img.size.height))
+                img.draw(in: NSRect(x: x, y: 0, width: img.size.width, height: img.size.height))
                 x += img.size.width + combinedGap
             }
             return true
         }
-        result.isTemplate = !needsColor
+        result.isTemplate = !colored
         result.accessibilityDescription = images.compactMap(\.accessibilityDescription).joined(separator: ", ")
         return result
-    }
-
-    /// Tô ảnh một màu bằng màu cho trước.
-    private static func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
-        NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
-            color.set()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
     }
 
     /// Hai dòng căn trái: nhãn nhỏ trên số, hoặc hai số (mạng, ổ đĩa). Đặt theo đường chân chữ
@@ -98,10 +90,8 @@ enum MenuBarImageRenderer {
         let upperBaseline = lowerBaseline + bottomFont.capHeight + size.rowGap
         func width(_ s: String, _ font: NSFont) -> CGFloat { attributed(s, font: font, color: .black).size().width }
         let inner = ceil(max(width(first, topFont), width(second, bottomFont), width(content.kind.widthSample, bottomFont)))
-        // Không có gì cần tô màu → để macOS tự chọn trắng/đen theo nền thanh menu.
-        let template = !colored || content.level == .normal
         let image = NSImage(size: NSSize(width: inner + Layout.padding * 2, height: Layout.height), flipped: false) { _ in
-            let colors = Colors(content, colored: !template)
+            let colors = Colors(content, colored: colored)
             func draw(_ s: String, _ font: NSFont, _ color: NSColor, baseline: CGFloat) {
                 attributed(s, font: font, color: color).draw(at: NSPoint(x: Layout.padding, y: baseline + font.descender))
             }
@@ -109,7 +99,7 @@ enum MenuBarImageRenderer {
             draw(second, bottomFont, colors.value, baseline: lowerBaseline)
             return true
         }
-        image.isTemplate = template
+        image.isTemplate = !colored
         image.accessibilityDescription = ([content.kind.title] + content.lines).joined(separator: " ")
         return image
     }

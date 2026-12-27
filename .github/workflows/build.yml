@@ -78,6 +78,18 @@ jobs:
           sleep 20
           screencapture -x "$PWD/previews/live-real-network.png" || true
           kill $PID || true
+          sleep 1
+          # Thanh menu nền tối: chữ phải trắng hẳn.
+          defaults write -g AppleInterfaceStyle Dark
+          killall ControlCenter SystemUIServer Dock 2>/dev/null || true
+          sleep 5
+          $APP --demo dashboard & PID=$!
+          sleep 12
+          screencapture -x "$PWD/previews/live-dark-bar.png" || true
+          kill $PID || true
+          defaults delete -g AppleInterfaceStyle || true
+          killall ControlCenter SystemUIServer Dock 2>/dev/null || true
+          sleep 3
 
       # Chạy app thật, ép CPU bận 30 giây bằng "yes": nhật ký phải ghi được đợt đó kèm tên "yes".
       - name: Thử nhật ký với app thật

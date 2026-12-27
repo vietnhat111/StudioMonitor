@@ -12,6 +12,8 @@ final class SamplingService {
     private let cpu = CPUSampler()
     private let memory = MemorySampler()
     private let gpu = GPUSampler()
+    /// Khoảng 10 phút gần nhất, cho báo cáo phần cứng.
+    private var gpuPairs = RingBuffer<GPUComparison.Pair>(capacity: MonitorDefaults.historyCapacity)
     private let network = NetworkSampler()
     private let disk = DiskSampler()
     private let thermal = ThermalSampler()
@@ -89,7 +91,7 @@ final class SamplingService {
     func diagnostics(_ completion: @escaping (String) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
-            let text = DiagnosticsReport.make(snapshot: self.lastSnapshot, chipLines: self.chip.diagnostics())
+            let text = DiagnosticsReport.make(snapshot: self.lastSnapshot, gpuPairs: self.gpuPairs.elements, chipLines: self.chip.diagnostics())
             DispatchQueue.main.async { completion(text) }
         }
     }
@@ -115,6 +117,8 @@ final class SamplingService {
         let scan = shouldScanProcesses(time: time, cpu: cpuResult.load.total)
         let processList = scan ? processes.sample(limit: MonitorDefaults.topProcessCount) : []
         if scan { lastProcessScan = time }
+        let gpuUsage = gpu.sample()?.measured(chipMetrics?.gpuActive)
+        if let g = gpuUsage, let driver = g.driver { gpuPairs.append(.init(measured: g.device, driver: driver)) }
         let snapshot = MetricsSnapshot(
             timestamp: Date(),
             cpuTotal: cpuResult.load.total,
@@ -122,7 +126,7 @@ final class SamplingService {
             memory: mem.usage,
             swapUsed: mem.swapUsed,
             memoryFreePercent: mem.freePercent,
-            gpu: gpu.sample()?.measured(chipMetrics?.gpuActive),
+            gpu: gpuUsage,
             network: net.rates,
             disk: diskResult.rates,
             diskSpace: diskResult.space,

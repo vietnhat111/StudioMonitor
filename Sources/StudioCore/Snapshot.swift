@@ -4,13 +4,16 @@ public struct GPUUsage: Equatable, Sendable {
     public let device: Double      // 0…1
     public let renderer: Double?   // 0…1
     public let memoryBytes: UInt64?
-    public init(device: Double, renderer: Double?, memoryBytes: UInt64?) {
-        self.device = device; self.renderer = renderer; self.memoryBytes = memoryBytes
+    /// Số của driver (nguồn mà Stats hiển thị), chỉ giữ khi `device` đã được thay bằng mức đo riêng.
+    public let driver: Double?
+    public init(device: Double, renderer: Double?, memoryBytes: UInt64?, driver: Double? = nil) {
+        self.device = device; self.renderer = renderer; self.memoryBytes = memoryBytes; self.driver = driver
     }
 
     /// Thay số tức thời của driver (hay tụt về 0 khi hai app cùng đọc) bằng mức trung bình đo được.
     public func measured(_ active: Double?) -> GPUUsage {
-        GPUUsage(device: active ?? device, renderer: renderer, memoryBytes: memoryBytes)
+        guard let active else { return self }
+        return GPUUsage(device: active, renderer: renderer, memoryBytes: memoryBytes, driver: device)
     }
 }
 
