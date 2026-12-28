@@ -3,7 +3,7 @@ import StudioCore
 
 /// Số liệu giả, cố định, để chụp ảnh giao diện trên máy build (không phụ thuộc máy thật).
 enum SampleData {
-    static let info = SystemInfo(computerName: "Mac Studio của Nhật", chip: "Apple M5 Max", model: "Mac17,1",
+    static let info = SystemInfo(computerName: "Mac Studio", chip: "Apple M5 Max", model: "Mac17,1",
                                  osVersion: "macOS 26.2", performanceCores: 6, efficiencyCores: 12,
                                  gpuCores: 40, memoryBytes: 64_000_000_000,
                                  performanceClusterName: "Super", efficiencyClusterName: "Performance")
@@ -152,7 +152,7 @@ enum SampleData {
 
     static let bluetooth: [BluetoothDevice] = [
         BluetoothDevice(name: "Magic Mouse", kind: .mouse, levels: [BatteryLevel(label: nil, percent: 14)]),
-        BluetoothDevice(name: "AirPods Pro của Nhật", kind: .headphones, levels: [
+        BluetoothDevice(name: "AirPods Pro", kind: .headphones, levels: [
             BatteryLevel(label: "Trái", percent: 82), BatteryLevel(label: "Phải", percent: 79),
             BatteryLevel(label: "Hộp sạc", percent: 46)]),
         BluetoothDevice(name: "Magic Keyboard", kind: .keyboard, levels: [BatteryLevel(label: nil, percent: 63)]),

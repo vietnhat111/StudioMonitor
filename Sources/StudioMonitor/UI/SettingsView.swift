@@ -279,7 +279,7 @@ private struct GeneralSettings: View {
             }
             Section("Chẩn đoán") {
                 Button("Lưu báo cáo phần cứng vào thư mục Tải về") { model.saveDiagnostics() }
-                Text(model.diagnosticsMessage ?? "Dùng khi số liệu có vẻ sai. Báo cáo không chứa số sê-ri, địa chỉ IP hay tên app đang chạy.")
+                Text(model.diagnosticsMessage ?? "Dùng khi số liệu có vẻ sai. Báo cáo không chứa số sê-ri, địa chỉ IP hay tên app đang chạy, nhưng có tên các thiết bị USB đang cắm.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
         }
