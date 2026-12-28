@@ -73,6 +73,22 @@ jobs:
           mkdir -p previews; screencapture -x "$PWD/previews/live-real.png" || true
           kill $PID || true
           sleep 1
+          # Trang CPU, biểu đồ 1 tuần với 7 ngày lịch sử: đo lúc đứng yên, lúc cuộn, và chụp lúc đã cuộn xuống.
+          python3 scripts/seed_history.py
+          defaults write com.vietnhat.StudioMonitor settings.v1 -data "$(printf '{"historyRange":"1w"}' | xxd -p | tr -d '\n')"
+          $APP --show-dashboard cpu & PID=$!
+          sleep 20
+          A=$(secs $PID); sleep 20; B=$(secs $PID)
+          IDLE=$(echo "($B-$A)/20*100" | bc -l | cut -c1-5)
+          echo "ĐO CPU trang CPU, 1 tuần, đứng yên: $IDLE% một lõi"
+          A=$(secs $PID); xcrun swift scripts/scroll.swift 10 300 || true; B=$(secs $PID)
+          echo "ĐO CPU trang CPU, 1 tuần, đang cuộn (khoảng 12 giây): $(echo "$B-$A" | bc -l) giây CPU"
+          screencapture -x "$PWD/previews/live-cpu-scrolled.png" || true
+          kill $PID || true
+          defaults delete com.vietnhat.StudioMonitor settings.v1 || true
+          rm -f "$HOME/Library/Application Support/StudioMonitor/history.jsonl"
+          [ "$(echo "$IDLE < 30" | bc -l)" = 1 ]
+          sleep 1
           # Trang Mạng với đường mạng thật của máy build.
           $APP --show-dashboard network & PID=$!
           sleep 20

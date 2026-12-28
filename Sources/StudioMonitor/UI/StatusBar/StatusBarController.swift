@@ -79,6 +79,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// Nền thanh menu đổi sáng/tối theo hình nền, độc lập với giao diện của app.
     private var appearanceObserver: NSKeyValueObservation?
     private var last: (contents: [MenuBarContent], colored: Bool, size: MenuBarTextSize)?
+    /// Nền sáng hay tối lúc vẽ ảnh gần nhất.
+    private var drawnDark: Bool?
 
     private var viewerID: String { "popover." + kinds.map(\.rawValue).joined(separator: "+") }
 
@@ -93,8 +95,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.action = #selector(toggle(_:))
             button.imagePosition = .imageOnly
             button.toolTip = kinds.map(\.title).joined(separator: " · ")
+            // macOS có thể báo "đổi giao diện" ngay sau mỗi lần gán ảnh. Chỉ vẽ lại khi sáng/tối đổi thật,
+            // nếu không sẽ thành vòng lặp vẽ không dứt.
             appearanceObserver = button.observe(\.effectiveAppearance) { [weak self] _, _ in
-                DispatchQueue.main.async { self?.redraw() }
+                DispatchQueue.main.async {
+                    guard let self, let button = self.item.button,
+                          MenuBarImageRenderer.isDark(button.effectiveAppearance) != self.drawnDark else { return }
+                    self.redraw()
+                }
             }
         }
         popover.behavior = .transient
@@ -109,8 +117,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private func redraw() {
-        guard let (contents, colored, size) = last else { return }
-        item.button?.image = contents.count == 1
+        guard let (contents, colored, size) = last, let button = item.button else { return }
+        drawnDark = MenuBarImageRenderer.isDark(button.effectiveAppearance)
+        EventCounter.menuBarRedraws.add()
+        button.image = contents.count == 1
             ? MenuBarImageRenderer.image(for: contents[0], colored: colored, size: size)
             : MenuBarImageRenderer.combined(contents, colored: colored, size: size)
     }

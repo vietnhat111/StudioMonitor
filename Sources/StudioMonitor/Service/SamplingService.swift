@@ -13,6 +13,10 @@ final class SamplingService {
     private let memory = MemorySampler()
     private let gpu = GPUSampler()
     /// Khoảng 10 phút gần nhất, cho báo cáo phần cứng.
+    /// CPU của chính app, khoảng 10 phút gần nhất.
+    private var selfFractions = RingBuffer<Double>(capacity: MonitorDefaults.historyCapacity)
+    private var selfMark: (cpu: TimeInterval, wall: TimeInterval, redraws: Int)?
+    private var selfStart: (wall: TimeInterval, redraws: Int)?
     private var gpuPairs = RingBuffer<GPUComparison.Pair>(capacity: MonitorDefaults.historyCapacity)
     private let network = NetworkSampler()
     private let disk = DiskSampler()
@@ -91,9 +95,32 @@ final class SamplingService {
     func diagnostics(_ completion: @escaping (String) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
-            let text = DiagnosticsReport.make(snapshot: self.lastSnapshot, gpuPairs: self.gpuPairs.elements, chipLines: self.chip.diagnostics())
+            let text = DiagnosticsReport.make(snapshot: self.lastSnapshot, gpuPairs: self.gpuPairs.elements,
+                                             selfLines: self.selfReport(), chipLines: self.chip.diagnostics())
             DispatchQueue.main.async { completion(text) }
         }
+    }
+
+    /// Chỉ gọi trên `queue`.
+    private func measureSelf() {
+        var usage = rusage()
+        guard getrusage(RUSAGE_SELF, &usage) == 0 else { return }
+        func seconds(_ t: timeval) -> TimeInterval { TimeInterval(t.tv_sec) + TimeInterval(t.tv_usec) / 1_000_000 }
+        let cpu = seconds(usage.ru_utime) + seconds(usage.ru_stime)
+        let wall = SystemAPI.monotonicSeconds()
+        let redraws = EventCounter.menuBarRedraws.value
+        if let mark = selfMark,
+           let f = SelfUsage.fraction(cpuBefore: mark.cpu, cpuNow: cpu, wallBefore: mark.wall, wallNow: wall) {
+            selfFractions.append(f)
+        }
+        if selfStart == nil { selfStart = (wall, redraws) }
+        selfMark = (cpu, wall, redraws)
+    }
+
+    private func selfReport() -> [String] {
+        guard let start = selfStart, let mark = selfMark else { return SelfUsage.report(fractions: [], menuBarRedraws: 0, seconds: 0) }
+        return SelfUsage.report(fractions: selfFractions.elements, menuBarRedraws: mark.redraws - start.redraws,
+                                seconds: mark.wall - start.wall)
     }
 
     private func schedule(interval: TimeInterval) {
@@ -106,6 +133,7 @@ final class SamplingService {
     }
 
     private func tick() {
+        measureSelf()
         let time = SystemAPI.monotonicSeconds()
         let cpuResult = cpu.sample()
         let net = network.sample(time: time)

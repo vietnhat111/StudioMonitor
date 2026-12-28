@@ -21,6 +21,18 @@ final class CompareTests: XCTestCase {
         XCTAssertEqual(AppSettings.decode(s.encoded()).textSize, .large)
     }
 
+    func testSelfUsage() {
+        XCTAssertEqual(SelfUsage.fraction(cpuBefore: 1, cpuNow: 1.5, wallBefore: 10, wallNow: 12), 0.25)
+        XCTAssertNil(SelfUsage.fraction(cpuBefore: 1, cpuNow: 1.5, wallBefore: 10, wallNow: 10))
+        XCTAssertNil(SelfUsage.fraction(cpuBefore: 2, cpuNow: 1, wallBefore: 10, wallNow: 12))
+        let calm = SelfUsage.report(fractions: [0.01, 0.03], menuBarRedraws: 30, seconds: 60)
+        XCTAssertEqual(calm, ["[Chính app] CPU trung bình 2.0% một lõi, cao nhất 3.0%, trong 2 lần đo; vẽ lại thanh menu 0.5 lần mỗi giây"])
+        XCTAssertTrue(SelfUsage.report(fractions: [0.9, 0.94], menuBarRedraws: 60_000, seconds: 60)[0].hasSuffix("CAO BẤT THƯỜNG"))
+        XCTAssertEqual(SelfUsage.report(fractions: [], menuBarRedraws: 0, seconds: 0).count, 1)
+        let counter = EventCounter(); counter.add(); counter.add()
+        XCTAssertEqual(counter.value, 2)
+    }
+
     func testGPUComparison() {
         let c = GPUComparison.make([.init(measured: 0.10, driver: 0.20), .init(measured: 0.10, driver: 0), .init(measured: 0.01, driver: 0)])
         XCTAssertEqual(c?.count, 3)

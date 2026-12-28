@@ -4,10 +4,10 @@ import StudioCore
 /// Báo cáo số liệu thô để kiểm tra app đọc đúng phần cứng.
 /// Không chứa tên máy, số sê-ri, địa chỉ IP, tên tiến trình hay tệp.
 enum DiagnosticsReport {
-    static func make(snapshot s: MetricsSnapshot?, gpuPairs: [GPUComparison.Pair], chipLines: [String]) -> String {
+    static func make(snapshot s: MetricsSnapshot?, gpuPairs: [GPUComparison.Pair], selfLines: [String], chipLines: [String]) -> String {
         let info = SystemInfoReader.read()
         var out = ["Studio Monitor \(AppInfo.versionString)", "\(info.model) · \(info.chip) · \(info.coreSummary) · \(info.osVersion)",
-                   "Cụm lõi: \(info.performanceClusterName) / \(info.efficiencyClusterName)", ""]
+                   "Cụm lõi: \(info.performanceClusterName) / \(info.efficiencyClusterName)", ""] + selfLines
         guard let s else { return (out + ["Chưa có số liệu"] + chipLines).joined(separator: "\n") }
 
         out.append("[Áp lực nhiệt] \(s.thermalPressure?.title ?? "không đọc được")")

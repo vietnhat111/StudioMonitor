@@ -25,8 +25,10 @@ enum MenuBarImageRenderer {
 
     /// Trắng hẳn trên nền tối, đen hẳn trên nền sáng. Không dùng labelColor hay ảnh "template":
     /// macOS vẽ hai loại đó hơi trong suốt nên chữ bị xám trên ảnh nền có màu.
-    private static let ink = NSColor(name: nil) {
-        $0.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]).map { [.darkAqua, .vibrantDark].contains($0) } == true ? .white : .black
+    private static let ink = NSColor(name: nil) { isDark($0) ? .white : .black }
+
+    static func isDark(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]).map { [.darkAqua, .vibrantDark].contains($0) } == true
     }
 
     private struct Colors {

@@ -147,6 +147,8 @@ struct DashboardView: View {
         }
         .padding(.horizontal, 4)
         .padding(.bottom, DashLayout.gap)
+        // Nền đặc phủ lên tận mép trên cửa sổ, để nội dung cuộn bên dưới không lẫn vào tiêu đề.
+        .background(DashboardBackdrop().padding(.horizontal, -DashLayout.contentMargin))
     }
 
     private var pageSubtitle: String {
