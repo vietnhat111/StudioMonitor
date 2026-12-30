@@ -20,7 +20,7 @@ final class SamplingService {
     private var profile = TickProfile()
     private var lastTemperatures: (time: TimeInterval, summary: TemperatureSummary)?
     /// Luồng chính, để tách CPU của giao diện khỏi CPU của phần đo.
-    private let mainThread = pthread_mach_thread_np(pthread_main_thread_np())
+    private let mainThread: mach_port_t = Thread.isMainThread ? mach_thread_self() : DispatchQueue.main.sync { mach_thread_self() }
     private var mainMark: TimeInterval?
     private var mainFractions = RingBuffer<Double>(capacity: MonitorDefaults.historyCapacity)
     private var lastCapture: TimeInterval?
