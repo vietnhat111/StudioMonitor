@@ -17,6 +17,7 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - App nhẹ hơn: chỉ dựng bảng và cửa sổ khi mở, icon chỉ đọc một lần.
 
 ### Sửa lỗi
+- Giảm việc khi chạy nền: cảm biến nhiệt đọc mỗi 6 giây khi không mở cửa sổ (trước là mỗi lần đo), các số SMC không đổi chỉ đọc một lần.
 - Tiêu đề trang (ví dụ "CPU") đè lên nội dung khi cuộn xuống.
 - Chặn vòng lặp vẽ lại thanh menu có thể làm app ngốn gần hết một lõi CPU (từ b53).
 - Bộ nhớ ghi 39 GB trên máy 36 GB: RAM giờ tính 1 GB = 1024³ như Apple.
@@ -26,7 +27,7 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 
 ### Cải thiện
 - Chữ trên thanh menu trắng hẳn (hoặc đen hẳn) theo nền, không còn bị xám. Dòng trên và dòng dưới cách xa hơn để dấu nặng không chạm số.
-- Báo cáo phần cứng có thêm phần so hai cách đo tải GPU, CPU của chính app và số lần vẽ lại thanh menu.
+- Báo cáo phần cứng có thêm phần so hai cách đo tải GPU, CPU của chính app (tách riêng luồng giao diện), thời gian từng việc trong mỗi lần đo và số lần vẽ lại thanh menu. Khi app dùng CPU cao kéo dài, app tự ghi lại hàm nào đang chạy (lưu trên máy) để đưa vào báo cáo.
 - **Rà lại toàn bộ chữ trong app**: dùng đúng thuật ngữ và thống nhất giữa các trang. Số watt gọi là "công suất", kWh gọi là "điện năng"; "bộ nhớ thống nhất", "swap", "load average", "giảm xung do nhiệt", "app chạy nền". Câu hướng dẫn ngắn và rõ hơn.
 - Swap chỉ tô màu cảnh báo khi bộ nhớ thật sự căng, không tô chỉ vì có dùng swap.
 - Cửa sổ chính: thanh bên liền cửa sổ, thẻ tách rõ khỏi nền, biểu đồ lớn có trục số và trục giờ.

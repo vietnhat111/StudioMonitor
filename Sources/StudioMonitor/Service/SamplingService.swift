@@ -17,6 +17,16 @@ final class SamplingService {
     private var selfFractions = RingBuffer<Double>(capacity: MonitorDefaults.historyCapacity)
     private var selfMark: (cpu: TimeInterval, wall: TimeInterval, redraws: Int)?
     private var selfStart: (wall: TimeInterval, redraws: Int)?
+    private var profile = TickProfile()
+    private var lastTemperatures: (time: TimeInterval, summary: TemperatureSummary)?
+    /// Luồng chính, để tách CPU của giao diện khỏi CPU của phần đo.
+    private let mainThread = pthread_mach_thread_np(pthread_main_thread_np())
+    private var mainMark: TimeInterval?
+    private var mainFractions = RingBuffer<Double>(capacity: MonitorDefaults.historyCapacity)
+    private var lastCapture: TimeInterval?
+    /// Máy build hạ ngưỡng để thử việc tự chụp.
+    private let captureThreshold = ProcessInfo.processInfo.environment["STUDIO_CAPTURE_FRACTION"].flatMap(Double.init)
+        ?? SelfWatch.captureFraction
     private var gpuPairs = RingBuffer<GPUComparison.Pair>(capacity: MonitorDefaults.historyCapacity)
     private let network = NetworkSampler()
     private let disk = DiskSampler()
@@ -96,7 +106,7 @@ final class SamplingService {
         queue.async { [weak self] in
             guard let self else { return }
             let text = DiagnosticsReport.make(snapshot: self.lastSnapshot, gpuPairs: self.gpuPairs.elements,
-                                             selfLines: self.selfReport(), chipLines: self.chip.diagnostics())
+                                             selfLines: self.selfReport() + self.profile.report() + Self.captureLines(), chipLines: self.chip.diagnostics())
             DispatchQueue.main.async { completion(text) }
         }
     }
@@ -109,18 +119,80 @@ final class SamplingService {
         let cpu = seconds(usage.ru_utime) + seconds(usage.ru_stime)
         let wall = SystemAPI.monotonicSeconds()
         let redraws = EventCounter.menuBarRedraws.value
+        let main = Self.cpuSeconds(thread: mainThread)
         if let mark = selfMark,
            let f = SelfUsage.fraction(cpuBefore: mark.cpu, cpuNow: cpu, wallBefore: mark.wall, wallNow: wall) {
             selfFractions.append(f)
+            if let before = mainMark, let main,
+               let m = SelfUsage.fraction(cpuBefore: before, cpuNow: main, wallBefore: mark.wall, wallNow: wall) {
+                mainFractions.append(m)
+            }
+            if SelfWatch.shouldCapture(recent: selfFractions.elements, now: wall, lastCapture: lastCapture,
+                                       threshold: captureThreshold) {
+                lastCapture = wall
+                Self.capture()
+            }
         }
+        mainMark = main
         if selfStart == nil { selfStart = (wall, redraws) }
         selfMark = (cpu, wall, redraws)
     }
 
     private func selfReport() -> [String] {
         guard let start = selfStart, let mark = selfMark else { return SelfUsage.report(fractions: [], menuBarRedraws: 0, seconds: 0) }
-        return SelfUsage.report(fractions: selfFractions.elements, menuBarRedraws: mark.redraws - start.redraws,
-                                seconds: mark.wall - start.wall)
+        var lines = SelfUsage.report(fractions: selfFractions.elements, menuBarRedraws: mark.redraws - start.redraws,
+                                     seconds: mark.wall - start.wall)
+        let main = mainFractions.elements
+        if let peak = main.max() {
+            lines.append(String(format: "  riêng luồng chính (giao diện): trung bình %.1f%%, cao nhất %.1f%%",
+                                main.reduce(0, +) / Double(main.count) * 100, peak * 100))
+        }
+        return lines
+    }
+
+    private static func cpuSeconds(thread: mach_port_t) -> TimeInterval? {
+        var info = thread_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        func seconds(_ t: time_value_t) -> TimeInterval { TimeInterval(t.seconds) + TimeInterval(t.microseconds) / 1_000_000 }
+        return seconds(info.user_time) + seconds(info.system_time)
+    }
+
+    // MARK: Tự chụp khi dùng CPU cao
+
+    private static var captureURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("StudioMonitor", isDirectory: true).appendingPathComponent(SelfWatch.fileName)
+    }
+
+    /// Chạy lệnh `sample` của macOS lên chính app để biết hàm nào đang chạy; kết quả chỉ lưu trên máy.
+    private static func capture() {
+        let url = captureURL
+        let pid = ProcessInfo.processInfo.processIdentifier
+        DispatchQueue.global(qos: .background).async {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            task.arguments = ["\(pid)", "\(SelfWatch.sampleSeconds)", "-file", url.path]
+            task.standardOutput = FileHandle.nullDevice
+            task.standardError = FileHandle.nullDevice
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? task.run()
+            task.waitUntilExit()
+        }
+    }
+
+    private static func captureLines() -> [String] {
+        guard let text = try? String(contentsOf: captureURL, encoding: .utf8) else {
+            return ["[Tự chụp khi CPU cao] chưa lần nào"]
+        }
+        let date = (try? FileManager.default.attributesOfItem(atPath: captureURL.path)[.modificationDate]) as? Date
+        return ["[Tự chụp khi CPU cao] lần gần nhất: \(date.map { ISO8601DateFormatter().string(from: $0) } ?? "không rõ")"]
+            + SelfWatch.digest(text)
     }
 
     private func schedule(interval: TimeInterval) {
@@ -132,21 +204,42 @@ final class SamplingService {
         t.resume()
     }
 
+    /// Đo thời gian một việc trong vòng lấy mẫu.
+    private func timed<T>(_ name: String, _ work: () -> T) -> T {
+        let start = SystemAPI.monotonicSeconds()
+        defer { profile.add(name, SystemAPI.monotonicSeconds() - start) }
+        return work()
+    }
+
+    /// Cảm biến nhiệt đổi chậm mà đọc tốn (hàng trăm lời gọi xuống driver): khi không ai mở cửa sổ thì đọc thưa.
+    private func temperatures(time: TimeInterval) -> TemperatureSummary {
+        if !includeProcesses, let last = lastTemperatures, time - last.time < MonitorDefaults.idleSensorInterval {
+            return last.summary
+        }
+        let summary = timed("nhiệt độ") { thermal.sample(cores: smc.coreTemperatures()) }
+        lastTemperatures = (time, summary)
+        return summary
+    }
+
     private func tick() {
         measureSelf()
         let time = SystemAPI.monotonicSeconds()
-        let cpuResult = cpu.sample()
-        let net = network.sample(time: time)
-        let mem = memory.sample()
-        let diskResult = disk.sample(time: time)
-        let smcResult = smc.sample()
-        var chipMetrics = includeChip ? chip.sample(time: time) : nil
+        let cpuResult = timed("cpu") { cpu.sample() }
+        let net = timed("mạng") { network.sample(time: time) }
+        let mem = timed("bộ nhớ") { memory.sample() }
+        let diskResult = timed("ổ đĩa") { disk.sample(time: time) }
+        let smcResult = timed("smc") { smc.sample() }
+        var chipMetrics = includeChip ? timed("chip") { chip.sample(time: time) } : nil
         if (chipMetrics?.dramPower ?? 0) <= 0, let dram = smcResult.dram { chipMetrics?.dramPower = dram }
         let scan = shouldScanProcesses(time: time, cpu: cpuResult.load.total)
-        let processList = scan ? processes.sample(limit: MonitorDefaults.topProcessCount) : []
+        let processList = scan ? timed("tiến trình") { processes.sample(limit: MonitorDefaults.topProcessCount) } : []
         if scan { lastProcessScan = time }
-        let gpuUsage = gpu.sample()?.measured(chipMetrics?.gpuActive)
+        let gpuUsage = timed("gpu") { gpu.sample()?.measured(chipMetrics?.gpuActive) }
         if let g = gpuUsage, let driver = g.driver { gpuPairs.append(.init(measured: g.device, driver: driver)) }
+        let temperatureSummary = temperatures(time: time)
+        let bluetoothDevices = timed("bluetooth") { bluetooth.sample(time: time) }
+        let ssdHealth = timed("ssd") { ssd.sample(time: time) }
+        let portList = timed("cổng") { ports.sample(time: time) }
         let snapshot = MetricsSnapshot(
             timestamp: Date(),
             cpuTotal: cpuResult.load.total,
@@ -158,24 +251,30 @@ final class SamplingService {
             network: net.rates,
             disk: diskResult.rates,
             diskSpace: diskResult.space,
-            temperatures: thermal.sample(cores: smc.coreTemperatures()),
+            temperatures: temperatureSummary,
             processes: processList,
             fans: smcResult.fans,
             systemPower: smcResult.power,
             cpuLoad: cpuResult.load,
             networkTotals: net.totals,
             networkInterface: net.interface,
-            bluetooth: bluetooth.sample(time: time),
+            bluetooth: bluetoothDevices,
             loadAverage: SystemAPI.loadAverage(),
             diskTotals: diskResult.totals,
             powerRails: smcResult.rails,
             chip: chipMetrics,
             thermalPressure: pressure.sample(),
-            ssd: ssd.sample(time: time),
-            ports: ports.sample(time: time),
+            ssd: ssdHealth,
+            ports: portList,
             swapOutBytes: mem.swapOut,
             processSeconds: scan ? processes.coveredSeconds : 0)
         lastSnapshot = snapshot
-        DispatchQueue.main.async { [weak self] in self?.onSnapshot?(snapshot) }
+        profile.endTick()
+        DispatchQueue.main.async { [weak self] in
+            let start = SystemAPI.monotonicSeconds()
+            self?.onSnapshot?(snapshot)
+            let spent = SystemAPI.monotonicSeconds() - start
+            self?.queue.async { self?.profile.add("luồng chính xử lý", spent) }
+        }
     }
 }

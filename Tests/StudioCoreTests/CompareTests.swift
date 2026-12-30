@@ -33,6 +33,39 @@ final class CompareTests: XCTestCase {
         XCTAssertEqual(counter.value, 2)
     }
 
+    func testTickProfileAndSelfWatch() {
+        var p = TickProfile()
+        XCTAssertEqual(p.report(), ["[Chi phí mỗi lần đo] chưa có số liệu"])
+        p.add("smc", 0.004); p.add("nhiệt độ", 0.030); p.endTick()
+        p.add("smc", 0.006); p.endTick()
+        XCTAssertEqual(p.report(), ["[Chi phí mỗi lần đo] tổng 20.0 ms, trung bình trên 2 lần: nhiệt độ 15.00, smc 5.00"])
+
+        let calm = Array(repeating: 0.05, count: 20), hot = Array(repeating: 0.9, count: 10)
+        XCTAssertFalse(SelfWatch.shouldCapture(recent: calm, now: 100, lastCapture: nil))
+        XCTAssertFalse(SelfWatch.shouldCapture(recent: Array(hot.prefix(5)), now: 100, lastCapture: nil), "chưa đủ lâu")
+        XCTAssertTrue(SelfWatch.shouldCapture(recent: calm + hot, now: 100, lastCapture: nil))
+        XCTAssertFalse(SelfWatch.shouldCapture(recent: calm + hot, now: 100, lastCapture: 50), "vừa chụp xong")
+        XCTAssertTrue(SelfWatch.shouldCapture(recent: calm + hot, now: 5_000, lastCapture: 50))
+
+        let sample = """
+        Call graph:
+            2500 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+            + 2400 StatusItemController.redraw()  (in StudioMonitor) + 120
+            +   12 small()  (in AppKit)
+            8 Thread_2
+        Total number in stack (recursive counted multiple, when >=5):
+
+        Sort by top of stack, same collapsed (when >= 5):
+                redraw()  (in StudioMonitor)        2400
+        Binary Images:
+               0x1000 - 0x2000 +StudioMonitor /Users/ai-do/Applications/StudioMonitor.app
+        """
+        let d = SelfWatch.digest(sample)
+        XCTAssertTrue(d[0].hasPrefix("Sort by top of stack")); XCTAssertTrue(d[1].contains("redraw()"))
+        XCTAssertEqual(d.filter { $0.contains("2400 StatusItemController.redraw()") }.count, 1)
+        XCTAssertFalse(d.contains { $0.contains("small()") || $0.contains("/Users/") })
+    }
+
     func testGPUComparison() {
         let c = GPUComparison.make([.init(measured: 0.10, driver: 0.20), .init(measured: 0.10, driver: 0), .init(measured: 0.01, driver: 0)])
         XCTAssertEqual(c?.count, 3)

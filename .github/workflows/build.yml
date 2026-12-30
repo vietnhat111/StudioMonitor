@@ -115,11 +115,16 @@ jobs:
           rm -rf "$DATA"
           # Máy chủ giả làm "Internet": tắt 25 giây rồi bật lại, app phải ghi đúng một lần mất mạng.
           python3 scripts/fake_internet.py 8443 & NET=$!
-          STUDIO_PROBE_TARGET=127.0.0.1:8443 STUDIO_RUNAWAY_SECONDS=15 $APP & PID=$!
+          rm -f "$DATA/cpu-cao.txt" "$HOME/Downloads/StudioMonitor-chan-doan.txt"
+          STUDIO_CAPTURE_FRACTION=0 STUDIO_SAVE_REPORT_AFTER=80 STUDIO_PROBE_TARGET=127.0.0.1:8443 STUDIO_RUNAWAY_SECONDS=15 $APP & PID=$!
           sleep 30
           echo "CPU app đã dùng sau 30 giây (gồm lúc khởi động): $(ps -o time= -p $PID)"
           sleep 60
           echo "CPU app đã dùng sau 90 giây: $(ps -o time= -p $PID)"
+          # App phải tự chụp được chính nó và đưa vào báo cáo.
+          echo "--- BÁO CÁO"; head -45 "$HOME/Downloads/StudioMonitor-chan-doan.txt" | cut -c1-260; echo "--- HẾT BÁO CÁO"
+          grep -q "Chi phí mỗi lần đo" "$HOME/Downloads/StudioMonitor-chan-doan.txt"
+          grep -q "Sort by top of stack" "$HOME/Downloads/StudioMonitor-chan-doan.txt"
           for i in $(seq "$(sysctl -n hw.ncpu)"); do yes > /dev/null & done
           kill $NET; echo "MẠNG GIẢ tắt lúc $(date +%s)"; sleep 25
           python3 scripts/fake_internet.py 8443 & NET=$!

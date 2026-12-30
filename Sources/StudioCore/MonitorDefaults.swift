@@ -11,6 +11,8 @@ public enum MonitorDefaults {
 
     // Tiến trình
     public static let topProcessCount = 15
+    /// Không ai mở cửa sổ hay bảng thả xuống: cảm biến nhiệt chỉ đọc lại sau chừng này giây.
+    public static let idleSensorInterval: TimeInterval = 6
     /// Khi không xem danh sách tiến trình, nhật ký chỉ cần quét thưa để đỡ tốn CPU…
     public static let journalProcessInterval: TimeInterval = 10
     /// …trừ khi CPU đã bận từ mức này, lúc đó quét mỗi mẫu để biết đúng app gây ra.

@@ -10,6 +10,10 @@ final class SMCSampler {
     private var keyInfoCache: [UInt32: SMCKeyInfo] = [:]
     private var missingKeys: Set<UInt32> = []
     private var fanCount: Int?
+    /// Tốc độ tối thiểu, tối đa của quạt không đổi: đọc một lần.
+    private var fanLimits: [Int: (min: Double?, max: Double?)] = [:]
+    /// Khoá công suất toàn máy đã đọc được; lần sau chỉ đọc khoá này.
+    private var powerKey: String?
     private let coreMap = CoreSensorMap.forChip(SystemAPI.sysctlString("machdep.cpu.brand_string") ?? "")
     private let highTitle = CoreClusterName.title(SystemAPI.sysctlString("hw.perflevel0.name") ?? "Performance")
     private let lowTitle = CoreClusterName.title(SystemAPI.sysctlString("hw.perflevel1.name") ?? "Efficiency")
@@ -26,12 +30,21 @@ final class SMCSampler {
         let count = fanCount ?? 0
         let fans: [FanReading] = (0..<count).compactMap { i in
             guard let rpm = read(SMCKey.fanActual(i)) else { return nil }
-            return FanReading(id: i, rpm: max(0, rpm), minRPM: read(SMCKey.fanMin(i)), maxRPM: read(SMCKey.fanMax(i)),
+            let limits = fanLimits[i] ?? (read(SMCKey.fanMin(i)), read(SMCKey.fanMax(i)))
+            fanLimits[i] = limits
+            return FanReading(id: i, rpm: max(0, rpm), minRPM: limits.min, maxRPM: limits.max,
                               name: fanName(i, count: count))
         }
         let rails = PowerRails(voltage: read(SMCKey.dcInVoltage), current: read(SMCKey.dcInCurrent),
                                power: read(SMCKey.dcInPower))
-        let totals = SMCKey.systemPowerCandidates.compactMap { read($0) }
+        let totals: [Double]
+        if let powerKey {
+            totals = [read(powerKey)].compactMap { $0 }
+        } else {
+            let found = SMCKey.systemPowerCandidates.compactMap { key in read(key).map { (key, $0) } }
+            powerKey = (found.first { $0.1 > 0 } ?? found.first)?.0
+            totals = found.map(\.1)
+        }
         let dram = SMCKey.dramPower.compactMap { read($0) }.filter { $0.isFinite && $0 >= 0 }
         return (fans, totals.first { $0 > 0 } ?? totals.first.map { max(0, $0) }, rails.isEmpty ? nil : rails,
                 dram.isEmpty ? nil : dram.reduce(0, +))

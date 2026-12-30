@@ -40,6 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let demo = PreviewRenderer.demo
         let model = demo == nil ? AppModel() : PreviewRenderer.demoModel()
         let dashboard = DashboardWindowController(model: model)
+        // Máy build: tự lưu báo cáo phần cứng sau N giây để kiểm tra nội dung báo cáo.
+        if let delay = ProcessInfo.processInfo.environment["STUDIO_SAVE_REPORT_AFTER"].flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak model] in model?.saveDiagnostics() }
+        }
         let actions = AppActions(
             openDashboard: { [weak dashboard] in dashboard?.show() },
             openSettings: { [weak dashboard, weak model] in
