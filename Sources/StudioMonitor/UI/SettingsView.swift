@@ -278,6 +278,11 @@ private struct GeneralSettings: View {
                     .font(Theme.captionFont).foregroundStyle(.secondary)
             }
             Section("Chẩn đoán") {
+                if let fraction = model.selfWarning {
+                    Label(SelfUsage.warning(fraction), systemImage: "exclamationmark.triangle.fill")
+                        .font(Theme.labelFont).foregroundStyle(Theme.level(.warning))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button("Lưu báo cáo phần cứng vào thư mục Tải về") { model.saveDiagnostics() }
                 Text(model.diagnosticsMessage ?? "Dùng khi số liệu có vẻ sai. Báo cáo không chứa số sê-ri, địa chỉ IP hay tên app đang chạy, nhưng có tên các thiết bị USB đang cắm.")
                     .font(Theme.captionFont).foregroundStyle(.secondary)

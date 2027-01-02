@@ -1,0 +1,11 @@
+name: Góp ý tính năng
+description: Đề xuất tính năng mới hoặc cải thiện giao diện
+labels: [góp ý]
+body:
+  - type: textarea
+    id: ykien
+    attributes:
+      label: Bạn muốn app làm được gì
+      description: Nói rõ bạn đang cần theo dõi điều gì và vì sao.
+    validations:
+      required: true

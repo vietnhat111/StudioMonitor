@@ -1,0 +1,40 @@
+name: Báo lỗi hoặc số liệu sai
+description: App chạy sai, số liệu không đúng, hoặc app làm máy chậm hay nóng
+labels: [lỗi]
+body:
+  - type: input
+    id: may
+    attributes:
+      label: Đời máy và chip
+      placeholder: "Ví dụ: MacBook Pro 14 inch, M3 Pro"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Phiên bản macOS
+      placeholder: "Ví dụ: 26.2"
+    validations:
+      required: true
+  - type: input
+    id: ban
+    attributes:
+      label: Phiên bản Studio Monitor
+      description: Xem ở cuối cửa sổ Cài đặt của app.
+      placeholder: "Ví dụ: 1.7.0 (66)"
+    validations:
+      required: true
+  - type: textarea
+    id: mota
+    attributes:
+      label: Chuyện gì xảy ra, và bạn mong đợi điều gì
+      description: Kèm ảnh chụp màn hình nếu có.
+    validations:
+      required: true
+  - type: textarea
+    id: baocao
+    attributes:
+      label: Báo cáo phần cứng (nếu số liệu sai hoặc app dùng nhiều CPU)
+      description: >
+        Trong app: Cài đặt → Chung → "Lưu báo cáo phần cứng vào thư mục Tải về", rồi kéo file vào đây.
+        Báo cáo không chứa số sê-ri, địa chỉ IP hay tên app đang chạy, nhưng có tên các thiết bị USB đang cắm.

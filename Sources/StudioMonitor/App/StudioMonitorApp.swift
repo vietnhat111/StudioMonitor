@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBar: StatusBarController?
     private var dashboard: DashboardWindowController?
     private var whatsNewWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -56,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.dashboard = dashboard
         AppQuit.beforeForcedExit = { [weak model] in model?.flushJournal(beforeQuit: true) }
         model.onOpenJournal = { [weak dashboard] in dashboard?.show(page: .journal) }
+        model.onOpenDiagnostics = { [weak dashboard] in dashboard?.show(settings: .general) }
         statusBar = StatusBarController(model: model, actions: actions)
         model.$whatsNew
             .receive(on: DispatchQueue.main)
@@ -63,6 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let note { self?.showWhatsNew(note) }
             }
             .store(in: &cancellables)
+        // Lần đầu mở app: chỉ cách dùng. Máy build tắt bằng biến môi trường để không che ảnh chụp.
+        let skipWelcome = ProcessInfo.processInfo.environment["STUDIO_NO_WELCOME"] != nil
+        if demo == "welcome" || (demo == nil && !model.settings.welcomeDone && !skipWelcome) { showWelcome(model) }
         switch demo {
         case "dashboard": dashboard.show()
         case "cpu": dashboard.show(page: .cpu)
@@ -88,6 +93,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "popover": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.statusBar?.showFirstPopover() }
         default: break
         }
+    }
+
+    private func showWelcome(_ model: AppModel) {
+        let view = WelcomeView { [weak self, weak model] in
+            model?.settings.welcomeDone = true
+            self?.welcomeWindow?.close()
+            self?.welcomeWindow = nil
+        }
+        let w = NSWindow(contentViewController: NSHostingController(rootView: view.environmentObject(model)))
+        w.title = "Chào mừng"
+        w.styleMask = [.titled]
+        w.isReleasedWhenClosed = false
+        w.center()
+        welcomeWindow = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
     }
 
     private func showWhatsNew(_ note: WhatsNew) {

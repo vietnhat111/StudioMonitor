@@ -33,6 +33,14 @@ final class CompareTests: XCTestCase {
         XCTAssertEqual(counter.value, 2)
     }
 
+    func testWelcomeFlagAndSelfWarning() {
+        XCTAssertFalse(AppSettings().welcomeDone)
+        XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).welcomeDone)
+        var s = AppSettings(); s.welcomeDone = true
+        XCTAssertTrue(AppSettings.decode(s.encoded()).welcomeDone)
+        XCTAssertTrue(SelfUsage.warning(0.92).hasPrefix("Studio Monitor vừa dùng trung bình 92% một lõi CPU"))
+    }
+
     func testTickProfileAndSelfWatch() {
         var p = TickProfile()
         XCTAssertEqual(p.report(), ["[Chi phí mỗi lần đo] chưa có số liệu"])

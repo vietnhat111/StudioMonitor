@@ -14,6 +14,8 @@ Khi chốt một đợt mới tăng phiên bản một lần: sửa lỗi → 1.
 - **Trang Bộ nhớ**: biểu đồ áp lực bộ nhớ và biểu đồ swap.
 - **Ô "SSD" trên thanh menu**: % dung lượng đã dùng, đổi màu khi sắp đầy. Bật ở Cài đặt → Thanh menu.
 - File CSV có thêm cột áp lực bộ nhớ, swap, độ trễ, tỉ lệ mất kết nối.
+- **Màn hình chào lần đầu mở app**: chỉ chỗ xem số liệu, chọn chỉ số hiện trên thanh menu, bật tự mở và thông báo.
+- **App tự cảnh báo khi chính nó dùng CPU cao bất thường**: có thông báo và dòng nhắc ở Cài đặt → Chung, kèm nút lưu báo cáo.
 - App nhẹ hơn: chỉ dựng bảng và cửa sổ khi mở, icon chỉ đọc một lần.
 
 ### Sửa lỗi

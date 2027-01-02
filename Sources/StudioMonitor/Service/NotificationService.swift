@@ -15,6 +15,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         static let nameKey = "name", pathKey = "path"
     }
 
+    /// Bấm vào thông báo "app dùng CPU cao"; gọi trên main thread.
+    var onOpenDiagnostics: (() -> Void)?
+    private static let selfCategory = "self.heavy"
+
     private var authorized = false
     private var requested = false
 
@@ -25,6 +29,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         let quit = UNNotificationAction(identifier: Runaway.quit, title: "Thoát app")
         let ignore = UNNotificationAction(identifier: Runaway.ignore, title: "Bỏ qua app này")
         center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.selfCategory, actions: [], intentIdentifiers: []),
             UNNotificationCategory(identifier: Runaway.category, actions: [ignore], intentIdentifiers: []),
             UNNotificationCategory(identifier: Runaway.quittableCategory, actions: [quit, ignore], intentIdentifiers: []),
         ])
@@ -48,7 +53,9 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let content = response.notification.request.content
         let action = Self.action(response.actionIdentifier, category: content.categoryIdentifier, info: content.userInfo)
+        let isSelf = content.categoryIdentifier == Self.selfCategory
         DispatchQueue.main.async {
+            if isSelf { self.onOpenDiagnostics?() }
             if let action { self.onRunawayAction?(action) }
             completionHandler()
         }
@@ -81,6 +88,11 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     func postLowBattery(_ device: BluetoothDevice, percent: Int) {
         send(id: "battery.\(device.name)", title: "Pin \(device.name) sắp hết",
              body: "Còn \(percent)%. Hãy sạc sớm để không bị ngắt kết nối.")
+    }
+
+    func postSelfHeavy(_ fraction: Double) {
+        send(id: "self.heavy", title: "Studio Monitor dùng CPU cao bất thường",
+             body: SelfUsage.warning(fraction) + " Bấm để mở Cài đặt.", category: Self.selfCategory)
     }
 
     func postUpdated(to version: String) {

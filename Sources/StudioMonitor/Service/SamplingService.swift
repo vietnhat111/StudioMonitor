@@ -47,6 +47,8 @@ final class SamplingService {
 
     /// Gọi trên main thread. Đặt trước khi `start`.
     var onSnapshot: ((MetricsSnapshot) -> Void)?
+    /// App tự thấy mình dùng CPU cao kéo dài (phần của một lõi). Gọi trên main thread.
+    var onSelfHeavy: ((Double) -> Void)?
 
     private static let timerLeeway = DispatchTimeInterval.milliseconds(250)
 
@@ -131,6 +133,12 @@ final class SamplingService {
                                        threshold: captureThreshold) {
                 lastCapture = wall
                 Self.capture()
+                let recent = selfFractions.elements.suffix(SelfWatch.window)
+                let mean = recent.reduce(0, +) / Double(recent.count)
+                // Ngưỡng hạ thấp là lúc máy build thử việc tự chụp: không báo người dùng.
+                if mean >= SelfWatch.captureFraction {
+                    DispatchQueue.main.async { [weak self] in self?.onSelfHeavy?(mean) }
+                }
             }
         }
         mainMark = main

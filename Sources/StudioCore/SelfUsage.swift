@@ -14,6 +14,12 @@ public enum SelfUsage {
         return cpu / wall
     }
 
+    /// Câu báo cho người dùng khi app tự thấy mình dùng CPU cao.
+    public static func warning(_ fraction: Double) -> String {
+        "Studio Monitor vừa dùng trung bình \(Format.percentRounded(fraction)) một lõi CPU, cao bất thường. "
+            + "App đã ghi lại nguyên nhân. Hãy lưu báo cáo phần cứng và gửi cho tác giả."
+    }
+
     public static func report(fractions: [Double], menuBarRedraws: Int, seconds: TimeInterval) -> [String] {
         guard let peak = fractions.max(), seconds > 0 else { return ["[Chính app] chưa có số liệu"] }
         let mean = fractions.reduce(0, +) / Double(fractions.count)

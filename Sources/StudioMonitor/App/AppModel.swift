@@ -42,6 +42,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var throttleReport = ThrottleReport.empty
     @Published private(set) var dailyWrites: Double?
     @Published private(set) var diagnosticsMessage: String?
+    /// App tự thấy mình dùng CPU cao (phần của một lõi); xoá khi đã lưu báo cáo.
+    @Published private(set) var selfWarning: Double?
+    /// Mở Cài đặt → Chung (bấm vào thông báo).
+    var onOpenDiagnostics: (() -> Void)?
     /// Các đợt máy bận trong 7 ngày, mới nhất trước; `ongoingSpike` là đợt đang diễn ra.
     @Published private(set) var spikes: [SpikeEpisode] = []
     @Published private(set) var ongoingSpike: SpikeEpisode?
@@ -114,6 +118,11 @@ final class AppModel: ObservableObject {
         systemInfo = SystemInfoReader.read()
 
         service.onSnapshot = { [weak self] in self?.handle($0) }
+        service.onSelfHeavy = { [weak self] fraction in
+            self?.selfWarning = fraction
+            self?.notifier.postSelfHeavy(fraction)
+        }
+        notifier.onOpenDiagnostics = { [weak self] in self?.onOpenDiagnostics?() }
         service.setChipMetrics(enabled: settings.chipMetrics)
         service.start(interval: settings.sampleInterval)
         historyStore.load { [weak self] buckets in
@@ -386,6 +395,7 @@ final class AppModel: ObservableObject {
                 let url = folder?.appendingPathComponent("StudioMonitor-chan-doan.txt")
                 let saved = url.map { (try? text.write(to: $0, atomically: true, encoding: .utf8)) != nil } ?? false
                 DispatchQueue.main.async {
+                    if saved { self?.selfWarning = nil }
                     self?.diagnosticsMessage = saved ? "Đã lưu StudioMonitor-chan-doan.txt vào thư mục Tải về."
                         : "Không ghi được vào thư mục Tải về."
                 }
